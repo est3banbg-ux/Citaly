@@ -30,3 +30,14 @@ with Banco() as b:
     b.ok("Servicios estrella: también junta los de varios carros («Lavado ×2»)", any(f.startswith("Lavado ×2") for f in filas) and not any("Carro 2" in f or "Hilux" in f for f in filas), filas)
     b.ok("Servicios estrella: «Corte de uñas» sale sin la etiqueta de la mascota", any(f.startswith("Corte de uñas ×1") for f in filas), filas)
     b.ok("Servicios estrella: nombres raros de servicio no rompen la lista", not p.errs and not html_mal(p) and len(filas) >= 4, [p.errs[:2], filas])
+
+    # Un negocio cuyos servicios de verdad se llaman «Lavado · SUV» y «Lavado · Sedán»: no se mezclan
+    svc = [{"id": "s1", "n": "Lavado · SUV", "p": 10000, "d": 60, "ic": "✨"}, {"id": "s2", "n": "Lavado · Sedán", "p": 8000, "d": 60, "ic": "✨"}]
+    datos, usuario = negocio(services=svc)
+    datos["biz/U1/jobs/K1"] = job("K1", [("Lavado · SUV", 10000)])
+    datos["biz/U1/jobs/K2"] = job("K2", [("Lavado · Sedán", 8000)])
+    datos["biz/U1/jobs/K3"] = job("K3", [("Lavado · SUV", 10000), ("Lavado · SUV · Carro 2", 10000)])
+    p = abrir_app(b, datos, usuario, "turbo")
+    p.evaluate("()=>go('numeros')"); p.wait_for_timeout(500)
+    filas = p.evaluate(FILAS)
+    b.ok("Servicios con « · » en su propio nombre se cuentan aparte, y el del segundo carro se suma al suyo («Lavado · SUV ×3», «Lavado · Sedán ×1»)", len(filas) == 2 and any(f.startswith("Lavado · SUV ×3") for f in filas) and any(f.startswith("Lavado · Sedán ×1") for f in filas) and not p.errs, filas)
