@@ -47,10 +47,10 @@ with Banco() as b:
     p = b.abrir("/app/?nuevo=1&tipo=barberia", {}, None, espera=1500, antes=VIGIA)
     b.ok("Enlace con tipo=barberia: llega marcada", p.evaluate(MARCADO) == ["barberia"], p.evaluate(MARCADO))
     b.ok("Enlace con tipo=barberia: el ejemplo ya es de barbería", p.get_attribute("#suN", "placeholder") == "Ej: Barbería El Legado")
-    # (se quita el service worker de la app: en el banco, la segunda carga pasaría por él y no por el Firebase falso)
+    # el rubro no se guarda: al volver sin el parámetro (p. ej. después de elegir «Carros» en la página de venta) no queda marcado
     p.evaluate("async()=>{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}")
     p.goto(b.base + "/app/?nuevo=1"); p.wait_for_timeout(1500)
-    b.ok("El rubro se conserva si la página recarga sin el parámetro (registro con Google)", p.evaluate(MARCADO) == ["barberia"], p.evaluate(MARCADO))
+    b.ok("Sin tipo en el enlace no queda marcado el rubro de la visita anterior", p.evaluate(MARCADO) == [] and p.evaluate("()=>{try{return sessionStorage.length+localStorage.getItem('citaly_tipo')}catch(e){return 0}}") in (0, "0null"), p.evaluate(MARCADO))
     for raro in ("constructor", "toString", "inventado", "__proto__", "BARBERIA", "barberia%3Cscript%3E", "a", ""):
         p = b.abrir("/app/?nuevo=1&tipo=" + raro, {}, None, espera=1200, antes=VIGIA)
         b.ok("Enlace con tipo=%r: no marca nada ni da error" % raro, p.evaluate(MARCADO) == [] and not p.errs and not html_mal(p), [p.evaluate(MARCADO), p.errs[:2]])

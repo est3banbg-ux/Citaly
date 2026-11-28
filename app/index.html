@@ -746,11 +746,10 @@ function suCountry(){var v=$("suC").value;return C.countries.filter(function(c){
 function suPh(){var c=suCountry();$("suW").placeholder=c[3]===8?"8888 8888":c[3]===9?"912 345 678":"55 1234 5678"}
 $("suC").onchange=suPh;
 $("suT").onclick=function(e){var b=e.target.closest("button");if(!b)return;SU.type=b.dataset.k;Array.prototype.forEach.call(this.querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===b)});suEj()};
-/* Rubro que viene en el enlace desde la página de venta (/app/?nuevo=1&tipo=barberia). Solo vale si es un tipo de cfg.js;
-   se guarda en la pestaña por si el registro con Google o Facebook recarga la página sin el parámetro. */
+/* Rubro que viene en el enlace desde la página de venta (/app/?nuevo=1&tipo=barberia). Solo vale si es un tipo de cfg.js.
+   Se lee del enlace cada vez (igual que nuevo=1) y no se guarda: así, si la persona vuelve y elige otro rubro, no queda el anterior. */
 function suTipo(){var m=/[?&]tipo=([a-z]{2,20})(&|$)/.exec(location.search),k=m?m[1]:"";
-  try{if(k)sessionStorage.setItem("citaly_tipo",k);else k=sessionStorage.getItem("citaly_tipo")||""}catch(e){}
-  return /^[a-z]{2,20}$/.test(k)&&Object.prototype.hasOwnProperty.call(C.types,k)?k:""}
+  return k&&Object.prototype.hasOwnProperty.call(C.types,k)?k:""}
 /* El ejemplo del nombre cambia con el tipo elegido (cfg.js: types.<tipo>.ej) */
 function suEj(){var t=C.types[SU.type];$("suN").placeholder="Ej: "+(t&&t.ej||"Brillo Total Detailing")}
 $("suLogin").onclick=function(){NUEVO=false;show("auth")};

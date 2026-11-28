@@ -11,6 +11,9 @@ RUBROS = ["carros", "barberia", "salon", "unas", "spa", "salud", "tatuajes", "ma
 EST = """()=>({dos:document.querySelector('.portada h1 .dos').textContent,baj:document.querySelector('.portada .bajada').textContent,
   ms:[...document.querySelectorAll('#carro .chat .msj')].map(e=>e.firstChild.nodeValue),pierde:document.getElementById('pierde').textContent,
   gana:document.getElementById('ganaN').textContent,res:document.querySelector('#carro .aviso .tarj span').textContent,
+  hora:document.querySelector('#carro .aviso .fila .hora').textContent.replace(/\\s+/g,' '),cli:document.querySelector('#carro .aviso .fila b').textContent,
+  planes:[...document.querySelectorAll('#plans li')].map(e=>e.textContent),dudas:[...document.querySelectorAll('#dudas details')].filter(e=>e.offsetParent!==null).map(e=>e.innerText).join(' '),
+  wa:(document.querySelector('.wa-demo')||{}).href||'',pie:[...document.querySelectorAll('[data-otros]')].map(e=>e.textContent),
   demo:[...document.querySelectorAll('#demo [data-svc]')].map(e=>e.innerText.replace(/\\s+/g,' ')),
   veh:[...document.querySelectorAll('#demo [data-veh]')].filter(e=>e.offsetParent!==null).length,lema:document.getElementById('lema').textContent.replace(/\\s+/g,' ').trim(),
   ctas:[...document.querySelectorAll('a[href*="app/?nuevo=1"]')].map(a=>a.getAttribute('href')),
@@ -32,7 +35,9 @@ with Banco() as b:
         e0 = p.evaluate(EST)
         b.ok("%s: de entrada es la página de carros (capó, vehículos en la demo, botones sin rubro)" % nombre,
              e0["capo"] and e0["veh"] == 3 and e0["dos"] == "Vos solo atendés carros." and all("tipo=" not in h for h in e0["ctas"]) and len(e0["ctas"]) >= 5, e0)
-        b.ok("%s: la historia de la portada está completa" % nombre, len(e0["ms"]) == 3 and "otro lado" in e0["ms"][2] and e0["pierde"] == "−₡15.000" and e0["gana"] == "+₡15.000"
+        suv = p.evaluate("()=>{const b=[...document.querySelectorAll('#demo [data-veh]')].find(x=>/SUV/.test(x.textContent));b.click();const s=[...document.querySelectorAll('#demo [data-svc]')].find(x=>/Lavado y encerado/.test(x.textContent));const t=s?s.innerText:'';document.querySelector('#demo [data-veh]').click();return t}")
+        b.ok("%s: en carros, el servicio y el monto de la portada son los de la demo (Lavado y encerado, SUV, ₡18.000)" % nombre, "Lavado y encerado, SUV" in e0["res"] and "₡18.000" in suv, (e0["res"], suv))
+        b.ok("%s: la historia de la portada está completa" % nombre, len(e0["ms"]) == 3 and "otro lado" in e0["ms"][2] and e0["pierde"] == "−₡18.000" and e0["gana"] == "+₡18.000"
              and p.locator("#carro .perdio").inner_text().startswith("Se fue con otro") and p.locator("#carro .pros li").count() == 3 and "Reservó solo" in p.locator("#carro .solo").inner_text(), e0)
         for k in RUBROS[1:]:
             p.evaluate("(k)=>document.querySelector('#rub1 .chip[data-rb=\"'+k+'\"]').click()", k)
@@ -51,6 +56,12 @@ with Banco() as b:
             b.ok("%s · %s: todos los botones de registro llevan el rubro" % (nombre, k), all(h.endswith("&tipo=" + k) and h.count("tipo=") == 1 for h in e["ctas"]), e["ctas"])
             b.ok("%s · %s: «precio según el vehículo» apagado y «elegir con quién» solo como próximamente" % (nombre, k), "veh" not in e["on"] and "lista" in e["on"] and "quien" not in e["on"] and e["pr"] == ([] if k == "mascotas" else ["quien"]), (e["on"], e["pr"]))
             b.ok("%s · %s: nada se sale de la pantalla" % (nombre, k), not p.evaluate("document.documentElement.scrollWidth>innerWidth"))
+            b.ok("%s · %s: la hora de la tarjeta y la de la fila de agenda son la misma (9:00 a. m.)" % (nombre, k), "9:00" in e["res"] and e["hora"].startswith("9:00"), (e["res"], e["hora"]))
+            b.ok("%s · %s: planes, preguntas y pies de foto ya no hablan de carros" % (nombre, k), not re.search(r"\b(carro|veh[ií]culo)\b", " ".join(e["planes"] + e["pie"]) + e["dudas"], re.I) and len(e["planes"]) > 20,
+                 re.findall(r".{25}\b(?:carro|veh[ií]culo)\b.{15}", " ".join(e["planes"] + e["pie"]) + e["dudas"], re.I)[:3])
+            b.ok("%s · %s: el WhatsApp de ayuda nombra el rubro" % (nombre, k), "carros" not in e["wa"] and "configurar%20Citaly%20para%20mi" in e["wa"], e["wa"][-80:])
+            if k in ("salon", "unas"):
+                b.ok("%s · %s: donde el texto dice «la clienta», la cita es de una clienta" % (nombre, k), e["cli"] == "Carla Jiménez", e["cli"])
         # los planes se vuelven a pintar al cambiar de moneda: el botón nuevo también lleva el rubro al tocarlo
         p.locator('[data-cur="usd"]').click(); p.wait_for_timeout(150)
         p.evaluate("()=>{const a=document.querySelector('#plans a[href*=\"nuevo=1\"]');a.addEventListener('click',e=>e.preventDefault());a.click();window.__h=a.getAttribute('href')}")
@@ -78,6 +89,59 @@ with Banco() as b:
     b.ok("El sello rojo, las ventajas y lo ganado caben dentro de la imagen", cab)
     p.context.close()
 
+    # cfg.js llega tarde (red lenta): si ya se eligió un rubro, ni el WhatsApp ni los planes vuelven a hablar de carros
+    # (se guarda el manejador de cfg.js y se suelta después de elegir el rubro: el mismo orden que con cfg.js retenido)
+    ctx = b.nav.new_context(viewport={"width": 390, "height": 844}, has_touch=True, locale="es-CR")
+    p = ctx.new_page(); p.errs = []
+    p.on("pageerror", lambda e: p.errs.append(str(e)))
+    p.route("**/*", lambda r: r.continue_() if ("127.0.0.1:%d" % b.puerto) in r.request.url else r.abort())
+    p.add_init_script("""(function(){var o=document.addEventListener.bind(document);window.__tarde=[];
+      document.addEventListener=function(t,f,c){if(t==="DOMContentLoaded"&&f&&f.name==="conCfg"){window.__tarde.push(f);return}return o(t,f,c)}})();""")
+    p.goto(b.base + "/"); p.wait_for_timeout(1200)
+    antes = p.evaluate("()=>document.querySelectorAll('#plans li').length")
+    p.evaluate("()=>document.querySelector('#rub1 .chip[data-rb=\"salud\"]').click()")
+    p.wait_for_timeout(700)
+    p.evaluate("()=>window.__tarde.forEach(f=>f())")
+    p.wait_for_timeout(400)
+    d = p.evaluate("()=>({wa:document.querySelector('.wa-demo').href,planes:[...document.querySelectorAll('#plans li')].map(e=>e.textContent).join(' | ')})")
+    b.ok("cfg.js lento: el rubro se eligió antes de que llegaran los planes", antes == 0 and len(d["planes"]) > 200, antes)
+    b.ok("cfg.js lento: el WhatsApp sigue diciendo «mi consultorio» y los planes salen sin carros", "mi%20consultorio" in d["wa"] and not re.search(r"carro|veh[ií]culo", d["planes"], re.I) and not p.errs, (d["wa"][-60:], p.errs[:2]))
+    p.context.close()
+
+    # La fila de fichas no brinca bajo el dedo al cambiar de rubro (los textos de arriba cambian de alto)
+    for fila in ("rub1", "rub2"):
+        p = b.abrir("/", ancho=390, alto=844, espera=2400)
+        p.evaluate("(f)=>{document.documentElement.style.scrollBehavior='auto';document.getElementById(f).scrollIntoView({block:'center'})}", fila)
+        p.wait_for_timeout(400)
+        saltos = []
+        for k in ("tatuajes", "salon", "carros", "salud", "mascotas"):
+            y0 = p.evaluate("(f)=>document.getElementById(f).getBoundingClientRect().top", fila)
+            p.evaluate("([f,k])=>document.querySelector('#'+f+' .chip[data-rb=\"'+k+'\"]').click()", [fila, k])
+            p.wait_for_timeout(1000)
+            saltos.append(round(p.evaluate("(f)=>document.getElementById(f).getBoundingClientRect().top", fila) - y0))
+        b.ok("#%s: la fila se queda en su lugar al cambiar de rubro (±3 px)" % fila, all(abs(x) <= 3 for x in saltos), saltos)
+        vis = p.evaluate("(f)=>{const r=document.getElementById(f).getBoundingClientRect(),c=document.querySelector('#'+f+' .chip[aria-pressed=\"true\"]').getBoundingClientRect();return c.left>=r.left-1&&c.right<=r.right+1}", fila)
+        b.ok("#%s: la ficha elegida queda a la vista dentro de la fila" % fila, vis)
+        p.context.close()
+
+    # En celulares bajos, la barra fija de abajo no tapa el sello ni lo ganado
+    for ancho, alto in ((360, 640), (320, 568), (375, 667)):
+        p = b.abrir("/", ancho=ancho, alto=alto, espera=2400)
+        p.evaluate("()=>{document.documentElement.style.scrollBehavior='auto';const e=document.querySelector('#carro .perdio');window.scrollTo(0,e.getBoundingClientRect().bottom+scrollY-innerHeight+24)}")
+        p.wait_for_timeout(5200)
+        t = p.evaluate("""()=>{const g=document.getElementById('pega'),v=g&&getComputedStyle(g),r=g.getBoundingClientRect(),vis=g.classList.contains('ya')&&v.visibility!=='hidden'&&+v.opacity>0.05;
+          return [...document.querySelectorAll('#carro .perdio,#carro .gano')].filter(e=>{const q=e.getBoundingClientRect();return vis&&q.bottom>r.top+2&&q.top<r.bottom&&q.top<innerHeight}).length}""")
+        b.ok("%d×%d: la barra de abajo no tapa el sello ni lo ganado" % (ancho, alto), t == 0, t)
+        p.context.close()
+
+    # Peso: las 8 fichas usan la versión liviana de los íconos
+    p = b.abrir("/", ancho=390, alto=844, espera=1800)
+    srcs = p.evaluate("()=>[...document.querySelectorAll('#rub1 .chip img')].map(i=>i.getAttribute('src'))")
+    peso = sum(os.path.getsize(os.path.join(b.raiz, x)) for x in srcs)
+    b.ok("Las 8 fichas pesan menos de 60 KB en total (íconos livianos)", len(srcs) == 8 and all("/mini/" in x for x in srcs) and peso < 60000, peso)
+    b.ok("Sin JavaScript, las fichas y el tablero se esconden (hay <noscript> para eso)", "<noscript><style>.rub,.negocios{display:none}</style></noscript>" in open(os.path.join(b.raiz, "index.html"), encoding="utf-8").read())
+    p.context.close()
+
     # Las páginas /para/ comparten el guion y el estilo: cuentan la misma historia y no les estorba el selector
     for tipo in ("detailing", "lavacar", "pulido", "polarizado", "taller"):
         p = b.abrir("/para/%s/" % tipo, ancho=390, alto=844, espera=2200)
@@ -88,4 +152,7 @@ with Banco() as b:
              d["ms"] == 3 and d["perdio"].startswith("Se fue con otro") and "₡" in d["perdio"] and d["gano"].startswith("+₡") and d["chips"] == 0 and not d["ancho"] and not p.errs, (d, p.errs[:2]))
         m1, m2 = re.sub(r"\D", "", d["perdio"]), re.sub(r"\D", "", d["gano"])
         b.ok("/para/%s/: lo perdido y lo ganado son el mismo monto" % tipo, m1 == m2 and int(m1) > 0, (m1, m2))
+        demo = p.evaluate("""()=>{const t=document.querySelector('#carro .aviso .tarj span').textContent,n=t.split(/[,.]/)[0].trim(),s=(window.CITALY_DEMO||{svc:[]}).svc.find(x=>x.n===n);return {t:t,p:s?s.p:null}}""")
+        b.ok("/para/%s/: el monto es el precio que la demo de la misma página cobra por ese servicio (SUV si la tarjeta dice SUV)" % tipo,
+             demo["p"] and int(m1) == (demo["p"][1] if ", SUV" in demo["t"] else demo["p"][0]), (m1, demo))
         p.context.close()

@@ -475,7 +475,9 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
 .pros li::before{content:"";width:11px;height:6px;margin-top:4px;border-left:2.5px solid #4ade80;border-bottom:2.5px solid #4ade80;transform:rotate(-45deg)}
 .gano{justify-self:start;padding:9px 13px;border-radius:12px;background:#dff6ea;color:#0d7a4f;font-weight:700;font-size:clamp(12.5px,1.15vw,14.5px);line-height:1.2;box-shadow:0 12px 28px rgba(0,0,0,.45)}
 .gano b{font:800 clamp(19px,2vw,27px)/1 var(--h);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-right:4px}
-.carro.espera .paso{opacity:0}
+.carro.espera .paso,.carro.espera .pros{opacity:0}
+.carro.hist .pros{animation:paso .55s var(--out) 1.8s backwards}
+[data-solo-carros][hidden]{display:none!important}
 .carro.hist .paso{animation:paso .55s var(--out) backwards;animation-delay:var(--d,0s)}
 .carro.hist .perdio{animation:sello .5s var(--out) backwards;animation-delay:var(--d,0s)}
 @keyframes paso{from{opacity:0;translate:0 12px}}
@@ -507,7 +509,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
   .carro.rb::after{height:30px}
   .arte .pza{height:78px;bottom:14px;left:74%}
 }
-@media(prefers-reduced-motion:reduce){.carro.hist .paso,.carro.hist .perdio{animation:none}}
+@media(prefers-reduced-motion:reduce){.carro.hist .paso,.carro.hist .perdio,.carro.hist .pros{animation:none}}
 
 /* --- propio de las páginas por rubro y de /para/ --- */
 .portada h1.largo{font-size:clamp(32px,7.4vw,60px);max-width:17em;margin-inline:auto}
@@ -550,7 +552,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
     <div class="lado sin" id="ladoSin">
       <picture><source media="(max-width:760px)" srcset="/img/venta/capo-opaco-m.webp"><img class="foto" src="/img/venta/capo-opaco.webp" alt="" width="1920" height="1080"></picture>
       <span class="cinta">Sin Citaly</span>
-      <div class="chat" aria-hidden="true"><div class="msj paso" style="--d:.5s">¿Cuánto cuesta el polarizado?<time>9:47 p. m.</time></div><div class="msj paso" style="--d:1.2s">¿Tiene campo mañana?<time>9:52 p. m.</time></div><span class="sinresp paso" style="--d:1.9s"><i>2</i> sin contestar</span><div class="msj adios paso" style="--d:2.9s">Ya no, gracias. Ya me atendieron en otro lado.<time>10:40 p. m.</time></div><div class="perdio paso" style="--d:3.8s"><b>Se fue con otro</b><small>que le contestó primero</small><span>−₡60.000</span></div></div>
+      <div class="chat" aria-hidden="true"><div class="msj paso" style="--d:.5s">¿Cuánto cuesta el polarizado?<time>9:47 p. m.</time></div><div class="msj paso" style="--d:1.2s">¿Tiene campo mañana?<time>9:52 p. m.</time></div><span class="sinresp paso" style="--d:1.9s"><i>2</i> sin contestar</span><div class="msj adios paso" style="--d:2.9s">Ya no, gracias. Ya me atendieron en otro lado.<time>10:40 p. m.</time></div><div class="perdio paso" style="--d:3.8s"><b>Se fue con otro</b><small>que le contestó primero</small><span>−₡70.000</span></div></div>
     </div>
     <div class="lado con" id="ladoCon">
       <span class="cinta">Con Citaly</span>
@@ -558,7 +560,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
         <div class="tarj paso" style="--d:.8s"><img src="/icon-192.png" alt="" width="36" height="36"><b>Nueva reserva</b><span>Polarizado completo, SUV. Sábado 9:00&nbsp;a.&nbsp;m.</span><em class="solo">Reservó solo a las 9:48&nbsp;p.&nbsp;m.</em></div>
         <div class="tarj fila paso" style="--d:1.4s"><span class="hora">9:00<br>a.&nbsp;m.</span><b>Carlos Jiménez</b><span class="que">Polarizado completo</span><span class="ok">Confirmada</span></div>
         <ul class="pros"><li class="paso" style="--d:2s">Vio su precio exacto</li><li class="paso" style="--d:2.3s">Apartó la hora solo</li><li class="paso" style="--d:2.6s">Te llegó el aviso al celular</li></ul>
-        <div class="gano paso" style="--d:3.4s"><b>+₡60.000</b>en tu agenda</div>
+        <div class="gano paso" style="--d:3.4s"><b>+₡70.000</b>en tu agenda</div>
       </div>
     </div>
     <div class="linea" id="linea">
@@ -755,7 +757,9 @@ function alScroll(){marca=0;var y=scrollY,vh=innerHeight;
   if(pega)pega.classList.toggle("ya",y>vh*.7&&!tapado)}
 addEventListener("scroll",function(){if(!marca){marca=1;requestAnimationFrame(alScroll)}},{passive:true});alScroll();
 
-var demoRubro=null;
+var demoRubro=null,
+    /* ícono grabado de img/ic: versión liviana (96 px, WebP) para fichas y servicios; la grande solo para el escenario de la portada */
+    GR=function(g,grande){return grande?'<img src="img/ic/'+g+'.png" alt="" width="256" height="256" decoding="async">':'<img src="img/ic/mini/'+g+'.webp" alt="" width="96" height="96" decoding="async">'};
 /* ---------- demo de reserva ---------- */
 var IC={gota:'<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>',brillo:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',asiento:'<path d="M7 20v-6a5 5 0 0 1 5-5 5 5 0 0 1 5 5v6M7 16h10M9 9V6a3 3 0 0 1 6 0v3"/>',foco:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',llave:'<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>'},
     VEH=["Sedán","SUV","Pick-up"],
@@ -816,12 +820,12 @@ function conCfg(){C=window.CITALY;if(!C)return;base=C.plans.arranque.crc;if(cR)c
                  :'<p class="precio"><b>'+pr(p)+'</b>al mes</p><p class="luego">Sin contrato.</p>')
         +'<ul>'+a.map(li).join("")+'</ul>'+(b.length?'<details><summary>Ver todo lo que trae</summary><ul>'+b.map(li).join("")+'</ul></details>':"")
         +'<div class="abajo"><a class="btn '+(p.pop?"btn-p":"btn-s")+'" href="app/?nuevo=1" style="width:100%">Probar '+p.n+' gratis</a></div></article>'}).join("");
-    $("addons").innerHTML=Object.keys(C.addons).map(function(k){var a=C.addons[k];return '<div class="extra"><b>'+a.n+'</b><p>'+a.d+'</p><span class="pr'+(a.soon?" pronto":"")+'">'+(a.soon?"Pronto":pr(a)+" al mes")+'</span></div>'}).join("")};
+    $("addons").innerHTML=Object.keys(C.addons).map(function(k){var a=C.addons[k];return '<div class="extra"><b>'+a.n+'</b><p>'+a.d+'</p><span class="pr'+(a.soon?" pronto":"")+'">'+(a.soon?"Pronto":pr(a)+" al mes")+'</span></div>'}).join("");planesRubro()};
   if($("plans")){each("[data-cur]",function(b){b.onclick=function(){CUR=b.dataset.cur;each("[data-cur]",function(x){x.setAttribute("aria-pressed",x===b)});planes()}});
     planes()}
   each(".pPromo",function(e){e.textContent=col(C.monthly.promo)});each(".pPM",function(e){e.textContent=C.monthly.promoMonths});each(".pTrial",function(e){e.textContent=C.trialDays});
   var wa=function(m){return "https://api.whatsapp.com/send?phone="+C.wa+"&text="+encodeURIComponent(m)};
-  each(".wa-demo",function(e){e.href=wa("Hola, quiero que me ayuden a configurar Citaly para mi negocio de carros.")});
+  ponWa();
   if($("ftWa"))$("ftWa").href=wa("Hola, quiero saber más de Citaly");
 }
 if(window.CITALY)conCfg();else document.addEventListener("DOMContentLoaded",conCfg);
@@ -835,34 +839,33 @@ function pule(){if(quieto){brillo.style.clipPath="none";return}
     if(k<1)requestAnimationFrame(f);else raya.style.opacity=0})(t0)}
 if(!cierre){}else if("IntersectionObserver" in window){
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(cierre);pule()}})},{threshold:.45});io.observe(cierre);
-  var vistos={},io2=new IntersectionObserver(function(es){es.forEach(function(e){vistos[e.target.id]=e.isIntersecting});tapado=!!(vistos.demo||vistos.cierre);alScroll()},{threshold:.12});
-  if($("demo"))io2.observe($("demo"));io2.observe(cierre);
+  var vistos={},io2=new IntersectionObserver(function(es){es.forEach(function(e){vistos[e.target.id]=e.isIntersecting});tapado=!!(vistos.demo||vistos.cierre||vistos.carro);alScroll()},{threshold:.12});
+  if($("demo"))io2.observe($("demo"));if(hay)io2.observe(carro);io2.observe(cierre);
 }else brillo.style.clipPath="none";
 
 /* ---------- rubros (28 nov): la misma página, con las palabras de cada negocio ---------- */
-var GR=function(g){return '<img src="img/ic/'+g+'.png" alt="" width="256" height="256" decoding="async">'};
 var FIN=" Si nadie contesta, le escribe a otro. Con Citaly ve el precio y reserva de una vez.";
 var RB={
-carros:{monto:15000,n:"Carros",de:"carros",ic:"lavados",c:"#7b5cff",l:"#ff8a5b",dos:"Vos solo atendés carros.",baj:"Tu lavacar, detailing o taller con reservas abiertas 24/7. El cliente elige su carro, ve el precio exacto y aparta la hora.",
- m:["¿Cuánto cuesta el lavado?","¿Tiene campo mañana?"],res:"Lavado premium, SUV. Sábado 9:00 a. m.",que:"Lavado premium",
+carros:{monto:18000,n:"Carros",de:"carros",ic:"lavados",c:"#7b5cff",l:"#ff8a5b",dos:"Vos solo atendés carros.",baj:"Tu lavacar, detailing o taller con reservas abiertas 24/7. El cliente elige su carro, ve el precio exacto y aparta la hora.",
+ m:["¿Cuánto cuesta el lavado?","¿Tiene campo mañana?"],res:"Lavado y encerado, SUV. Sábado 9:00 a. m.",que:"Lavado y encerado",
  lema:"Mientras tenés las manos en un carro, alguien pregunta el precio por WhatsApp. Si nadie contesta, le escribe al siguiente negocio. Con Citaly ve el precio y reserva solo.",
  p1:["Elige su carro y el servicio","Ve el precio exacto para su vehículo, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:15000,wa:"mi negocio de carros",
  lista:"Lavado, encerado, interior, pulido de focos y más.",
  sw:{veh:"Sedán, SUV o pick-up: cada quien ve su precio.",vuelve:"A los 6 meses del detailing.",cot:"Para trabajos sin precio fijo.",dom:"Con tus zonas y el costo del traslado."}},
 barberia:{monto:8000,n:"Barbería",de:"barberías",ic:"poste",c:"#a85c16",l:"#e8b27a",dos:"Vos solo cortás pelo.",baj:"Tu barbería con reservas abiertas 24/7. El cliente elige el corte, ve el precio y aparta la hora.",
- m:["¿Cuánto cuesta el corte?","¿Tiene campo hoy?"],res:"Corte + barba. Sábado 9:00 a. m.",que:"Corte + barba",
+ m:["¿Cuánto cuesta el corte?","¿Tiene campo mañana?"],res:"Corte + barba. Sábado 9:00 a. m.",que:"Corte + barba",
  lema:"Mientras tenés las manos en un corte, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:6000,wa:"mi barbería",
  svc:[{n:"Corte de cabello",p:[6000],t:"30 min",g:"tijeras"},{n:"Corte + barba",p:[8000],t:"45 min",g:"poste"},{n:"Barba",p:[4000],t:"30 min",g:"navaja"}],
  sw:{vuelve:"Al mes del último corte.",quien:"barbero"}},
-salon:{monto:25000,n:"Salón",de:"salones",ic:"secador",c:"#b83a72",l:"#f08fbb",dos:"Vos solo peinás y teñís.",baj:"Tu salón con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
+salon:{cli:"Carla Jiménez",monto:25000,n:"Salón",de:"salones",ic:"secador",c:"#b83a72",l:"#f08fbb",dos:"Vos solo peinás y teñís.",baj:"Tu salón con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
  m:["¿Cuánto sale el tinte?","¿Tiene espacio el sábado?"],res:"Tinte. Sábado 9:00 a. m.",que:"Tinte",
  lema:"Mientras tenés las manos en un tinte, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:15000,wa:"mi salón de belleza",
  svc:[{n:"Corte y secado",p:[10000],t:"1 h",g:"secador"},{n:"Tinte",p:[25000],t:"2 h",g:"tinte"},{n:"Tratamiento capilar",p:[15000],t:"1 h",g:"crema"}],
  sw:{vuelve:"A los 2 meses del tinte.",sinpe:"Para apartar las citas largas.",quien:"estilista"}},
-unas:{monto:18000,n:"Uñas",de:"uñas",ic:"esmalte",c:"#c63f5c",l:"#f597a8",dos:"Vos solo hacés uñas.",baj:"Tu estudio de uñas con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
- m:["¿Precio de las acrílicas?","¿Me atiende hoy?"],res:"Acrílicas. Sábado 9:00 a. m.",que:"Acrílicas",
+unas:{cli:"Carla Jiménez",monto:18000,n:"Uñas",de:"uñas",ic:"esmalte",c:"#c63f5c",l:"#f597a8",dos:"Vos solo hacés uñas.",baj:"Tu estudio de uñas con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
+ m:["¿Precio de las acrílicas?","¿Me atiende mañana?"],res:"Acrílicas. Sábado 9:00 a. m.",que:"Acrílicas",
  lema:"Mientras tenés las manos en unas uñas, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:9000,wa:"mi estudio de uñas",
  svc:[{n:"Manicure",p:[7000],t:"45 min",g:"esmalte"},{n:"Pedicure",p:[9000],t:"1 h",g:"pie"},{n:"Acrílicas",p:[18000],t:"2 h",g:"gema"}],
@@ -879,14 +882,14 @@ salud:{monto:25000,n:"Consultorio",de:"consultorios",ic:"estetoscopio",c:"#2563c
  p1:["Elige el tipo de cita","Ve el precio y la duración, sin preguntarte."],pq:"¿Qué tipo de cita necesitás?",cita:25000,wa:"mi consultorio",
  svc:[{n:"Consulta",p:[25000],t:"30 min",g:"estetoscopio"},{n:"Control",p:[15000],t:"30 min",g:"clipboard"}],
  sw:{vuelve:"Control a los 6 meses.",quien:"profesional"}},
-tatuajes:{monto:25000,n:"Tatuajes",de:"estudios de tatuajes",ic:"maquina_tatuar",c:"#b93232",l:"#ff8f8f",dos:"Vos solo tatuás.",baj:"Tu estudio con reservas abiertas 24/7. El cliente aparta su cotización o su sesión sin esperar respuesta.",
- m:["¿Cuánto me sale este diseño?","¿Cuándo tiene campo?"],res:"Tatuaje pequeño. Sábado 2:00 p. m.",que:"Tatuaje pequeño",
+tatuajes:{monto:25000,n:"Tatuajes",de:"estudios de tatuajes",ic:"maquina_tatuar",c:"#b93232",l:"#ff8f8f",dos:"Vos solo tatuás.",baj:"Tu estudio con reservas abiertas 24/7. El cliente elige el servicio, ve el precio y aparta su sesión.",
+ m:["¿Cuánto me sale este diseño?","¿Cuándo tiene campo?"],res:"Tatuaje pequeño. Sábado 9:00 a. m.",que:"Tatuaje pequeño",
  lema:"Mientras tenés la máquina en la mano, alguien pregunta el precio por WhatsApp. Si nadie contesta, le escribe a otro estudio. Con Citaly aparta su cita de una vez.",
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:25000,wa:"mi estudio de tatuajes",
  svc:[{n:"Tatuaje pequeño",p:[25000],t:"1 h",g:"maquina_tatuar"},{n:"Tatuaje mediano",p:[60000],t:"3 h",g:"tinta_tatuaje"},{n:"Piercing",p:[15000],t:"30 min",g:"piercing"}],
  sw:{sinpe:"Para apartar la sesión.",cot:"Para los diseños a la medida.",quien:"artista"}},
 mascotas:{monto:15000,n:"Mascotas",de:"mascotas",ic:"pata",c:"#1f8450",l:"#7fdca4",dos:"Vos solo bañás peludos.",baj:"Tu grooming con reservas abiertas 24/7. El dueño elige el servicio, ve el precio y aparta la hora.",
- m:["¿Cuánto cuesta el baño?","¿Lo puede atender mañana?"],res:"Baño y corte. Sábado 9:00 a. m.",que:"Baño y corte",
+ m:["¿Cuánto cuesta el baño?","¿Lo puede atender mañana?"],res:"Baño y corte. Sábado 9:00 a. m.",que:"Baño y corte",
  lema:"Mientras tenés un peludo en la tina, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué necesita tu mascota?",cita:10000,wa:"mi negocio de mascotas",
  svc:[{n:"Baño",p:[10000],t:"1 h",g:"tina_mascota"},{n:"Baño y corte",p:[15000],t:"1 h 30 min",g:"corte_mascota"},{n:"Corte de uñas",p:[3000],t:"30 min",g:"cortaunas"}],
@@ -896,8 +899,24 @@ TB=[["lista","Servicios ya cargados"],["veh","Precio según el vehículo"],["vue
 var dos=document.querySelector(".portada h1 .dos"),baj=document.querySelector(".portada .bajada"),sws=$("sws"),tabl=$("tablero"),cPt=false,
     traeL=document.querySelectorAll("#trae .trae li"),TR0=traeL.length>2?[traeL[1].innerHTML,traeL[2].innerHTML]:null;
 function riel(el){if(!el)return;el.innerHTML=ORD.map(function(k){var r=RB[k];return '<button type="button" class="chip" data-rb="'+k+'" aria-pressed="'+(k===rbA)+'">'+GR(r.ic)+r.n+'</button>'}).join("");
-  el.addEventListener("click",function(e){var b=e.target.closest(".chip");if(b)rubro(b.dataset.rb)})}
-function muda(el,fn,op){if(!el)return;if(quieto||!el.animate){fn();return}
+  el.addEventListener("click",function(e){var b=e.target.closest(".chip");if(b){ancla(el);rubro(b.dataset.rb)}})}
+/* Al cambiar de rubro cambian de alto el titular y otros textos. Para que la fila de fichas no brinque bajo el dedo, se
+   anota dónde estaba (en la página) y se corrige el scroll con lo que se haya movido. */
+var anc=null,ancY=0,ancT=0;
+function ancla(el){anc=el;ancY=el.getBoundingClientRect().top;clearTimeout(ancT);ancT=setTimeout(function(){anc=null},900)}
+function fija(){if(!anc)return;var d=anc.getBoundingClientRect().top-ancY;if(Math.abs(d)<1)return;
+  try{scrollTo({top:scrollY+d,behavior:"instant"})}catch(e){scrollTo(0,scrollY+d)}}
+function fija2(){fija();requestAnimationFrame(fija)}
+/* si la persona empieza a moverse por la página, se suelta: no hay que pelearle el scroll */
+["wheel","touchmove","keydown"].forEach(function(n){addEventListener(n,function(){anc=null},{passive:true})});
+/* mensaje de WhatsApp con el rubro elegido (también lo llama conCfg, que puede llegar después) */
+function ponWa(){var r=RB&&RB[rbA],n=window.CITALY&&CITALY.wa||"50661506610";
+  each(".wa-demo",function(e){e.href="https://api.whatsapp.com/send?phone="+n+"&text="+encodeURIComponent("Hola, quiero que me ayuden a configurar Citaly para "+(r?r.wa:"mi negocio de carros")+".")})}
+/* Los planes salen de cfg.js con palabras de carros; con otro rubro elegido se dicen sin carros (y vuelven al original) */
+var SINC=[[/ con precio por vehículo/," con tus precios"],[/Clientes e historial de cada carro/,"Clientes y su historial"]];
+function planesRubro(){var car=!RB||rbA==="carros";each("#plans li",function(li){if(li.children.length)return;if(li.dataset.t0==null)li.dataset.t0=li.textContent;
+  var t=li.dataset.t0;if(!car)SINC.forEach(function(x){t=t.replace(x[0],x[1])});if(li.textContent!==t)li.textContent=t})}
+function muda(el,fn0,op){if(!el)return;var fn=function(){fn0();fija2()};if(quieto||!el.animate){fn();return}
   var a=el.animate(op?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:0,transform:"translateY(8px)"}],{duration:140,easing:"ease-in",fill:"forwards"});
   a.onfinish=function(){fn();a.cancel();el.animate(op?[{opacity:0},{opacity:1}]:[{opacity:0,transform:"translateY(-8px)"},{opacity:1,transform:"none"}],{duration:420,easing:"cubic-bezier(.23,1,.32,1)"})}}
 function pintaTab(anim){if(!sws)return;var r=RB[rbA];$("tbN").textContent=r.de;tabl.style.setProperty("--rc",r.c);tabl.style.setProperty("--rl",rbA==="carros"?"#b9a8ff":r.l);
@@ -911,17 +930,24 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
   each(".chip",function(b){b.setAttribute("aria-pressed",b.dataset.rb===k)});
   muda(dos,function(){dos.textContent=r.dos});muda(baj,function(){baj.textContent=r.baj});
   if(hay){carro.classList.toggle("rb",!car);carro.style.setProperty("--rl",r.l);
-    each("#carro .arte .pza",function(p){p.innerHTML=car?"":GR(r.ic)});
+    each("#carro .arte .pza",function(p){p.innerHTML=car?"":GR(r.ic,1)});
     var ms=carro.querySelectorAll(".chat .msj");ms[0].firstChild.nodeValue=r.m[0];ms[1].firstChild.nodeValue=r.m[1];
-    var av=carro.querySelector(".aviso");av.querySelector(".tarj span").textContent=r.res;av.querySelector(".que").textContent=r.que;
+    var av=carro.querySelector(".aviso");av.querySelector(".tarj span").textContent=r.res;av.querySelector(".que").textContent=r.que;av.querySelector(".fila b").textContent=r.cli||"Carlos Jiménez";
     $("pierde").textContent="\u2212"+col(r.monto);$("ganaN").textContent="+"+col(r.monto);historia()}
   if(lema){lema.innerHTML=r.lema.split(/\s+/).map(function(w){return "<span>"+w+"</span>"}).join(" ");pal=lema.querySelectorAll("span");alScroll()}
   if(demoRubro)demoRubro(r,car);
   if(TR0){traeL[1].innerHTML=car?TR0[0]:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><h3>Cada servicio con su tiempo</h3><p>Cada servicio con su precio y su duración. El cliente solo ve las horas donde sí alcanza.</p>';
     traeL[2].innerHTML=car?TR0[1]:TR0[1].replace(" y de su carro","")}
   if(cP&&!cPt){cP.value=r.cita;calc()}
-  each(".wa-demo",function(e){e.href="https://api.whatsapp.com/send?phone="+(C?C.wa:"50661506610")+"&text="+encodeURIComponent("Hola, quiero que me ayuden a configurar Citaly para "+r.wa+".")});
-  ctas();pintaTab(true)}
+  /* textos sueltos que hablan de carros: [data-otros] trae su versión para los demás rubros; [data-solo-carros] se esconde */
+  each("[data-otros]",function(e){if(e.dataset.t0==null)e.dataset.t0=e.textContent;e.textContent=car?e.dataset.t0:e.dataset.otros});
+  each("[data-solo-carros]",function(e){e.hidden=!car});
+  ponWa();planesRubro();ctas();pintaTab(true);
+  /* la ficha elegida queda a la vista en las dos filas (solo se mueve la fila, no la página) */
+  each(".rub-l",function(el){var c=el.querySelector('.chip[aria-pressed="true"]');if(!c||el.scrollWidth<=el.clientWidth+2)return;
+    var a=c.getBoundingClientRect(),b=el.getBoundingClientRect(),x=el.scrollLeft+(a.left+a.width/2)-(b.left+b.width/2);
+    try{el.scrollTo({left:x,behavior:quieto?"auto":"smooth"})}catch(e){el.scrollLeft=x}});
+  fija2()}
 /* Los botones de registro llevan el rubro elegido para que la app lo deje marcado. Con «Carros» van sin rubro: allá se elige
    entre lavacar, detailing, taller… También se revisa al tocar, porque los botones de los planes se vuelven a pintar. */
 function ctas(){each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&tipo=[a-z]+/,"");a.setAttribute("href",rbA==="carros"?h:h+"&tipo="+rbA)})}

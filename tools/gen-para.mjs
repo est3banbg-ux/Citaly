@@ -232,7 +232,7 @@ function paginaTipo(tipo, T) {
     <h1 class="largo"><span class="sube">${esc(T.h1)}</span></h1>
     <p class="bajada sube d1">${esc(T.lead)}</p>
     <div class="hacer sube d2"><a class="btn btn-p" href="${CTA(tipo)}">Crear mi cuenta gratis</a><span class="nota">${C.trialDays} días gratis, sin tarjeta y sin contrato.</span></div>
-  </div>${carro(estrella[0], !!estrella[4], PORTADA[tipo].chat, +estrella[1] || 0)}
+  </div>${carro(estrella[0], !!estrella[4], PORTADA[tipo].chat, estrella[4] ? redondo((+estrella[1] || 0) * 115 / 100) : +estrella[1] || 0)}
 </section>
 
 <section class="lema osc">

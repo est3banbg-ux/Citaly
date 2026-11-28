@@ -387,7 +387,7 @@ var CITALY = {
     },
     "mascotas": {
       "tag": "Tu mascota limpia y feliz",
-      "blurb": "Reserva el baño o el corte en 1 minuto y tráela a su hora, sin esperas.",
+      "blurb": "Reserva el baño o el corte en 1 minuto y tráela a su hora.",
       "faq": [
         [
           "¿Cómo reservo?",

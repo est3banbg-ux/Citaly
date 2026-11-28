@@ -33,7 +33,9 @@ with Banco() as b:
     b.ok("Barbería: el botón de no agregar más también habla de personas", txt(p, "#noMore") == "Ya no agrego más personas →", txt(p, "#noMore"))
     elegir_servicios(p, [0, 1])
     b.ok("Barbería: el total suma a las dos personas (₡16 000) y lo dice", txt(p, "#tot") == "₡16 000" and "2 personas" in txt(p, "#tl"), [txt(p, "#tot"), txt(p, "#tl")])
-    siguiente(p, 600); elegir_dia_hora(p, D1, "09:00"); siguiente(p); llenar_datos(p); siguiente(p)
+    siguiente(p, 600)
+    b.ok("Barbería: al escoger el día avisa «Son 2 personas», no carros", txt(p, "#whenN").startswith("Son 2 personas: necesitamos unas 1 h 30 min"), txt(p, "#whenN"))
+    elegir_dia_hora(p, D1, "09:00"); siguiente(p); llenar_datos(p); siguiente(p)
     res = p.evaluate("()=>document.getElementById('sum').innerText")
     b.ok("Barbería: el resumen separa «Persona 1» y «Persona 2», sin carros", "Persona 1" in res and "Persona 2" in res and "Carro" not in res and "🚙" not in res, res[:300])
     confirmar(p)
@@ -51,6 +53,49 @@ with Banco() as b:
     elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(300)
     b.ok("Mascotas: pregunta por la mascota 2 y marca la primera con la huella", txt(p, "#sT") == "¿Qué le hacemos a la mascota 2?" and "🐾 Mascota 1" in txt(p, "#carsDone"), [txt(p, "#sT"), txt(p, "#carsDone")])
     b.ok("Mascotas: sin errores de JS", not p.errs, p.errs[:3])
+
+    elegir_servicios(p, [0]); siguiente(p, 600)
+    b.ok("Mascotas: al escoger el día avisa «Son 2 mascotas»", txt(p, "#whenN").startswith("Son 2 mascotas: necesitamos unas 2 h"), txt(p, "#whenN"))
+    elegir_dia_hora(p, D1, "10:00"); siguiente(p); llenar_datos(p); siguiente(p)
+    res = p.evaluate("()=>document.getElementById('sum').innerText")
+    b.ok("Mascotas: el resumen separa «Mascota 1» y «Mascota 2»", "🐾 Mascota 1" in res and "🐾 Mascota 2" in res and "Carro" not in res, res[:200])
+    confirmar(p)
+    j = (list(jobs(p).values()) or [{}])[0]
+    b.ok("Mascotas: la cita guarda los dos baños con su mascota, ₡20 000 y 2 h, y las reglas la aceptan", j.get("items") == ["Baño · Mascota 1", "Baño · Mascota 2"] and j.get("total") == 20000 and j.get("dur") == 120 and j.get("veh", "") == "" and not negado(p) and not p.errs, [j.get("items"), j.get("total"), j.get("dur"), negado(p), p.errs[:2]])
+
+    # 2b) Quitar a una persona: las demás se renumeran y el total baja
+    p = abrir(b, type="barberia", services=SVC)
+    elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250)      # persona 1: corte (6 000)
+    elegir_servicios(p, [1]); p.click("#addCarB"); p.wait_for_timeout(250)      # persona 2: barba (4 000)
+    elegir_servicios(p, [0, 1])                                                  # persona 3: corte + barba (10 000)
+    b.ok("3 personas: total ₡20 000 y lo dice", txt(p, "#tot") == "₡20 000" and "3 personas" in txt(p, "#tl"), [txt(p, "#tot"), txt(p, "#tl")])
+    p.click('#carsDone [data-rc="0"]'); p.wait_for_timeout(250)
+    fichas = p.evaluate("()=>[...document.querySelectorAll('#carsDone [data-rc]')].map(e=>e.textContent)")
+    b.ok("Quitar a la primera: queda una ficha «Persona 1» (la que era la 2), ₡14 000 y «2 personas»", len(fichas) == 1 and "Persona 1" in fichas[0] and "₡4 000" in fichas[0].replace("\xa0", " ") and txt(p, "#tot") == "₡14 000" and "2 personas" in txt(p, "#tl") and txt(p, "#sT") == "¿Qué se va a hacer la persona 2?", [fichas, txt(p, "#tot"), txt(p, "#tl"), txt(p, "#sT")])
+    b.ok("Quitar a una persona: sin errores de JS", not p.errs, p.errs[:2])
+
+    # 2c) El cliente trae guardado el carro de otra reserva (la memoria es de todo citalyapp.com): en una barbería no pinta nada
+    MEM = "localStorage.setItem('citaly_cli',JSON.stringify({n:'Ana Pérez',t:'88887777',m:'Toyota Hilux 2020'}));"
+    datos, _ = negocio_cr(type="barberia", name="Barbería El Legado", services=SVC)
+    p = b.abrir("/r/?n=prueba", datos, antes=reloj() + MEM); activar_reglas(p)
+    ir_a_servicios(p); elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250); elegir_servicios(p, [1])
+    b.ok("Carro guardado + barbería: la ficha dice «Persona 1», no el carro", "Persona 1" in txt(p, "#carsDone") and "Hilux" not in txt(p, "#carsDone"), txt(p, "#carsDone"))
+    siguiente(p, 600); elegir_dia_hora(p, D1, "11:00"); siguiente(p); llenar_datos(p); siguiente(p); confirmar(p)
+    j = (list(jobs(p).values()) or [{}])[0]
+    wa = p.get_attribute("#okWa", "href") or ""
+    b.ok("Carro guardado + barbería: ni la cita ni el WhatsApp mencionan el carro", j.get("items") == ["Corte de cabello · Persona 1", "Barba · Persona 2"] and j.get("veh", "") == "" and "Hilux" not in wa and "%F0%9F%9A%99" not in wa and not p.errs, [j.get("items"), j.get("veh"), wa[:160]])
+    datos, _ = negocio_cr(type="detailing", services=SVC)
+    p = b.abrir("/r/?n=prueba", datos, antes=reloj() + MEM); activar_reglas(p)
+    ir_a_servicios(p); elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250)
+    b.ok("Carro guardado + negocio de carros: sigue usando el modelo guardado, como antes", "Toyota Hilux 2020" in txt(p, "#carsDone"), txt(p, "#carsDone"))
+
+    # 2d) A domicilio con zonas: en personas y mascotas no se habla del vehículo
+    zonas = [{"n": "Heredia", "fee": 0}, {"n": "Cartago", "fee": 3000}]
+    for tipo, ph, ic in (("mascotas", "Elige tu zona…", "🏠 Domicilio"), ("spa", "Elige tu zona…", "🏠 Domicilio"), ("detailing", "Elige dónde está tu vehículo…", "🚗 Domicilio"), ("refri", "Elige dónde está tu vehículo…", "🚗 Domicilio")):
+        datos, _ = negocio_cr(type=tipo, services=SVC, home=True, zones=zonas)
+        p = b.abrir("/r/?n=prueba", datos, antes=reloj())
+        d = p.evaluate("()=>({ph:(document.querySelector('#zsel option')||{}).textContent||'',t:document.body.innerText})")
+        b.ok("%s a domicilio: la zona pide %r y la lista dice %r" % (tipo, ph, ic), d["ph"] == ph and ic in d["t"] and (tipo in ("detailing", "refri") or "🚗" not in d["t"]) and not p.errs, [d["ph"], p.errs[:2]])
 
     # 3) Los demás rubros de personas
     for tipo in ("salon", "unas", "spa", "salud", "tatuajes"):
