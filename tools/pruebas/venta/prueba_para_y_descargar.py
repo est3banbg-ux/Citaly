@@ -53,7 +53,7 @@ with Banco() as b:
             b.ok("%s: un solo h1 y sigue el ancla #planes" % e, p.locator("h1").count() == 1 and p.locator("#planes").count() == 1)
             b.ok("%s: la cinta de la portada queda al centro" % e, 45 <= p.evaluate("document.getElementById('perilla').getAttribute('aria-valuenow')*1") <= 55)
             b.ok("%s: archivos y enlaces locales existen" % e, not faltantes(p, "para/" + t), faltantes(p, "para/" + t))
-            b.ok("%s: los botones de registro dicen de qué página vienen" % e, p.locator('a[href="/app/?nuevo=1&desde=para-%s"]' % t).count() >= 4)
+            b.ok("%s: los botones de registro dicen de qué página vienen y llevan el tipo" % e, p.locator('a[href="/app/?nuevo=1&desde=para-%s&tipo=%s"]' % (t, t)).count() >= 4)
             if cfg is None:
                 cfg = b.abrir("/", espera=1500).evaluate("""({promo:CITALY.monthly.promo,planes:Object.keys(CITALY.plans).map(k=>CITALY.plans[k].crc),
                     tipos:Object.fromEntries(Object.keys(CITALY.types).map(k=>[k,(CITALY.types[k].svc||[]).map(s=>[s[0],s[1]])]))})""")

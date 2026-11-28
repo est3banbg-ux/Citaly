@@ -1,26 +1,54 @@
 {
  "para/index.html": {
-  "h": "5689a05fcd976b0920b9dd202b2caf3794699572",
+  "h": "ab0e18180f02074902003e722421be7652ffddc1",
   "d": "2026-11-28"
  },
  "para/detailing/index.html": {
-  "h": "b8799c1d74968610d91ffa53b74b20735dba939d",
+  "h": "14bbec0fd405308487e35894de4f7274956b3ef7",
   "d": "2026-11-28"
  },
  "para/lavacar/index.html": {
-  "h": "6e508e4b0d420b02e1c5e63ca3748401fb94a6e1",
+  "h": "7071515441447863c816761a48f452df602a49b6",
   "d": "2026-11-28"
  },
  "para/pulido/index.html": {
-  "h": "a8cab97ed2b198dfed1947a26556db10667e5be9",
+  "h": "38e922a8c3e3055c87d2349086281a812f7c1d9b",
   "d": "2026-11-28"
  },
  "para/polarizado/index.html": {
-  "h": "0bef23f40d4b37b02f599b78b71388b3b496384d",
+  "h": "e2ac30ba687dbd8aca702679cb890271d54a6d85",
   "d": "2026-11-28"
  },
  "para/taller/index.html": {
-  "h": "e8bab193b2a22032dc21c80d698c3ed54ed55213",
+  "h": "cbdfbc41f875b428e64bd0984f2cd8834b0befa0",
+  "d": "2026-11-28"
+ },
+ "para/barberia/index.html": {
+  "h": "2c0cbba0968ff7a2b285e886be9eb406e2c4e8fc",
+  "d": "2026-11-28"
+ },
+ "para/salon/index.html": {
+  "h": "afafbaa6e96224ca02dfde8cc7926f1e91cc4d52",
+  "d": "2026-11-28"
+ },
+ "para/unas/index.html": {
+  "h": "815a2a5090ff6f8fd566200b963ac8aa5115118d",
+  "d": "2026-11-28"
+ },
+ "para/spa/index.html": {
+  "h": "ff3a5916063841dc654c5e423a2ae8aec781b626",
+  "d": "2026-11-28"
+ },
+ "para/consultorio/index.html": {
+  "h": "76eb709e6000e456db28fb46435745739cc2154c",
+  "d": "2026-11-28"
+ },
+ "para/tatuajes/index.html": {
+  "h": "74fc9c8068dfc7f67a848b37392421c34c0d3842",
+  "d": "2026-11-28"
+ },
+ "para/mascotas/index.html": {
+  "h": "a270c8a57058d0dee0a83c0568115a2fc54afe0d",
   "d": "2026-11-28"
  }
 }

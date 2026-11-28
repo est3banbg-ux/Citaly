@@ -854,11 +854,13 @@ CITALY.safeImg = function (u) {
    La página de reservas deja agendar a varios en la misma visita («Agregar otro carro»). En un negocio de personas
    (barbería, salón, uñas, spa, consultorio, tatuajes) eso es otra persona, y en uno de mascotas, otra mascota.
    C.unidad(tipo) da esas palabras; devuelve null para los tipos de carros y para los que no están aquí
-   (refrigeración, otro), que siguen exactamente como estaban. "#" se cambia por el número. */
+   (refrigeración, otro), que siguen exactamente como estaban. "#" se cambia por el número.
+   nom / nomEj: pregunta opcional del nombre (de la mascota, o de la segunda persona en adelante: nomDesde). Ese nombre
+   sale en la cita en vez de «Mascota 1» o «Persona 2» («Baño · Rocky»). */
 CITALY.unidad = function (type) {
   var U = {
-    persona: { otro: "otra persona", N: "Persona", varios: "personas", mas: "más personas", quitar: "Quitar a esta persona", ic: "👤", q: "¿Qué se va a hacer la persona #?", q0: "", ayuda: "¿Vienen dos o más? Agéndense juntos en la misma visita. Cada persona con sus propios servicios." },
-    mascota: { otro: "otra mascota", N: "Mascota", varios: "mascotas", mas: "más mascotas", quitar: "Quitar esta mascota", ic: "🐾", q: "¿Qué le hacemos a la mascota #?", q0: "¿Qué le hacemos a tu mascota?", ayuda: "¿Tienes otra mascota? Agéndalas juntas en la misma visita. Cada una con sus propios servicios." }
+    persona: { otro: "otra persona", N: "Persona", varios: "personas", mas: "más personas", quitar: "Quitar a esta persona", ic: "👤", q: "¿Qué se va a hacer la persona #?", q0: "", ayuda: "¿Vienen dos o más? Agéndense juntos en la misma visita. Cada persona con sus propios servicios.", nom: "¿Para quién es? (opcional)", nomEj: "Ej: mi hijo Daniel", nomDesde: 1 },
+    mascota: { otro: "otra mascota", N: "Mascota", varios: "mascotas", mas: "más mascotas", quitar: "Quitar esta mascota", ic: "🐾", q: "¿Qué le hacemos a la mascota #?", q0: "¿Qué le hacemos a tu mascota?", ayuda: "¿Tienes otra mascota? Agéndalas juntas en la misma visita. Cada una con sus propios servicios.", nom: "¿Cómo se llama? (opcional)", nomEj: "Ej: Rocky", nomDesde: 0 }
   };
   var M = { barberia: "persona", salon: "persona", unas: "persona", spa: "persona", salud: "persona", tatuajes: "persona", mascotas: "mascota" };
   return Object.prototype.hasOwnProperty.call(M, type) ? U[M[type]] : null;

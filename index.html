@@ -841,7 +841,7 @@ function agarra(e){jalando=true;mano();try{carro.setPointerCapture(e.pointerId)}
 if(hay){
 pon(quieto?.5:.94);
 var fotoP=carro.querySelector("img.foto");
-if(fotoP.complete)arranca();else{fotoP.addEventListener("load",arranca);fotoP.addEventListener("error",arranca)}
+if(!fotoP||fotoP.complete)arranca();else{fotoP.addEventListener("load",arranca);fotoP.addEventListener("error",arranca)}
 /* con el dedo solo se mueve si el gesto es de lado: así no estorba al bajar por la página */
 carro.addEventListener("pointerdown",function(e){if(e.button)return;x0=e.clientX;if(e.pointerType==="mouse"||perilla.contains(e.target))agarra(e)});
 carro.addEventListener("pointermove",function(e){if(jalando)sigue(e);else if(x0!==null&&Math.abs(e.clientX-x0)>8)agarra(e)});
@@ -865,7 +865,8 @@ addEventListener("scroll",function(){if(!marca){marca=1;requestAnimationFrame(al
 
 var demoRubro=null,
     /* ícono grabado de img/ic: versión liviana (96 px, WebP) para fichas y servicios; la grande solo para el escenario de la portada */
-    GR=function(g,grande){return grande?'<img src="img/ic/'+g+'.png" alt="" width="256" height="256" decoding="async">':'<img src="img/ic/mini/'+g+'.webp" alt="" width="96" height="96" decoding="async">'};
+    RZ=typeof window.CITALY_RAIZ==="string"?window.CITALY_RAIZ:"",
+    GR=function(g,grande){return grande?'<img src="'+RZ+'img/ic/'+g+'.png" alt="" width="256" height="256" decoding="async">':'<img src="'+RZ+'img/ic/mini/'+g+'.webp" alt="" width="96" height="96" decoding="async">'};
 /* ---------- demo de reserva ---------- */
 var IC={gota:'<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>',brillo:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',asiento:'<path d="M7 20v-6a5 5 0 0 1 5-5 5 5 0 0 1 5 5v6M7 16h10M9 9V6a3 3 0 0 1 6 0v3"/>',foco:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',llave:'<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>'},
     VEH=["Sedán","SUV","Pick-up"],
@@ -938,16 +939,16 @@ if(window.CITALY)conCfg();else document.addEventListener("DOMContentLoaded",conC
 
 /* ---------- cierre: el capó termina de pulirse ---------- */
 var cierre=$("cierre"),brillo=$("brillo"),raya=$("raya");
-function pule(){if(quieto){brillo.style.clipPath="none";return}
-  var w=cierre.clientWidth,t0=performance.now();raya.style.opacity=1;
+function pule(){if(!brillo)return;if(quieto){brillo.style.clipPath="none";return}
+  var w=cierre.clientWidth,t0=performance.now();if(raya)raya.style.opacity=1;
   (function f(t){var k=clamp((t-t0)/1700,0,1),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-    brillo.style.clipPath="inset(0 "+(100-e*100).toFixed(2)+"% 0 0)";raya.style.transform="translateX("+(e*w).toFixed(1)+"px)";
-    if(k<1)requestAnimationFrame(f);else raya.style.opacity=0})(t0)}
-if(!cierre){}else if("IntersectionObserver" in window){
-  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(cierre);pule()}})},{threshold:.45});io.observe(cierre);
+    brillo.style.clipPath="inset(0 "+(100-e*100).toFixed(2)+"% 0 0)";if(raya)raya.style.transform="translateX("+(e*w).toFixed(1)+"px)";
+    if(k<1)requestAnimationFrame(f);else if(raya)raya.style.opacity=0})(t0)}
+if("IntersectionObserver" in window){
+  if(cierre){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(cierre);pule()}})},{threshold:.45});io.observe(cierre)}
   var vistos={},io2=new IntersectionObserver(function(es){es.forEach(function(e){vistos[e.target.id]=e.isIntersecting});tapado=!!(vistos.demo||vistos.cierre||vistos.carro);alScroll()},{threshold:.12});
-  if($("demo"))io2.observe($("demo"));if(hay)io2.observe(carro);io2.observe(cierre);
-}else brillo.style.clipPath="none";
+  if($("demo"))io2.observe($("demo"));if(hay)io2.observe(carro);if(cierre)io2.observe(cierre);
+}else if(brillo)brillo.style.clipPath="none";
 
 /* ---------- rubros (28 nov): la misma página, con las palabras de cada negocio ---------- */
 var FIN=" Si nadie contesta, le escribe a otro. Con Citaly ve el precio y reserva de una vez.";
@@ -964,13 +965,13 @@ barberia:{monto:8000,n:"Barbería",de:"barberías",ic:"poste",c:"#a85c16",l:"#e8
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:6000,wa:"mi barbería",
  svc:[{n:"Corte de cabello",p:[6000],t:"30 min",g:"tijeras"},{n:"Corte + barba",p:[8000],t:"45 min",g:"poste"},{n:"Barba",p:[4000],t:"30 min",g:"navaja"}],
  sw:{vuelve:"Al mes del último corte.",quien:"barbero"}},
-salon:{cli:"Carla Jiménez",monto:25000,n:"Salón",de:"salones",ic:"secador",c:"#b83a72",l:"#f08fbb",dos:"Vos solo peinás y teñís.",baj:"Tu salón con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
+salon:{cli:"Carla Jiménez",fem:1,monto:25000,n:"Salón",de:"salones",ic:"secador",c:"#b83a72",l:"#f08fbb",dos:"Vos solo peinás y teñís.",baj:"Tu salón con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
  m:["¿Cuánto sale el tinte?","¿Tiene espacio el sábado?"],res:"Tinte. Sábado 9:00 a. m.",que:"Tinte",
  lema:"Mientras tenés las manos en un tinte, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:15000,wa:"mi salón de belleza",
  svc:[{n:"Corte y secado",p:[10000],t:"1 h",g:"secador"},{n:"Tinte",p:[25000],t:"2 h",g:"tinte"},{n:"Tratamiento capilar",p:[15000],t:"1 h",g:"crema"}],
  sw:{vuelve:"A los 2 meses del tinte.",sinpe:"Para apartar las citas largas.",quien:"estilista"}},
-unas:{cli:"Carla Jiménez",monto:18000,n:"Uñas",de:"uñas",ic:"esmalte",c:"#c63f5c",l:"#f597a8",dos:"Vos solo hacés uñas.",baj:"Tu estudio de uñas con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
+unas:{cli:"Carla Jiménez",fem:1,monto:18000,n:"Uñas",de:"uñas",ic:"esmalte",c:"#c63f5c",l:"#f597a8",dos:"Vos solo hacés uñas.",baj:"Tu estudio de uñas con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
  m:["¿Precio de las acrílicas?","¿Me atiende mañana?"],res:"Acrílicas. Sábado 9:00 a. m.",que:"Acrílicas",
  lema:"Mientras tenés las manos en unas uñas, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:9000,wa:"mi estudio de uñas",
@@ -1045,6 +1046,7 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
     each("#carro .arte .pza",function(p){p.innerHTML=car?"":GR(r.ic,1)});
     var ms=carro.querySelectorAll(".chat .msj");ms[0].firstChild.nodeValue=r.m[0];ms[1].firstChild.nodeValue=r.m[1];
     var av=carro.querySelector(".aviso");av.querySelector(".tarj span").textContent=r.res;av.querySelector(".que").textContent=r.que;av.querySelector(".fila b").textContent=r.cli||"Carlos Jiménez";
+    var sl=r.fem?"sola":"solo",pr=av.querySelectorAll(".pros li");av.querySelector(".solo").textContent="Reservó "+sl+" a las 9:48\u00a0p.\u00a0m.";if(pr[1])pr[1].textContent="Apartó la hora "+sl;
     $("pierde").textContent="\u2212"+col(r.monto);$("ganaN").textContent="+"+col(r.monto);historia()}
   if(lema){lema.innerHTML=r.lema.split(/\s+/).map(function(w){return "<span>"+w+"</span>"}).join(" ");pal=lema.querySelectorAll("span");alScroll()}
   if(demoRubro)demoRubro(r,car);
@@ -1062,7 +1064,8 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
   fija2()}
 /* Los botones de registro llevan el rubro elegido para que la app lo deje marcado. Con «Carros» van sin rubro: allá se elige
    entre lavacar, detailing, taller… También se revisa al tocar, porque los botones de los planes se vuelven a pintar. */
-function ctas(){each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&tipo=[a-z]+/,"");a.setAttribute("href",rbA==="carros"?h:h+"&tipo="+rbA)})}
+function ctas(){if(!$("rub1")&&!$("rub2"))return; /* sin selector de rubro (páginas /para/) los botones ya traen su tipo: no se tocan */
+  each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&tipo=[a-z]+/,"");a.setAttribute("href",rbA==="carros"?h:h+"&tipo="+rbA)})}
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('a[href*="app/?nuevo=1"]'))ctas()},true);
 /* la historia de la portada se cuenta cuando el 50/50 entra en pantalla, y otra vez al cambiar de rubro */
 function historia(){if(quieto||!hay)return;carro.classList.remove("hist");void carro.offsetWidth;carro.classList.remove("espera");carro.classList.add("hist")}

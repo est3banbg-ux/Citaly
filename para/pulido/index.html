@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="/img/venta/capo-m.webp" media="(max-width:760px)">
 <link rel="preload" as="image" href="/img/venta/capo.webp" media="(min-width:761px)">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Citaly","description":"Agenda y página de reservas para pulido de focos y parabrisas. Tus clientes reservan solos. 7 días gratis, sin tarjeta. Plan Arranque desde ₡4.900/mes.","url":"https://citalyapp.com/para/pulido/","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","offers":[{"@type":"Offer","name":"Arranque","price":"4900","priceCurrency":"CRC"},{"@type":"Offer","name":"Turbo","price":"9900","priceCurrency":"CRC"},{"@type":"Offer","name":"Nitro","price":"19900","priceCurrency":"CRC"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Citaly","item":"https://citalyapp.com/"},{"@type":"ListItem","position":2,"name":"Para tu negocio","item":"https://citalyapp.com/para/"},{"@type":"ListItem","position":3,"name":"Citas para pulido de focos y vidrios","item":"https://citalyapp.com/para/pulido/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Citaly","description":"Agenda y página de reservas para pulido de focos y parabrisas. Tus clientes reservan solos. 7 días gratis, sin tarjeta. Plan Arranque desde ₡4.900/mes.","url":"https://citalyapp.com/para/pulido/","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","offers":[{"@type":"Offer","name":"Arranque","price":"4900","priceCurrency":"CRC"},{"@type":"Offer","name":"Turbo","price":"9900","priceCurrency":"CRC"},{"@type":"Offer","name":"Nitro","price":"19900","priceCurrency":"CRC"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Citaly","item":"https://citalyapp.com/"},{"@type":"ListItem","position":2,"name":"Para tu negocio","item":"https://citalyapp.com/para/"},{"@type":"ListItem","position":3,"name":"Citas para pulido de focos y vidrios","item":"https://citalyapp.com/para/pulido/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Necesito tarjeta para probar Citaly?","acceptedAnswer":{"@type":"Answer","text":"No. Son 7 días gratis con el plan Nitro completo, sin tarjeta y sin contrato. Después elegís tu plan."}},{"@type":"Question","name":"¿Cuánto cuesta?","acceptedAnswer":{"@type":"Answer","text":"El plan Arranque cuesta ₡500 al mes los primeros 3 meses y después ₡4.900. Si una sola cita al mes que hoy se te pierde vale más que eso, el plan se paga solo."}},{"@type":"Question","name":"¿Sigo usando mi WhatsApp?","acceptedAnswer":{"@type":"Answer","text":"Sí. Confirmar y recordar citas con un toque desde tu propio WhatsApp es gratis en todos los planes. Citaly agenda; vos seguís hablando con tus clientes como siempre."}},{"@type":"Question","name":"¿Funciona en iPhone y Android?","acceptedAnswer":{"@type":"Answer","text":"Sí. Se instala desde el navegador del celular y también se usa en computadora."}},{"@type":"Question","name":"¿Es difícil de configurar?","acceptedAnswer":{"@type":"Answer","text":"Elegís «Pulido de focos y vidrios» al crear tu cuenta y Citaly carga servicios de ejemplo para que solo cambiés nombres, precios y horario. Si te trabás, te ayudamos por WhatsApp al 6150-6610."}},{"@type":"Question","name":"¿Sirve para quitar la gota seca del parabrisas?","acceptedAnswer":{"@type":"Answer","text":"Sí. Cargás «Remoción de gota seca» como un servicio más, con su precio y duración, y el cliente lo elige al reservar."}},{"@type":"Question","name":"¿Sirve si trabajo a domicilio?","acceptedAnswer":{"@type":"Answer","text":"Sí. El plan Turbo trae servicio a domicilio con zonas, tiempo de traslado y aviso de «voy en camino»."}}]}]}</script>
 <style>
 :root{
   --laca:#07060c;--laca2:#100d1b;--papel:#f4f2fb;--blanco:#fff;--tinta:#17122e;--gris:#5c5777;--humo:#a9a4c4;
@@ -525,7 +525,16 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
 .vermas{margin-top:22px;color:var(--gris)}.vermas a{color:var(--tinta);font-weight:600;text-underline-offset:4px}
 .rubros-l{margin-top:8px;display:grid}
 .rubros-l li{padding:26px 0;border-top:1px solid var(--raya)}
-.rubros-l h2{font-size:clamp(24px,3vw,34px)}.rubros-l h2 a{text-decoration:none}
+.rubros-l h3{font-size:clamp(24px,3vw,34px);letter-spacing:-.04em}.rubros-l h3 a{text-decoration:none}
+.grupo-t{font:700 clamp(17px,1.9vw,21px)/1.25 var(--h);letter-spacing:-.01em;color:var(--gris);margin:clamp(48px,6vw,80px) 0 6px}
+.grupo-t:first-child{margin-top:0}
+/* cierre sin capó (rubros que no son de carros): el mismo escenario de la portada, que se enciende al llegar */
+.cierre.rb .arte{display:block}
+.cierre .arte .pza{left:50%;height:44%;bottom:9%}
+.tags li.con{display:grid;gap:2px;border-radius:16px;padding:11px 18px 12px;line-height:1.25}
+.tags li.con small{font-weight:600;font-size:14.5px;color:var(--gris)}
+.ayuda .caja{max-width:820px}
+.ayuda .texto{max-width:34em}
 .rubros-l p{color:var(--gris);margin-top:8px;max-width:40em}
 .rubros-l .enlace{display:inline-block;margin-top:12px}
 .pega.dos{display:flex;gap:8px}
@@ -535,17 +544,17 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
 </style>
 </head>
 <body>
-<a class="promo" href="/app/?nuevo=1&desde=para-pulido"><span class="largo">Promo de lanzamiento: plan Arranque a <b>₡500 al mes</b> los primeros 3 meses. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>₡500 al mes</b> por 3 meses</span></a>
+<a class="promo" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido"><span class="largo">Promo de lanzamiento: plan Arranque a <b>₡500 al mes</b> los primeros 3 meses. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>₡500 al mes</b> por 3 meses</span></a>
 <header class="menu"><div class="caja">
   <a class="logo" href="/"><img src="/icon-192.png" alt="" width="30" height="30">citaly</a>
-  <nav aria-label="Principal"><a class="solo-compu" href="/para/">Para tu negocio</a><a class="solo-compu" href="/#precio">Planes</a><a class="ini" href="/app/">Iniciar sesión</a><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido">Probar gratis</a></nav>
+  <nav aria-label="Principal"><a class="solo-compu" href="/para/">Para tu negocio</a><a class="solo-compu" href="/#precio">Planes</a><a class="ini" href="/app/">Iniciar sesión</a><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido">Probar gratis</a></nav>
 </div></header>
 <main>
 <section class="portada osc" id="portada">
   <div class="texto">
     <h1 class="largo"><span class="sube">Sistema de citas para pulido de focos y parabrisas</span></h1>
     <p class="bajada sube d1">Tus clientes reservan el pulido de sus focos o su parabrisas sin escribirte, y vos llegás con la agenda del día ya armada.</p>
-    <div class="hacer sube d2"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido">Crear mi cuenta gratis</a><span class="nota">7 días gratis, sin tarjeta y sin contrato.</span></div>
+    <div class="hacer sube d2"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido">Crear mi cuenta gratis</a><span class="nota">7 días gratis, sin tarjeta y sin contrato.</span></div>
   </div>
   <div class="carro" id="carro">
     <picture><source media="(max-width:760px)" srcset="/img/venta/capo-m.webp"><img class="foto" src="/img/venta/capo.webp" alt="Capó de un carro negro recién pulido, con el reflejo de dos luces de taller" width="1920" height="1080" fetchpriority="high"></picture>
@@ -631,7 +640,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
   </div>
 </section>
 
-<section class="blanca">
+<section class="blanca" id="unico">
   <div class="caja">
     <h2>Pensado para pulido de focos y vidrios</h2>
     <ul class="trae sin dos"><li><h3>Un servicio por cada trabajo</h3><p>Focos, parabrisas, rayones y gota seca como servicios separados, cada uno con su precio y duración.</p></li><li><h3>Servicio a domicilio</h3><p>En Turbo cargás tus zonas y el tiempo de traslado, y avisás a tus clientes cuando vas en camino.</p></li><li><h3>Reseñas de Google con un toque</h3><p>Cuando terminás un trabajo, le pedís su reseña al cliente desde Citaly, sin escribir el mensaje.</p></li><li><h3>Tus trabajos a la vista</h3><p>Mostrás tus fotos y hasta 6 videos de TikTok, Instagram, Facebook o YouTube en tu propia página.</p></li></ul>
@@ -682,7 +691,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
 <section class="blanca" id="planes">
   <div class="caja">
     <h2>Empezá gratis. Pagás cuando te sirva.</h2>
-    <div class="planes"><article class="plan"><span class="cinta">Promo de lanzamiento</span><h3>Arranque</h3><p class="para">Para el que trabaja solo</p><p class="precio"><b>₡500</b>al mes</p><p class="luego">los primeros 3 meses. Después, ₡4.900 al mes.</p><ul><li>Sitio de reservas 24/7 con precio por vehículo</li><li>Agenda por día y semana</li><li>Hasta 10 servicios</li><li>Clientes e historial de cada carro</li><li>Confirmaciones y recordatorios por WhatsApp con un toque</li><li>Página web con estilo Clásico que vos editás</li></ul><div class="abajo"><a class="btn btn-s" href="/app/?nuevo=1&desde=para-pulido" style="width:100%">Probar Arranque gratis</a></div></article><article class="plan pop"><span class="cinta">El más elegido</span><h3>Turbo</h3><p class="para">Para negocios con equipo</p><p class="precio"><b>₡9.900</b>al mes</p><p class="luego">Sin contrato.</p><ul><li>Hasta 5 personas en tu equipo</li><li>Hasta 40 servicios</li><li>3 estilos de página, incluido el Premium oscuro</li><li>Hasta 8 fotos, 8 reseñas y 8 preguntas</li><li>Hasta 12 videos de TikTok, Instagram, Facebook o YouTube</li><li>Secciones «Así funciona» y «Por qué elegirte»</li><li>Adelanto por SINPE para asegurar la hora</li></ul><div class="abajo"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido" style="width:100%">Probar Turbo gratis</a></div></article><article class="plan"><h3>Nitro</h3><p class="para">Para crecer en serio</p><p class="precio"><b>₡19.900</b>al mes</p><p class="luego">Sin contrato.</p><ul><li>Los 5 estilos de página (Atrevido y Elegante incluidos)</li><li>Hasta 12 fotos, 12 reseñas y 12 preguntas</li><li>Hasta 24 videos de TikTok, Instagram, Facebook o YouTube</li><li>Asistente con IA: 30 usos al día</li><li>Equipo ilimitado</li><li>Control de insumos</li></ul><div class="abajo"><a class="btn btn-s" href="/app/?nuevo=1&desde=para-pulido" style="width:100%">Probar Nitro gratis</a></div></article></div>
+    <div class="planes"><article class="plan"><span class="cinta">Promo de lanzamiento</span><h3>Arranque</h3><p class="para">Para el que trabaja solo</p><p class="precio"><b>₡500</b>al mes</p><p class="luego">los primeros 3 meses. Después, ₡4.900 al mes.</p><ul><li>Sitio de reservas 24/7 con precio por vehículo</li><li>Agenda por día y semana</li><li>Hasta 10 servicios</li><li>Clientes e historial de cada carro</li><li>Confirmaciones y recordatorios por WhatsApp con un toque</li><li>Página web con estilo Clásico que vos editás</li></ul><div class="abajo"><a class="btn btn-s" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido" style="width:100%">Probar Arranque gratis</a></div></article><article class="plan pop"><span class="cinta">El más elegido</span><h3>Turbo</h3><p class="para">Para negocios con equipo</p><p class="precio"><b>₡9.900</b>al mes</p><p class="luego">Sin contrato.</p><ul><li>Hasta 5 personas en tu equipo</li><li>Hasta 40 servicios</li><li>3 estilos de página, incluido el Premium oscuro</li><li>Hasta 8 fotos, 8 reseñas y 8 preguntas</li><li>Hasta 12 videos de TikTok, Instagram, Facebook o YouTube</li><li>Secciones «Así funciona» y «Por qué elegirte»</li><li>Adelanto por SINPE para asegurar la hora</li></ul><div class="abajo"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido" style="width:100%">Probar Turbo gratis</a></div></article><article class="plan"><h3>Nitro</h3><p class="para">Para crecer en serio</p><p class="precio"><b>₡19.900</b>al mes</p><p class="luego">Sin contrato.</p><ul><li>Los 5 estilos de página (Atrevido y Elegante incluidos)</li><li>Hasta 12 fotos, 12 reseñas y 12 preguntas</li><li>Hasta 24 videos de TikTok, Instagram, Facebook o YouTube</li><li>Asistente con IA: 30 usos al día</li><li>Equipo ilimitado</li><li>Control de insumos</li></ul><div class="abajo"><a class="btn btn-s" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido" style="width:100%">Probar Nitro gratis</a></div></article></div>
     <p class="vermas">Pagás con tarjeta o por SINPE Móvil. <a href="/#precio">Ver todos los planes y extras</a>.</p>
   </div>
 </section>
@@ -699,16 +708,16 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
   <div class="caja">
     <h2>Probá Citaly 7 días, gratis</h2>
     <p class="bajada">Sin tarjeta, sin contrato y listo en 2 minutos.</p>
-    <div class="hacer"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido">Crear mi cuenta gratis</a><a class="btn btn-s" href="https://api.whatsapp.com/send?phone=50661506610&text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Citaly" target="_blank" rel="noopener">Escribinos por WhatsApp</a></div>
+    <div class="hacer"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido">Crear mi cuenta gratis</a><a class="btn btn-s" href="https://api.whatsapp.com/send?phone=50661506610&text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Citaly" target="_blank" rel="noopener">Escribinos por WhatsApp</a></div>
   </div>
 </section>
 </main>
 <footer class="pata"><div class="caja">
   <a class="logo" href="/" style="color:#fff;font-size:19px"><img src="/icon-192.png" alt="" width="24" height="24" style="width:24px;height:24px;border-radius:7px">citaly</a>
-  <nav aria-label="Pie de página"><a href="https://api.whatsapp.com/send?phone=50661506610&text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Citaly" target="_blank" rel="noopener">WhatsApp 6150-6610</a><a href="https://www.tiktok.com/@citaly444" target="_blank" rel="noopener">TikTok</a><a href="/para/">Todos los tipos de negocio</a><a href="/para/detailing/">Sistema de citas para detailing</a><a href="/para/lavacar/">Sistema de citas para lavacar</a><a href="/para/polarizado/">Sistema de citas para polarizado de vidrios</a><a href="/para/taller/">Sistema de citas para taller mecánico</a><a href="/terminos.html">Términos</a><a href="/privacidad.html">Privacidad</a></nav>
+  <nav aria-label="Pie de página"><a href="https://api.whatsapp.com/send?phone=50661506610&text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Citaly" target="_blank" rel="noopener">WhatsApp 6150-6610</a><a href="https://www.tiktok.com/@citaly444" target="_blank" rel="noopener">TikTok</a><a href="/para/">Todos los tipos de negocio</a><a href="/para/detailing/">Sistema de citas para detailing</a><a href="/para/lavacar/">Sistema de citas para lavacar</a><a href="/para/polarizado/">Sistema de citas para polarizado de vidrios</a><a href="/para/taller/">Sistema de citas para taller mecánico</a><a href="/para/barberia/">Sistema de citas para barberías</a><a href="/para/salon/">Sistema de citas para salones de belleza</a><a href="/para/unas/">Sistema de citas para salones de uñas</a><a href="/para/spa/">Sistema de citas para spa y masajes</a><a href="/para/consultorio/">Sistema de citas para consultorios</a><a href="/para/tatuajes/">Sistema de citas para estudios de tatuajes</a><a href="/para/mascotas/">Sistema de citas para grooming y mascotas</a><a href="/terminos.html">Términos</a><a href="/privacidad.html">Privacidad</a></nav>
   <span>Hecho en Costa Rica.</span>
-</div></footer><div class="pega dos" id="pega"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido">Probar gratis 7 días</a><a class="btn btn-w" href="https://api.whatsapp.com/send?phone=50661506610&text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Citaly" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">WhatsApp</a></div>
-<script>window.CITALY_DEMO={"veh":true,"svc":[{"n":"Pulido de focos","p":[20000,20000,20000],"t":"1 h 30 min","i":"foco"},{"n":"Pulido de parabrisas","p":[25000,29000,31000],"t":"2 h","i":"brillo"},{"n":"Remoción de gota seca","p":[20000,23000,25000],"t":"1 h 30 min","i":"brillo"}]}</script>
+</div></footer><div class="pega dos" id="pega"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-pulido&tipo=pulido">Probar gratis 7 días</a><a class="btn btn-w" href="https://api.whatsapp.com/send?phone=50661506610&text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Citaly" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">WhatsApp</a></div>
+<script>window.CITALY_RAIZ="/";window.CITALY_DEMO={"veh":true,"svc":[{"n":"Pulido de focos","p":[20000,20000,20000],"t":"1 h 30 min","i":"foco"},{"n":"Pulido de parabrisas","p":[25000,29000,31000],"t":"2 h","i":"brillo"},{"n":"Remoción de gota seca","p":[20000,23000,25000],"t":"1 h 30 min","i":"brillo"}]}</script>
 <script>
 (function(){
 "use strict";
@@ -735,7 +744,7 @@ function agarra(e){jalando=true;mano();try{carro.setPointerCapture(e.pointerId)}
 if(hay){
 pon(quieto?.5:.94);
 var fotoP=carro.querySelector("img.foto");
-if(fotoP.complete)arranca();else{fotoP.addEventListener("load",arranca);fotoP.addEventListener("error",arranca)}
+if(!fotoP||fotoP.complete)arranca();else{fotoP.addEventListener("load",arranca);fotoP.addEventListener("error",arranca)}
 /* con el dedo solo se mueve si el gesto es de lado: así no estorba al bajar por la página */
 carro.addEventListener("pointerdown",function(e){if(e.button)return;x0=e.clientX;if(e.pointerType==="mouse"||perilla.contains(e.target))agarra(e)});
 carro.addEventListener("pointermove",function(e){if(jalando)sigue(e);else if(x0!==null&&Math.abs(e.clientX-x0)>8)agarra(e)});
@@ -759,7 +768,8 @@ addEventListener("scroll",function(){if(!marca){marca=1;requestAnimationFrame(al
 
 var demoRubro=null,
     /* ícono grabado de img/ic: versión liviana (96 px, WebP) para fichas y servicios; la grande solo para el escenario de la portada */
-    GR=function(g,grande){return grande?'<img src="img/ic/'+g+'.png" alt="" width="256" height="256" decoding="async">':'<img src="img/ic/mini/'+g+'.webp" alt="" width="96" height="96" decoding="async">'};
+    RZ=typeof window.CITALY_RAIZ==="string"?window.CITALY_RAIZ:"",
+    GR=function(g,grande){return grande?'<img src="'+RZ+'img/ic/'+g+'.png" alt="" width="256" height="256" decoding="async">':'<img src="'+RZ+'img/ic/mini/'+g+'.webp" alt="" width="96" height="96" decoding="async">'};
 /* ---------- demo de reserva ---------- */
 var IC={gota:'<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>',brillo:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',asiento:'<path d="M7 20v-6a5 5 0 0 1 5-5 5 5 0 0 1 5 5v6M7 16h10M9 9V6a3 3 0 0 1 6 0v3"/>',foco:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',llave:'<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>'},
     VEH=["Sedán","SUV","Pick-up"],
@@ -832,16 +842,16 @@ if(window.CITALY)conCfg();else document.addEventListener("DOMContentLoaded",conC
 
 /* ---------- cierre: el capó termina de pulirse ---------- */
 var cierre=$("cierre"),brillo=$("brillo"),raya=$("raya");
-function pule(){if(quieto){brillo.style.clipPath="none";return}
-  var w=cierre.clientWidth,t0=performance.now();raya.style.opacity=1;
+function pule(){if(!brillo)return;if(quieto){brillo.style.clipPath="none";return}
+  var w=cierre.clientWidth,t0=performance.now();if(raya)raya.style.opacity=1;
   (function f(t){var k=clamp((t-t0)/1700,0,1),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-    brillo.style.clipPath="inset(0 "+(100-e*100).toFixed(2)+"% 0 0)";raya.style.transform="translateX("+(e*w).toFixed(1)+"px)";
-    if(k<1)requestAnimationFrame(f);else raya.style.opacity=0})(t0)}
-if(!cierre){}else if("IntersectionObserver" in window){
-  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(cierre);pule()}})},{threshold:.45});io.observe(cierre);
+    brillo.style.clipPath="inset(0 "+(100-e*100).toFixed(2)+"% 0 0)";if(raya)raya.style.transform="translateX("+(e*w).toFixed(1)+"px)";
+    if(k<1)requestAnimationFrame(f);else if(raya)raya.style.opacity=0})(t0)}
+if("IntersectionObserver" in window){
+  if(cierre){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(cierre);pule()}})},{threshold:.45});io.observe(cierre)}
   var vistos={},io2=new IntersectionObserver(function(es){es.forEach(function(e){vistos[e.target.id]=e.isIntersecting});tapado=!!(vistos.demo||vistos.cierre||vistos.carro);alScroll()},{threshold:.12});
-  if($("demo"))io2.observe($("demo"));if(hay)io2.observe(carro);io2.observe(cierre);
-}else brillo.style.clipPath="none";
+  if($("demo"))io2.observe($("demo"));if(hay)io2.observe(carro);if(cierre)io2.observe(cierre);
+}else if(brillo)brillo.style.clipPath="none";
 
 /* ---------- rubros (28 nov): la misma página, con las palabras de cada negocio ---------- */
 var FIN=" Si nadie contesta, le escribe a otro. Con Citaly ve el precio y reserva de una vez.";
@@ -858,13 +868,13 @@ barberia:{monto:8000,n:"Barbería",de:"barberías",ic:"poste",c:"#a85c16",l:"#e8
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:6000,wa:"mi barbería",
  svc:[{n:"Corte de cabello",p:[6000],t:"30 min",g:"tijeras"},{n:"Corte + barba",p:[8000],t:"45 min",g:"poste"},{n:"Barba",p:[4000],t:"30 min",g:"navaja"}],
  sw:{vuelve:"Al mes del último corte.",quien:"barbero"}},
-salon:{cli:"Carla Jiménez",monto:25000,n:"Salón",de:"salones",ic:"secador",c:"#b83a72",l:"#f08fbb",dos:"Vos solo peinás y teñís.",baj:"Tu salón con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
+salon:{cli:"Carla Jiménez",fem:1,monto:25000,n:"Salón",de:"salones",ic:"secador",c:"#b83a72",l:"#f08fbb",dos:"Vos solo peinás y teñís.",baj:"Tu salón con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
  m:["¿Cuánto sale el tinte?","¿Tiene espacio el sábado?"],res:"Tinte. Sábado 9:00 a. m.",que:"Tinte",
  lema:"Mientras tenés las manos en un tinte, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:15000,wa:"mi salón de belleza",
  svc:[{n:"Corte y secado",p:[10000],t:"1 h",g:"secador"},{n:"Tinte",p:[25000],t:"2 h",g:"tinte"},{n:"Tratamiento capilar",p:[15000],t:"1 h",g:"crema"}],
  sw:{vuelve:"A los 2 meses del tinte.",sinpe:"Para apartar las citas largas.",quien:"estilista"}},
-unas:{cli:"Carla Jiménez",monto:18000,n:"Uñas",de:"uñas",ic:"esmalte",c:"#c63f5c",l:"#f597a8",dos:"Vos solo hacés uñas.",baj:"Tu estudio de uñas con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
+unas:{cli:"Carla Jiménez",fem:1,monto:18000,n:"Uñas",de:"uñas",ic:"esmalte",c:"#c63f5c",l:"#f597a8",dos:"Vos solo hacés uñas.",baj:"Tu estudio de uñas con reservas abiertas 24/7. La clienta elige el servicio, ve el precio y aparta la hora.",
  m:["¿Precio de las acrílicas?","¿Me atiende mañana?"],res:"Acrílicas. Sábado 9:00 a. m.",que:"Acrílicas",
  lema:"Mientras tenés las manos en unas uñas, alguien pregunta el precio por WhatsApp."+FIN,
  p1:["Elige el servicio","Ve el precio exacto, sin preguntarte."],pq:"¿Qué te vas a hacer?",cita:9000,wa:"mi estudio de uñas",
@@ -939,6 +949,7 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
     each("#carro .arte .pza",function(p){p.innerHTML=car?"":GR(r.ic,1)});
     var ms=carro.querySelectorAll(".chat .msj");ms[0].firstChild.nodeValue=r.m[0];ms[1].firstChild.nodeValue=r.m[1];
     var av=carro.querySelector(".aviso");av.querySelector(".tarj span").textContent=r.res;av.querySelector(".que").textContent=r.que;av.querySelector(".fila b").textContent=r.cli||"Carlos Jiménez";
+    var sl=r.fem?"sola":"solo",pr=av.querySelectorAll(".pros li");av.querySelector(".solo").textContent="Reservó "+sl+" a las 9:48\u00a0p.\u00a0m.";if(pr[1])pr[1].textContent="Apartó la hora "+sl;
     $("pierde").textContent="\u2212"+col(r.monto);$("ganaN").textContent="+"+col(r.monto);historia()}
   if(lema){lema.innerHTML=r.lema.split(/\s+/).map(function(w){return "<span>"+w+"</span>"}).join(" ");pal=lema.querySelectorAll("span");alScroll()}
   if(demoRubro)demoRubro(r,car);
@@ -956,7 +967,8 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
   fija2()}
 /* Los botones de registro llevan el rubro elegido para que la app lo deje marcado. Con «Carros» van sin rubro: allá se elige
    entre lavacar, detailing, taller… También se revisa al tocar, porque los botones de los planes se vuelven a pintar. */
-function ctas(){each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&tipo=[a-z]+/,"");a.setAttribute("href",rbA==="carros"?h:h+"&tipo="+rbA)})}
+function ctas(){if(!$("rub1")&&!$("rub2"))return; /* sin selector de rubro (páginas /para/) los botones ya traen su tipo: no se tocan */
+  each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&tipo=[a-z]+/,"");a.setAttribute("href",rbA==="carros"?h:h+"&tipo="+rbA)})}
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('a[href*="app/?nuevo=1"]'))ctas()},true);
 /* la historia de la portada se cuenta cuando el 50/50 entra en pantalla, y otra vez al cambiar de rubro */
 function historia(){if(quieto||!hay)return;carro.classList.remove("hist");void carro.offsetWidth;carro.classList.remove("espera");carro.classList.add("hist")}

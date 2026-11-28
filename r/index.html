@@ -321,7 +321,9 @@ html[data-th=atrevido] .svc[aria-pressed=true],html[data-th=elegante] .svc[aria-
     <div id="carsDone" class="carsd" hidden></div>
     <div class="step" id="s-veh"><h2 id="vT">¿Qué vehículo tienes?</h2><p class="mute">Elige el tipo, así el precio te sale exacto.</p><div class="vcards" id="vehs"></div><label for="vmod" style="margin-top:18px">Marca, modelo y año <span class="mute">(opcional)</span></label><input id="vmod" maxlength="40" placeholder="Ej: Toyota Hilux 2020" autocomplete="off"><p class="small" id="vmh" style="margin:6px 0 0;color:var(--mute)"></p><div class="vwarn" id="vmw" hidden></div></div>
 
-    <div class="step" id="s-svc"><h2 id="sT">¿Qué te vas a hacer?</h2><p class="mute">Puedes elegir más de uno.</p><div id="svcs"></div>
+    <div class="step" id="s-svc"><h2 id="sT">¿Qué te vas a hacer?</h2><p class="mute">Puedes elegir más de uno.</p>
+      <div id="unW" hidden style="margin:0 0 14px"><label for="unom" id="unL"></label><input id="unom" maxlength="30" autocomplete="off" enterkeyhint="done"></div>
+      <div id="svcs"></div>
       <div class="addcar" id="addCar" hidden><button class="btn alt" id="addCarB" type="button">＋ Agregar otro carro</button><p>¿Tienes otro carro? Agéndalos juntos en la misma visita. Cada uno con sus propios servicios.</p></div>
       <button class="btn ghost" id="noMore" type="button" hidden>Ya no agrego más carros →</button></div>
 
@@ -551,15 +553,18 @@ function memFill(){var m=memGet();if(m.n&&!$("cli").value)$("cli").value=m.n;if(
 /* Carros: los ya agregados (S.cars) + el que se está armando ahora */
 function xOf(vi){var v=vehOn()&&vi>=0?P.veh[vi]:null;return v?+v.x||0:0}
 /* En los rubros de personas o mascotas no hay modelo de carro: se ignora el que el cliente tenga guardado de otra reserva (citaly_cli es de todo citalyapp.com). */
-function curCar(){return {veh:S.veh,mod:un()?"":($("vmod")?$("vmod").value.trim().slice(0,40):""),pick:S.pick.slice()}}
+function curCar(){return {veh:S.veh,mod:un()?unNom():($("vmod")?$("vmod").value.trim().slice(0,40):""),pick:S.pick.slice()}}
 function carsAll(){var A=S.cars.slice();if(S.pick.length)A.push(curCar());return A}
 /* Palabras de «agregar otro» según el tipo de negocio (cfg.js: C.unidad). Con precio por vehículo, en negocios de carros
    y en los tipos sin palabras propias devuelve null y todo queda como siempre: «carro». */
 function un(){return P&&!vehOn()&&C.unidad?C.unidad(P.type):null}
-function unTxt(){var u=un();if(!u)return;$("addCarB").textContent="＋ Agregar "+u.otro;var h=$("addCar").querySelector("p");if(h)h.textContent=u.ayuda;$("noMore").textContent="Ya no agrego "+u.mas+" →"}
+function unTxt(){var u=un();if(!u)return;$("addCarB").textContent="＋ Agregar "+u.otro;var h=$("addCar").querySelector("p");if(h)h.textContent=u.ayuda;$("noMore").textContent="Ya no agrego "+u.mas+" →";
+  if(u.nom){$("unL").textContent=u.nom;$("unom").placeholder=u.nomEj||""}}
+/* Nombre opcional de la mascota (o de la segunda persona en adelante). Solo cuenta mientras la pregunta está a la vista. */
+function unNom(){var w=$("unW");return w&&!w.hidden?$("unom").value.replace(/\s+/g," ").trim().slice(0,30):""}
 function carLbl(c,k){var t=c.mod||(vehOn()&&c.veh>=0?P.veh[c.veh].n:"");return t||(un()?un().N:"Carro")+" "+(k+1)}
 function carFull(c,k){var v=vehOn()&&c.veh>=0?P.veh[c.veh].n:"";return v+(v&&c.mod?" · ":"")+(c.mod||"")||(un()?un().N:"Carro")+" "+(k+1)}
-function lines(){var A=carsAll(),m=A.length>1,L=[];A.forEach(function(c,k){c.pick.forEach(function(i){var sv=P.services[i];L.push({n:sv.n+(m?" · "+carLbl(c,k):""),base:sv.n,p:vpOf(sv,c.veh),b:+sv.p||0,x:sv.vx?xOf(c.veh):0,own:!!(sv.vx&&vehOn()&&c.veh>=0&&vpOf(sv,c.veh)!==(+sv.p||0)+xOf(c.veh)),vn:(vehOn()&&c.veh>=0?P.veh[c.veh].n:""),d:+sv.d||60,ic:sv.ic,car:k})})});return L}
+function lines(){var A=carsAll(),m=A.length>1,L=[];A.forEach(function(c,k){c.pick.forEach(function(i){var sv=P.services[i];L.push({n:sv.n+(m||(un()&&c.mod)?" · "+carLbl(c,k):""),base:sv.n,p:vpOf(sv,c.veh),b:+sv.p||0,x:sv.vx?xOf(c.veh):0,own:!!(sv.vx&&vehOn()&&c.veh>=0&&vpOf(sv,c.veh)!==(+sv.p||0)+xOf(c.veh)),vn:(vehOn()&&c.veh>=0?P.veh[c.veh].n:""),d:+sv.d||60,ic:sv.ic,car:k})})});return L}
 function picked(){return lines()}
 /* Módulo "precio según tipo de vehículo": los servicios marcados suben según el vehículo elegido */
 function vehOn(){return !!(P.mods&&P.mods.vehiculo&&(P.veh||[]).length)}
@@ -603,13 +608,14 @@ var WASOK=false;
 function upd(){var L=lines(),A=carsAll(),m=missing(),ok=!m,n=L.length;$("tot").textContent=crq(total());
   var t=$("tl");t.textContent=!ok?"Falta: "+m:n?(A.length>1?A.length+" "+(un()?un().varios:"carros")+" · ":"")+n+(n===1?" servicio":" servicios")+" · "+durTxt(durReal()):"Total";$("tl").parentNode.classList.toggle("warn",!ok);
   var b=$("nx");b.classList.toggle("off",!ok);if(ok&&!WASOK){b.classList.remove("rdy");void b.offsetWidth;b.classList.add("rdy")}WASOK=ok;
+  var uu=un();$("unW").hidden=!(uu&&uu.nom&&S.cars.length>=(uu.nomDesde||0));
   var k=STEPS[S.step];$("addCarB").disabled=!(S.pick.length>0&&(!vehOn()||S.veh>=0));$("noMore").hidden=!(S.cars.length>0&&!S.pick.length);
   $("sT").textContent=S.cars.length?(un()?un().q.replace("#",S.cars.length+1):"¿Qué le hacemos al carro "+(S.cars.length+1)+"?"):(un()&&un().q0||"¿Qué te vas a hacer?");$("vT").textContent=S.cars.length?"¿Qué vehículo es el carro "+(S.cars.length+1)+"?":"¿Qué vehículo tienes?";renderCars()}
 function err(t){$("er").textContent=t||""}
 function renderCars(){var k=STEPS[S.step],el=$("carsDone");el.hidden=!(S.cars.length&&(k==="veh"||k==="svc"));if(el.hidden)return;
   el.innerHTML=S.cars.map(function(c,i){var n=c.pick.reduce(function(a,x){return a+1},0),p=c.pick.reduce(function(a,x){var sv=P.services[x];return a+vpOf(sv,c.veh)},0);return '<button type="button" data-rc="'+i+'" aria-label="'+(un()?un().quitar:"Quitar este carro")+'">'+(un()?un().ic:"🚙")+' '+esc(carLbl(c,i))+' · '+n+(n===1?" servicio":" servicios")+' · '+crc(p)+'<span>✕</span></button>'}).join("")}
 $("carsDone").onclick=function(e){var b=e.target.closest("[data-rc]");if(!b)return;S.cars.splice(+b.dataset.rc,1);S.t=null;upd()};
-$("addCarB").onclick=function(){if(!(S.pick.length>0&&(!vehOn()||S.veh>=0)))return;S.cars.push(curCar());S.pick=[];S.veh=-1;S.vehManual=false;S.t=null;if($("vmod"))$("vmod").value="";$("vmh").textContent="";$("vmw").hidden=true;
+$("addCarB").onclick=function(){if(!(S.pick.length>0&&(!vehOn()||S.veh>=0)))return;S.cars.push(curCar());S.pick=[];S.veh=-1;S.vehManual=false;S.t=null;if($("vmod"))$("vmod").value="";$("unom").value="";$("vmh").textContent="";$("vmw").hidden=true;
   if(vehOn())renderVehCards();renderSvcs();show(vehOn()?STEPS.indexOf("veh"):STEPS.indexOf("svc"))};
 $("noMore").onclick=function(){var i=STEPS.indexOf("loc");show(i>=0?i:STEPS.indexOf("when"))};
 $("cli").oninput=$("tel").oninput=$("ad").oninput=upd;
@@ -677,7 +683,7 @@ $("how").onclick=function(e){var b=e.target.closest(".chip");if(!b)return;var on
 /* Resumen y envío */
 function renderSum(){var z=S.zone>=0?P.zones[S.zone]:null,A=carsAll(),multi=A.length>1,L=lines();
   var svc=A.map(function(c,k){var rows=L.filter(function(l){return l.car===k}).map(function(l){return '<div class="li"><span>'+C.ico(l.ic||"")+" "+esc(l.base)+(l.own?'<br><small style="color:var(--mute)">Precio para '+esc(l.vn||"tu vehículo")+'</small>':l.x>0?'<br><small style="color:var(--mute)">'+crc(l.b)+" + "+crc(l.x)+" por "+esc(l.vn||"tipo de vehículo")+'</small>':"")+'</span><span>'+crq(l.p)+'</span></div>'}).join("");
-    return (vehOn()||multi?'<div class="li"><span>'+(un()?un().ic+" "+esc(un().N+" "+(k+1)):'🚙 '+(multi?"Carro "+(k+1)+" · ":"")+esc(carFull(c,k)))+'</span><span></span></div>':"")+rows}).join("");
+    return (vehOn()||multi||(un()&&c.mod)?'<div class="li"><span>'+(un()?un().ic+" "+esc(carLbl(c,k)):'🚙 '+(multi?"Carro "+(k+1)+" · ":"")+esc(carFull(c,k)))+'</span><span></span></div>':"")+rows}).join("");
   $("sum").innerHTML=svc
   +(P.home?'<div class="li"><span>'+(un()?"🏠":"🚗")+' Domicilio'+(z?" · "+esc(z.n):"")+'</span><span>'+(fee()?crc(fee()):"Gratis")+'</span></div>':"")
   +'<div class="li"><span>📅 '+niceDay(S.day)+'</span><b>'+fh(S.t)+'</b></div><div class="li"><span>⏱️ Duración</span><span>'+durTxt(durReal())+'</span></div>'
@@ -712,7 +718,7 @@ function pingOwner(){pushOwner("new",S.job);try{if(!P.ntf)return;fetch("https://
 /* Adelanto por SINPE para asegurar la hora (lo configura el dueño) */
 function depBox(){var d=P.dep;if(!d||!d.tel){return}var amt=+d.amt||0,box=$("okDep");if(d.pct&&!amt)amt=Math.round(total()*d.pct/100/100)*100;
   box.hidden=false;box.innerHTML='<b>💸 Asegura tu hora con un adelanto</b><p class="mute small" style="margin:6px 0 0">'+(amt?'Envía <b>'+crc(amt)+'</b>':'Envía el adelanto')+' por SINPE Móvil al <b>'+esc(d.tel)+'</b>'+(d.name?' ('+esc(d.name)+')':'')+' y manda el comprobante por WhatsApp.'+(d.note?' '+esc(d.note):'')+'</p>'}
-function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n🚙 "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
+function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n"+(un()?un().ic:"🚙")+" "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
 function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
   $("okT").textContent=P.name+" recibió tu reserva.";

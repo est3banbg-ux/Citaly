@@ -89,6 +89,49 @@ with Banco() as b:
     ir_a_servicios(p); elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250)
     b.ok("Carro guardado + negocio de carros: sigue usando el modelo guardado, como antes", "Toyota Hilux 2020" in txt(p, "#carsDone"), txt(p, "#carsDone"))
 
+    # 2e) Nombre opcional: el de la mascota desde la primera, y el de la segunda persona en adelante
+    VIS = "()=>!document.getElementById('unW').hidden"
+    MASC = [{"id": "a", "n": "Baño", "p": 10000, "d": 60, "ic": "img:tina_mascota"}, {"id": "b", "n": "Corte de uñas", "p": 3000, "d": 30, "ic": "img:cortaunas"}]
+    p = abrir(b, type="mascotas", name="Peludos Grooming", services=MASC)
+    b.ok("Mascotas: pregunta el nombre desde la primera («¿Cómo se llama? (opcional)», ej. Rocky)", p.evaluate(VIS) and txt(p, "#unL") == "¿Cómo se llama? (opcional)" and p.get_attribute("#unom", "placeholder") == "Ej: Rocky", [p.evaluate(VIS), txt(p, "#unL")])
+    p.fill("#unom", "  Rocky  "); elegir_servicios(p, [0]); siguiente(p, 600)
+    elegir_dia_hora(p, D1, "09:00"); siguiente(p); llenar_datos(p); siguiente(p)
+    res = p.evaluate("()=>document.getElementById('sum').innerText")
+    b.ok("Una mascota con nombre: el resumen dice «🐾 Rocky»", "🐾 Rocky" in res and "Mascota 1" not in res, res[:160])
+    confirmar(p)
+    j = (list(jobs(p).values()) or [{}])[0]
+    wa = p.get_attribute("#okWa", "href") or ""
+    b.ok("Una mascota con nombre: la cita dice «Baño · Rocky» y el WhatsApp lleva la huella, no el carro", j.get("items") == ["Baño · Rocky"] and j.get("veh") == "Rocky" and "%F0%9F%90%BE%20Rocky" in wa and "%F0%9F%9A%99" not in wa and not negado(p) and not p.errs, [j.get("items"), j.get("veh"), wa[:200], negado(p), p.errs[:2]])
+    p = abrir(b, type="mascotas", services=MASC)
+    p.fill("#unom", "Rocky"); elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250)
+    b.ok("Al agregar otra mascota la pregunta del nombre queda vacía y la ficha dice «🐾 Rocky»", p.input_value("#unom") == "" and "🐾 Rocky" in txt(p, "#carsDone"), [p.input_value("#unom"), txt(p, "#carsDone")])
+    elegir_servicios(p, [1]); siguiente(p, 600); elegir_dia_hora(p, D1, "10:00"); siguiente(p); llenar_datos(p, tel="8888 6666"); siguiente(p); confirmar(p)
+    j = (list(jobs(p).values()) or [{}])[0]
+    b.ok("Dos mascotas, una con nombre y otra sin: «Baño · Rocky» y «Corte de uñas · Mascota 2»", j.get("items") == ["Baño · Rocky", "Corte de uñas · Mascota 2"] and j.get("veh") == "Rocky + Mascota 2" and not negado(p), [j.get("items"), j.get("veh"), negado(p)])
+    p = abrir(b, type="mascotas", services=MASC)
+    p.fill("#unom", '<img src=x onerror="window.__XSS=1"><b>Luna</b>'); elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250); elegir_servicios(p, [1]); siguiente(p, 600)
+    elegir_dia_hora(p, D1, "13:00"); siguiente(p); llenar_datos(p, tel="8888 5555"); siguiente(p); p.wait_for_timeout(300)
+    b.ok("Un nombre con HTML se muestra como texto, no se ejecuta ni mete etiquetas (y se corta a 30 letras)", p.evaluate("()=>!window.__XSS&&!document.querySelector('#carsDone img,#sum img[src=x],#sum b b')") and len(p.input_value("#unom")) == 0 and "<img" in p.evaluate("()=>document.getElementById('sum').innerText") and not p.errs, p.errs[:2])
+    p = abrir(b, type="barberia", services=SVC)
+    b.ok("Barbería: a la primera persona no se le pregunta el nombre (ya lo da al final)", not p.evaluate(VIS))
+    elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250)
+    b.ok("Barbería: a la segunda sí («¿Para quién es? (opcional)»)", p.evaluate(VIS) and txt(p, "#unL") == "¿Para quién es? (opcional)", [p.evaluate(VIS), txt(p, "#unL")])
+    p.fill("#unom", "Daniel"); elegir_servicios(p, [1]); siguiente(p, 600); elegir_dia_hora(p, D1, "14:00"); siguiente(p); llenar_datos(p, tel="8888 4444"); siguiente(p)
+    res = p.evaluate("()=>document.getElementById('sum').innerText")
+    confirmar(p)
+    j = (list(jobs(p).values()) or [{}])[0]
+    b.ok("Barbería: la cita dice «Corte de cabello · Persona 1» y «Barba · Daniel»", j.get("items") == ["Corte de cabello · Persona 1", "Barba · Daniel"] and "👤 Daniel" in res and "👤 Persona 1" in res and not negado(p) and not p.errs, [j.get("items"), res[:160], negado(p)])
+    p = abrir(b, type="barberia", services=SVC)
+    elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250); p.fill("#unom", "Daniel"); elegir_servicios(p, [1])
+    p.click('#carsDone [data-rc="0"]'); p.wait_for_timeout(250)
+    siguiente(p, 600); elegir_dia_hora(p, D1, "15:00"); siguiente(p); llenar_datos(p, tel="8888 3333"); siguiente(p); confirmar(p)
+    j = (list(jobs(p).values()) or [{}])[0]
+    b.ok("Barbería: si se quita a la primera, queda una sola persona y la cita va sin nombres ni etiquetas", j.get("items") == ["Barba"] and j.get("veh", "") == "" and not p.errs, [j.get("items"), j.get("veh")])
+    for tipo in ("detailing", "refri", "otro"):
+        p = abrir(b, type=tipo, services=SVC)
+        elegir_servicios(p, [0]); p.click("#addCarB"); p.wait_for_timeout(250)
+        b.ok("%s: nunca se pregunta ese nombre" % tipo, not p.evaluate(VIS) and not p.errs, p.errs[:2])
+
     # 2d) A domicilio con zonas: en personas y mascotas no se habla del vehículo
     zonas = [{"n": "Heredia", "fee": 0}, {"n": "Cartago", "fee": 3000}]
     for tipo, ph, ic in (("mascotas", "Elige tu zona…", "🏠 Domicilio"), ("spa", "Elige tu zona…", "🏠 Domicilio"), ("detailing", "Elige dónde está tu vehículo…", "🚗 Domicilio"), ("refri", "Elige dónde está tu vehículo…", "🚗 Domicilio")):
