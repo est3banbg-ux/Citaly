@@ -124,6 +124,25 @@ with Banco() as b:
         b.ok("#%s: la ficha elegida queda a la vista dentro de la fila" % fila, vis)
         p.context.close()
 
+    # El caso más común: quien llega del anuncio toca una ficha sin haber bajado (ahí no hay scroll que corregir hacia arriba)
+    for ancho, alto in ((390, 844), (360, 740), (320, 568)):
+        p = b.abrir("/", ancho=ancho, alto=alto, espera=2400)
+        saltos = []
+        for k in ("tatuajes", "salon", "carros", "spa", "salud"):
+            y0 = p.evaluate("()=>document.getElementById('rub1').getBoundingClientRect().top")
+            p.evaluate("(k)=>document.querySelector('#rub1 .chip[data-rb=\"'+k+'\"]').click()", k)
+            p.wait_for_timeout(900)
+            saltos.append(round(p.evaluate("()=>document.getElementById('rub1').getBoundingClientRect().top") - y0))
+        b.ok("%d px, sin haber bajado: la fila de fichas no se mueve al cambiar de rubro (±3 px)" % ancho, all(abs(x) <= 3 for x in saltos) and not p.errs, saltos)
+        p.context.close()
+    # Un scroll que no viene del cambio de rubro (un enlace, la barra) no se deshace
+    p = b.abrir("/", ancho=390, alto=844, espera=2400)
+    p.evaluate("()=>{document.documentElement.style.scrollBehavior='auto';document.getElementById('rub2').scrollIntoView({block:'center'})}"); p.wait_for_timeout(400)
+    y0 = p.evaluate("scrollY")
+    p.evaluate("()=>{document.querySelector('#rub2 .chip[data-rb=\"unas\"]').click();setTimeout(()=>scrollBy(0,400),30)}"); p.wait_for_timeout(1100)
+    b.ok("Un scroll ajeno justo después de tocar una ficha se respeta", abs(p.evaluate("scrollY") - (y0 + 400)) <= 80, (y0, p.evaluate("scrollY")))
+    p.context.close()
+
     # En celulares bajos, la barra fija de abajo no tapa el sello ni lo ganado
     for ancho, alto in ((360, 640), (320, 568), (375, 667)):
         p = b.abrir("/", ancho=ancho, alto=alto, espera=2400)

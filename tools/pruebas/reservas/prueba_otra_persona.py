@@ -94,8 +94,9 @@ with Banco() as b:
     for tipo, ph, ic in (("mascotas", "Elige tu zona…", "🏠 Domicilio"), ("spa", "Elige tu zona…", "🏠 Domicilio"), ("detailing", "Elige dónde está tu vehículo…", "🚗 Domicilio"), ("refri", "Elige dónde está tu vehículo…", "🚗 Domicilio")):
         datos, _ = negocio_cr(type=tipo, services=SVC, home=True, zones=zonas)
         p = b.abrir("/r/?n=prueba", datos, antes=reloj())
-        d = p.evaluate("()=>({ph:(document.querySelector('#zsel option')||{}).textContent||'',t:document.body.innerText})")
+        d = p.evaluate("()=>({ph:(document.querySelector('#zsel option')||{}).textContent||'',t:document.body.innerText,ico:(document.querySelector('#pk use')||{getAttribute(){return ''}}).getAttribute('href')})")
         b.ok("%s a domicilio: la zona pide %r y la lista dice %r" % (tipo, ph, ic), d["ph"] == ph and ic in d["t"] and (tipo in ("detailing", "refri") or "🚗" not in d["t"]) and not p.errs, [d["ph"], p.errs[:2]])
+        b.ok("%s a domicilio: «Vamos donde estés» lleva %s" % (tipo, "el carro, como siempre" if tipo in ("detailing", "refri") else "el pin, no un carro"), d["ico"] == ("#i-car" if tipo in ("detailing", "refri") else "#i-pin"), d["ico"])
 
     # 3) Los demás rubros de personas
     for tipo in ("salon", "unas", "spa", "salud", "tatuajes"):

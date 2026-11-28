@@ -904,11 +904,16 @@ function riel(el){if(!el)return;el.innerHTML=ORD.map(function(k){var r=RB[k];ret
    anota dónde estaba (en la página) y se corrige el scroll con lo que se haya movido. */
 var anc=null,ancY=0,ancT=0;
 function ancla(el){anc=el;ancY=el.getBoundingClientRect().top;clearTimeout(ancT);ancT=setTimeout(function(){anc=null},900)}
-function fija(){if(!anc)return;var d=anc.getBoundingClientRect().top-ancY;if(Math.abs(d)<1)return;
+function fija(){if(!anc)return;var d=anc.getBoundingClientRect().top-ancY;if(Math.abs(d)<1||Math.abs(d)>150)return; /* ningún cambio de texto mueve tanto: eso es la persona u otro scroll */
   try{scrollTo({top:scrollY+d,behavior:"instant"})}catch(e){scrollTo(0,scrollY+d)}}
 function fija2(){fija();requestAnimationFrame(fija)}
 /* si la persona empieza a moverse por la página, se suelta: no hay que pelearle el scroll */
 ["wheel","touchmove","keydown"].forEach(function(n){addEventListener(n,function(){anc=null},{passive:true})});
+addEventListener("pointerdown",function(e){if(anc&&!anc.contains(e.target))anc=null},{passive:true});
+/* Arriba del todo no hay scroll que corregir si el texto se encoge. Por eso el titular y la bajada no se achican durante
+   la visita: guardan el alto más grande que han tenido (se suelta al cambiar el ancho de la pantalla). */
+function noAchica(el){if(!el)return;var h=el.offsetHeight;if(h>(el._mh||0)){el._mh=h;el.style.minHeight=h+"px"}}
+addEventListener("resize",function(){[dos,baj].forEach(function(el){if(el){el._mh=0;el.style.minHeight=""}})});
 /* mensaje de WhatsApp con el rubro elegido (también lo llama conCfg, que puede llegar después) */
 function ponWa(){var r=RB&&RB[rbA],n=window.CITALY&&CITALY.wa||"50661506610";
   each(".wa-demo",function(e){e.href="https://api.whatsapp.com/send?phone="+n+"&text="+encodeURIComponent("Hola, quiero que me ayuden a configurar Citaly para "+(r?r.wa:"mi negocio de carros")+".")})}
@@ -928,7 +933,8 @@ function pintaTab(anim){if(!sws)return;var r=RB[rbA];$("tbN").textContent=r.de;t
     if(anim&&!quieto&&tx.animate)tx.animate([{opacity:0,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:340,delay:i*40,easing:"cubic-bezier(.23,1,.32,1)",fill:"backwards"})})}
 function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
   each(".chip",function(b){b.setAttribute("aria-pressed",b.dataset.rb===k)});
-  muda(dos,function(){dos.textContent=r.dos});muda(baj,function(){baj.textContent=r.baj});
+  noAchica(dos);noAchica(baj);
+  muda(dos,function(){dos.textContent=r.dos;noAchica(dos)});muda(baj,function(){baj.textContent=r.baj;noAchica(baj)});
   if(hay){carro.classList.toggle("rb",!car);carro.style.setProperty("--rl",r.l);
     each("#carro .arte .pza",function(p){p.innerHTML=car?"":GR(r.ic,1)});
     var ms=carro.querySelectorAll(".chat .msj");ms[0].firstChild.nodeValue=r.m[0];ms[1].firstChild.nodeValue=r.m[1];
