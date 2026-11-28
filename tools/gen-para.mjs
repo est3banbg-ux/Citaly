@@ -72,11 +72,11 @@ if (!ESTILO || !GUION || !DEMO) throw new Error("No encontré el <style>, el scr
 
 // Lo que se ve en la portada 50/50 de cada rubro: mensajes sin contestar y el servicio que entra reservado.
 const PORTADA = {
-  detailing: { chat: ["¿Cuánto cuesta para mi carro?", "¿Tiene campo esta semana?", "Hola??"], svc: "Corrección de pintura" },
-  lavacar: { chat: ["¿Tiene campo hoy?", "¿Cuánto el lavado completo?", "Hola??"], svc: "Lavado completo" },
-  pulido: { chat: ["¿Cuánto por pulir los focos?", "¿Llega a domicilio?", "Hola??"], svc: "Pulido de focos" },
-  polarizado: { chat: ["¿Cuánto cuesta el polarizado?", "¿Tiene campo mañana?", "Hola??"], svc: "Polarizado completo" },
-  taller: { chat: ["¿Me lo puede revisar hoy?", "¿Cuánto el cambio de aceite?", "Hola??"], svc: "Cambio de aceite" }
+  detailing: { chat: ["¿Cuánto cuesta para mi carro?", "¿Tiene campo esta semana?"], svc: "Corrección de pintura" },
+  lavacar: { chat: ["¿Tiene campo hoy?", "¿Cuánto el lavado completo?"], svc: "Lavado completo" },
+  pulido: { chat: ["¿Cuánto por pulir los focos?", "¿Llega a domicilio?"], svc: "Pulido de focos" },
+  polarizado: { chat: ["¿Cuánto cuesta el polarizado?", "¿Tiene campo mañana?"], svc: "Polarizado completo" },
+  taller: { chat: ["¿Me lo puede revisar hoy?", "¿Cuánto el cambio de aceite?"], svc: "Cambio de aceite" }
 };
 
 const css = ESTILO + `
@@ -152,21 +152,25 @@ const cierre = (titulo, texto, tipo) => `
   </div>
 </section>`;
 
-function carro(svc, varia, chat) {
-  const horas = ["9:47", "9:52", "10:15"];
+// La portada cuenta la misma historia que la página de venta: el cliente pregunta, nadie contesta y se va con otro;
+// con Citaly reserva solo. `monto` es el precio del servicio estrella del rubro (cfg.js).
+function carro(svc, varia, chat, monto) {
+  const horas = ["9:47", "9:52"], plata = monto > 0 ? crc(monto) : "";
   return `
   <div class="carro" id="carro">
     <picture><source media="(max-width:760px)" srcset="/img/venta/capo-m.webp"><img class="foto" src="/img/venta/capo.webp" alt="Capó de un carro negro recién pulido, con el reflejo de dos luces de taller" width="1920" height="1080" fetchpriority="high"></picture>
     <div class="lado sin" id="ladoSin">
       <picture><source media="(max-width:760px)" srcset="/img/venta/capo-opaco-m.webp"><img class="foto" src="/img/venta/capo-opaco.webp" alt="" width="1920" height="1080"></picture>
       <span class="cinta">Sin Citaly</span>
-      <div class="chat" aria-hidden="true">${chat.map((m, i) => `<div class="msj">${esc(m)}<time>${horas[i]} p. m.</time></div>`).join("")}<span class="sinresp"><i>${chat.length}</i> sin contestar</span></div>
+      <div class="chat" aria-hidden="true">${chat.slice(0, 2).map((m, i) => `<div class="msj paso" style="--d:${[".5s", "1.2s"][i]}">${esc(m)}<time>${horas[i]} p. m.</time></div>`).join("")}<span class="sinresp paso" style="--d:1.9s"><i>2</i> sin contestar</span><div class="msj adios paso" style="--d:2.9s">Ya no, gracias. Ya me atendieron en otro lado.<time>10:40 p. m.</time></div><div class="perdio paso" style="--d:3.8s"><b>Se fue con otro</b><small>que le contestó primero</small>${plata ? `<span>−${plata}</span>` : ""}</div></div>
     </div>
     <div class="lado con" id="ladoCon">
       <span class="cinta">Con Citaly</span>
       <div class="aviso" aria-hidden="true">
-        <div class="tarj"><img src="/icon-192.png" alt="" width="36" height="36"><b>Nueva reserva</b><span>${esc(svc)}${varia ? ", SUV" : ""}. Sábado 9:00&nbsp;a.&nbsp;m.</span></div>
-        <div class="tarj fila"><span class="hora">9:00<br>a.&nbsp;m.</span><b>Carlos Jiménez</b><span class="que">${esc(svc)}</span><span class="ok">Confirmada</span></div>
+        <div class="tarj paso" style="--d:.8s"><img src="/icon-192.png" alt="" width="36" height="36"><b>Nueva reserva</b><span>${esc(svc)}${varia ? ", SUV" : ""}. Sábado 9:00&nbsp;a.&nbsp;m.</span><em class="solo">Reservó solo a las 9:48&nbsp;p.&nbsp;m.</em></div>
+        <div class="tarj fila paso" style="--d:1.4s"><span class="hora">9:00<br>a.&nbsp;m.</span><b>Carlos Jiménez</b><span class="que">${esc(svc)}</span><span class="ok">Confirmada</span></div>
+        <ul class="pros"><li class="paso" style="--d:2s">Vio su precio exacto</li><li class="paso" style="--d:2.3s">Apartó la hora solo</li><li class="paso" style="--d:2.6s">Te llegó el aviso al celular</li></ul>${plata ? `
+        <div class="gano paso" style="--d:3.4s"><b>+${plata}</b>en tu agenda</div>` : ""}
       </div>
     </div>
     <div class="linea" id="linea">
@@ -228,7 +232,7 @@ function paginaTipo(tipo, T) {
     <h1 class="largo"><span class="sube">${esc(T.h1)}</span></h1>
     <p class="bajada sube d1">${esc(T.lead)}</p>
     <div class="hacer sube d2"><a class="btn btn-p" href="${CTA(tipo)}">Crear mi cuenta gratis</a><span class="nota">${C.trialDays} días gratis, sin tarjeta y sin contrato.</span></div>
-  </div>${carro(estrella[0], !!estrella[4], PORTADA[tipo].chat)}
+  </div>${carro(estrella[0], !!estrella[4], PORTADA[tipo].chat, +estrella[1] || 0)}
 </section>
 
 <section class="lema osc">

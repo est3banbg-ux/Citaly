@@ -81,13 +81,17 @@ with Banco() as b:
         b.ok("%s: la calculadora con un monto enorme no se sale" % nombre, not p.evaluate("document.documentElement.scrollWidth>innerWidth"), p.inner_text("#cT"))
 
         if movil:
-            p.evaluate("scrollTo(0,0)")
+            # la portada ahora es más alta (cuenta la historia completa): se centra en la pantalla antes de tocarla
+            p.evaluate("document.documentElement.style.scrollBehavior='auto';document.getElementById('carro').scrollIntoView({block:'center'})")
             p.wait_for_timeout(300)
             c = p.locator("#carro").bounding_box()
             y = c["y"] + c["height"] * 0.8
+            b.ok("celular: el punto que se toca está dentro de la pantalla", 0 < y < alto - 70, (y, alto))
             antes = p.evaluate(VAL)
             dedo(p, [(300, y)] + [(300, y + d) for d in range(4, 60, 6)])
-            b.ok("celular: bajar con el dedo sobre la foto no mueve la cinta", p.evaluate(VAL) == antes, (antes, p.evaluate(VAL)))
+            b.ok("celular: con la portada centrada la cinta sigue cerca del centro", 42 <= antes <= 52, antes)
+            # al bajar con el dedo la página se mueve; lo que no puede pasar es que el dedo agarre la cinta
+            b.ok("celular: bajar con el dedo sobre la foto no agarra la cinta", not p.evaluate("document.getElementById('carro').classList.contains('tocado')") and abs(p.evaluate(VAL) - antes) <= 6, (antes, p.evaluate(VAL)))
             dedo(p, [(300, y)] + [(x, y + 1) for x in range(290, 79, -10)])
             fin = p.evaluate(VAL)
             b.ok("celular: arrastrar la foto con el dedo lleva la cinta hasta el dedo", abs(fin - 80 / ancho * 100) <= 4, fin)
