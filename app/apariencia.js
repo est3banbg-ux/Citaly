@@ -1,4 +1,4 @@
-/* Citaly · Mi apariencia: temas exclusivos, fondos (diseño, escenas, foto propia), animados, acento, letra y vidrio.
+/* Citaly · Mi apariencia: temas exclusivos, fondos (diseño, escenas, foto propia), animados, acento y vidrio (la letra es fija: estilo iPhone).
    Los datos (CITALY_PACKS, CITALY_BGS, CITALY_ANIMS) viven en temas.js. */
 var APA=(function(){
   var K="citaly_ap",R=document.documentElement,tc0=null,tcP=0,st={pack:"",bg:"",anim:"",daily:0,dim:25,blur:0,acc:"",font:"",glass:0},photo="",rafId=0,cv=null,parts=[],lastT=0;
@@ -42,7 +42,8 @@ var APA=(function(){
     bl.style.background=pic||bgv||"none";bl.style.filter=pic&&st.blur?"blur("+st.blur+"px)":"none";bl.style.transform=pic&&st.blur?"scale(1.08)":"none";
     bd.style.background=pic?"rgba(0,0,0,"+(st.dim/100)+")":"none";
     R.classList.toggle("glass",!!st.glass||on);
-    R.classList.remove("fx-clasica","fx-sistema","fx-redonda");if(st.font)R.classList.add("fx-"+st.font);
+    /* La letra ya no se elige (estilo iPhone fijo): se quita cualquier clase vieja y se ignora st.font guardado. */
+    R.classList.remove("fx-clasica","fx-sistema","fx-redonda");
     var th=document.querySelector('meta[name="theme-color"]');if(th&&p&&p.v["--bg"]&&/^#/.test(p.v["--bg"]))th.setAttribute("content",p.v["--bg"]);
     /* la barra del sistema toma el color del tema premium y vuelve al de antes cuando se quita */
     if(th){if(tc0===null)tc0=th.getAttribute("content")||"";if(p&&p.tc){th.setAttribute("content",p.tc);tcP=1}else if(tcP){tcP=0;if(!(p&&p.v["--bg"]))th.setAttribute("content",tc0)}}
@@ -91,7 +92,6 @@ var APA=(function(){
       h+='<h3 class="apH">✨ Animados</h3><div class="chips" id="anC"><button class="chip" data-an="" aria-pressed="'+(!st.anim)+'">Ninguno</button>'+anims().map(function(a){return '<button class="chip" data-an="'+a.id+'" aria-pressed="'+(st.anim===a.id)+'">'+a.n+'</button>'}).join("")+'</div><p class="mute small" style="margin:6px 0 0">Se pausan solos si ahorrás batería o tenés «reducir movimiento».</p>'}
     else{
       h+='<h3 class="apH">Color de acento</h3><div class="apAc" id="acC">'+ACC.map(function(c){return '<button type="button" class="apA" data-ac="'+c+'" aria-pressed="'+(st.acc===c)+'" style="background:'+c+'" aria-label="Color '+c+'"></button>'}).join("")+'<label class="apA apCu" title="Otro color"><input type="color" id="acCu" value="'+(st.acc||"#6c4cf5")+'">🎨</label><button type="button" class="chip" data-ac="" aria-pressed="'+(!st.acc)+'">Del tema</button></div>';
-      h+='<h3 class="apH">Letra</h3><div class="chips" id="fnC">'+[["","Normal"],["clasica","Clásica"],["redonda","Redondeada"],["sistema","Sistema"]].map(function(o){return '<button class="chip" data-fn="'+o[0]+'" aria-pressed="'+(st.font===o[0])+'">'+o[1]+'</button>'}).join("")+'</div>';
       h+='<label class="apR"><span><b>Tarjetas de vidrio</b><small>Transparentes, se ve el fondo detrás</small></span><input type="checkbox" id="apGl"'+(st.glass?" checked":"")+'></label>';
       h+='<button type="button" class="btn alt" id="apReset" style="width:100%;margin-top:14px">↺ Volver al diseño de siempre</button>'}
     return h}
@@ -129,7 +129,6 @@ var APA=(function(){
     else{
       $("acC").onclick=function(e){var x=e.target.closest("[data-ac]");if(!x)return;st.acc=x.dataset.ac;save();ap2();refresh("e")};
       $("acCu").oninput=function(){st.acc=this.value;apply()};$("acCu").onchange=function(){save();refresh("e")};
-      $("fnC").onclick=function(e){var x=e.target.closest("[data-fn]");if(!x)return;st.font=x.dataset.fn;save();ap2();refresh("e")};
       $("apGl").onchange=function(){st.glass=this.checked?1:0;save();apply()};
       $("apReset").onclick=function(){if(!confirm("¿Volver al diseño de siempre? Se quitan tema, fondo y animación."))return;st={pack:"",bg:"",anim:"",daily:0,dim:25,blur:0,acc:"",font:"",glass:0};try{localStorage.removeItem(K+"_foto");localStorage.removeItem("citaly_theme")}catch(e){}photo="";R.removeAttribute("style");setMode("auto");save();ap2();if(typeof applyTheme==="function")applyTheme();sheetUi("e");toast("Listo, todo como al inicio ✓")}}}
   function fromBiz(){try{if(typeof B!=="undefined"&&B&&B.uiAp&&!lsg(K)){var o=B.uiAp;for(var k in o)if(st[k]!==undefined)st[k]=o[k];lss(K,JSON.stringify(st));apply()}}catch(e){}}
