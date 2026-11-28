@@ -161,6 +161,11 @@ const ESTILO = (VENTA.match(/<style>([\s\S]*?)<\/style>/) || [])[1];
 const GUION0 = [...VENTA.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes("50/50 de la portada"));
 const DEMO = (VENTA.match(/<section class="demo clara" id="demo">[\s\S]*?<\/section>/) || [])[0];
 if (!ESTILO || !GUION0 || !DEMO) throw new Error("No encontré el <style>, el script de la portada o la demo en index.html");
+// Píxel de Meta: el mismo de la página de venta (PageView, «Lead» al tocar un botón de registro y «Contact» en WhatsApp),
+// para que los anuncios que mandan a /para/<rubro>/ se puedan medir y Meta sepa quién llegó a registrarse.
+const PIXEL = (VENTA.match(/<!-- Meta Pixel -->[\s\S]*?<!-- End Meta Pixel -->\s*<script>[\s\S]*?<\/script>/) || [])[0];
+if (!PIXEL || !/fbq\('init','\d{10,20}'\)/.test(PIXEL) || !/"Lead"/.test(PIXEL)) throw new Error("No encontré el píxel de Meta (con su «Lead») en index.html");
+if (!/function origen\(\)/.test(GUION0) || !/function ctaOri\(\)/.test(GUION0)) throw new Error("El guion de index.html ya no trae origen()/ctaOri(): los anuncios que mandan a /para/ perderían su ?desde=");
 // En /para/ el rubro es fijo y los botones ya traen su &tipo=. El guion de index.html no los toca cuando la página no tiene
 // selector de rubro (ctas() sale de una vez); aquí solo se comprueba que ese freno siga ahí.
 if (!/function ctas\(\)\{if\(!\$\("rub1"\)&&!\$\("rub2"\)\)return;/.test(GUION0)) throw new Error("ctas() de index.html ya no se frena sin selector de rubro: los botones de /para/ perderían su &tipo=");
@@ -247,6 +252,7 @@ ${conCarro ? `<link rel="preload" as="image" href="/img/venta/capo-m.webp" media
 ` : ""}${icono ? `<link rel="preload" as="image" href="/img/ic/${icono}.png">
 ` : ""}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
 <style>${css}</style>
+${PIXEL}
 </head>
 <body>`;
 

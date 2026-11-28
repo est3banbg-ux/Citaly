@@ -756,6 +756,15 @@ $("suT").onclick=function(e){var b=e.target.closest("button");if(!b)return;SU.ty
    Se lee del enlace cada vez (igual que nuevo=1) y no se guarda: así, si la persona vuelve y elige otro rubro, no queda el anterior. */
 function suTipo(){var m=/[?&]tipo=([a-z]{2,20})(&|$)/.exec(location.search),k=m?m[1]:"";
   return k&&Object.prototype.hasOwnProperty.call(C.types,k)?k:""}
+/* De dónde llegó el registro: ?desde=<clave> en el enlace (un anuncio, un video, la página de un rubro o de un negocio) o lo
+   que guardó la página de venta en los últimos 7 días. Se guarda apenas abre, porque entrar con Google recarga la página.
+   Solo es una palabra para saber qué trae negocios; no cambia nada de la cuenta. «para-<rubro>» es el nombre de una página:
+   si antes llegó por un anuncio, manda el anuncio. */
+var SU_SRC=(function(){var ok=/^[a-z0-9][a-z0-9_-]{1,39}$/,m=/[?&]desde=([a-z0-9][a-z0-9_-]{1,39})(?:&|$)/.exec(location.search),u=m?m[1]:"",g="";
+  try{var o=JSON.parse(localStorage.getItem("citaly_desde")||"null");if(o&&typeof o.d==="string"&&ok.test(o.d)&&Date.now()-o.t<6048e5)g=o.d}catch(e){}
+  var d=u&&(u.indexOf("para-")!==0||!g||g.indexOf("para-")===0)?u:g||u;
+  try{if(d&&d!==g)localStorage.setItem("citaly_desde",JSON.stringify({d:d,t:Date.now()}))}catch(e){}
+  return d})();
 /* El ejemplo del nombre cambia con el tipo elegido (cfg.js: types.<tipo>.ej) */
 function suEj(){var t=C.types[SU.type];$("suN").placeholder="Ej: "+(t&&t.ej||"Brillo Total Detailing")}
 $("suLogin").onclick=function(){NUEVO=false;show("auth")};
@@ -787,6 +796,7 @@ function createBiz(f){var t=C.types[f.type],tp=(C.tpl||{})[f.type]||{},car=!!t.c
       veh:car?[{n:"Sedán o hatchback",x:0},{n:"SUV",x:5000},{n:"Pick-up o 4x4",x:8000}]:[],
       open:true,ahead:21,lead:2,showPrices:true,askHow:true,self:true,owner:f.owner.slice(0,60),country:f.cc,onb:{cuenta:true},created:now};
     if((C.unidadNueva||{})[f.type])biz.unit=C.unidadNueva[f.type];
+    if(SU_SRC)biz.src=SU_SRC;
     if(["clara","pro","clasica"].indexOf(C.layoutNuevos)>=0)biz.web.layout=C.layoutNuevos; // diseño de fábrica para los nuevos (cfg.js); vacío = Pro sin guardar nada
     BID=uid;var pub=pubOf(biz);BID=null;
     var until=firebase.firestore.Timestamp.fromMillis(Date.now()+(C.trialDays||7)*864e5);

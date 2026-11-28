@@ -541,6 +541,18 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radiu
 .pega.dos .btn-w{flex:0 0 auto;padding:0 18px;background:#fff;color:var(--tinta);box-shadow:0 16px 34px -10px rgba(0,0,0,.7)}
 @media(min-width:860px){.pega.dos{display:none}.trae.dos{grid-template-columns:1fr 1fr}.rubros-l{grid-template-columns:1fr 1fr;column-gap:64px}}
 </style>
+<!-- Meta Pixel -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1670659898178288');fbq('track','PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1670659898178288&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel -->
+<script>
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a||!window.fbq)return;var h=a.getAttribute("href")||"";
+if(/nuevo=1/.test(h))fbq("track","Lead",{content_name:"crear_cuenta"});
+else if(a.classList.contains("wa-demo")||/wa\.me|whatsapp/.test(h))fbq("track","Contact",{content_name:"whatsapp"})},true);
+</script>
 </head>
 <body>
 <a class="promo" href="/app/?nuevo=1&desde=para-barberia&tipo=barberia"><span class="largo">Promo de lanzamiento: plan Arranque a <b>₡500 al mes</b> los primeros 3 meses. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>₡500 al mes</b> por 3 meses</span></a>
@@ -822,7 +834,7 @@ function conCfg(){C=window.CITALY;if(!C)return;base=C.plans.arranque.crc;if(cR)c
                  :'<p class="precio"><b>'+pr(p)+'</b>al mes</p><p class="luego">Sin contrato.</p>')
         +'<ul>'+a.map(li).join("")+'</ul>'+(b.length?'<details><summary>Ver todo lo que trae</summary><ul>'+b.map(li).join("")+'</ul></details>':"")
         +'<div class="abajo"><a class="btn '+(p.pop?"btn-p":"btn-s")+'" href="app/?nuevo=1" style="width:100%">Probar '+p.n+' gratis</a></div></article>'}).join("");
-    $("addons").innerHTML=Object.keys(C.addons).map(function(k){var a=C.addons[k];return '<div class="extra"><b>'+a.n+'</b><p>'+a.d+'</p><span class="pr'+(a.soon?" pronto":"")+'">'+(a.soon?"Pronto":pr(a)+" al mes")+'</span></div>'}).join("");planesRubro()};
+    $("addons").innerHTML=Object.keys(C.addons).map(function(k){var a=C.addons[k];return '<div class="extra"><b>'+a.n+'</b><p>'+a.d+'</p><span class="pr'+(a.soon?" pronto":"")+'">'+(a.soon?"Pronto":pr(a)+" al mes")+'</span></div>'}).join("");planesRubro();ctaOri()};
   if($("plans")){each("[data-cur]",function(b){b.onclick=function(){CUR=b.dataset.cur;each("[data-cur]",function(x){x.setAttribute("aria-pressed",x===b)});planes()}});
     planes()}
   each(".pPromo",function(e){e.textContent=col(C.monthly.promo)});each(".pPM",function(e){e.textContent=C.monthly.promoMonths});each(".pTrial",function(e){e.textContent=C.trialDays});
@@ -951,7 +963,7 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
   /* textos sueltos que hablan de carros: [data-otros] trae su versión para los demás rubros; [data-solo-carros] se esconde */
   each("[data-otros]",function(e){if(e.dataset.t0==null)e.dataset.t0=e.textContent;e.textContent=car?e.dataset.t0:e.dataset.otros});
   each("[data-solo-carros]",function(e){e.hidden=!car});
-  ponWa();planesRubro();ctas();pintaTab(true);
+  ponWa();planesRubro();ctas();ctaOri();pintaTab(true);
   /* la ficha elegida queda a la vista en las dos filas (solo se mueve la fila, no la página) */
   each(".rub-l",function(el){var c=el.querySelector('.chip[aria-pressed="true"]');if(!c||el.scrollWidth<=el.clientWidth+2)return;
     var a=c.getBoundingClientRect(),b=el.getBoundingClientRect(),x=el.scrollLeft+(a.left+a.width/2)-(b.left+b.width/2);
@@ -961,7 +973,20 @@ function rubro(k){if(k===rbA||!RB[k])return;rbA=k;var r=RB[k],car=k==="carros";
    entre lavacar, detailing, taller… También se revisa al tocar, porque los botones de los planes se vuelven a pintar. */
 function ctas(){if(!$("rub1")&&!$("rub2"))return; /* sin selector de rubro (páginas /para/) los botones ya traen su tipo: no se tocan */
   each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&tipo=[a-z]+/,"");a.setAttribute("href",rbA==="carros"?h:h+"&tipo="+rbA)})}
-document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('a[href*="app/?nuevo=1"]'))ctas()},true);
+/* De dónde llegó la visita: el enlace de un anuncio o de un video trae ?desde=<clave> (p. ej. meta-barberia). Se guarda
+   7 días en el aparato y viaja en los botones de registro, para que el negocio nuevo quede con su origen (biz.src) y en el
+   admin se vea qué anuncio trae negocios que pagan. Sin clave, un clic de Facebook, TikTok o Google se reconoce por su marca.
+   No guarda nada de la persona: solo esa palabra. */
+function origen(){var q=location.search,ok=/^[a-z0-9][a-z0-9_-]{1,39}$/,m=/[?&]desde=([a-z0-9][a-z0-9_-]{1,39})(?:&|$)/.exec(q),d=m?m[1]:"",g="";
+  try{var o=JSON.parse(localStorage.getItem("citaly_desde")||"null");if(o&&typeof o.d==="string"&&ok.test(o.d)&&Date.now()-o.t<6048e5)g=o.d}catch(e){}
+  /* la marca del clic solo cuenta si no hay ya una clave guardada: que alguien comparta el link en Facebook no borra el anuncio por el que llegó */
+  if(!d&&!g)d=/[?&]fbclid=/.test(q)?"facebook":/[?&]ttclid=/.test(q)?"tiktok":/[?&]gclid=/.test(q)?"google":"";
+  if(d){try{localStorage.setItem("citaly_desde",JSON.stringify({d:d,t:Date.now()}))}catch(e){}}else d=g;
+  return ok.test(d)?d:""}
+var DESDE=origen();
+function ctaOri(){if(!DESDE)return;each('a[href*="app/?nuevo=1"]',function(a){var h=a.getAttribute("href").replace(/&desde=[a-z0-9_-]*/,"");a.setAttribute("href",h.replace("nuevo=1","nuevo=1&desde="+DESDE))})}
+ctaOri();
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('a[href*="app/?nuevo=1"]')){ctas();ctaOri()}},true);
 /* la historia de la portada se cuenta cuando el 50/50 entra en pantalla, y otra vez al cambiar de rubro */
 function historia(){if(quieto||!hay)return;carro.classList.remove("hist");void carro.offsetWidth;carro.classList.remove("espera");carro.classList.add("hist")}
 if(hay&&!quieto&&"IntersectionObserver" in window){carro.classList.add("espera");

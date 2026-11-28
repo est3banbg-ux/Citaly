@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="admin.css?v=1">
+<link rel="stylesheet" href="admin.css?v=2">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -70,10 +70,11 @@
     <section class="a-view" id="v-plata" hidden>
       <h1>Plata</h1><p class="a-sub" id="plaSub"></p>
       <div class="a-tabs" id="plTabs" role="tablist" aria-label="Plata">
-        <a href="#plata/cobros" data-s="cobros">Cobros</a><a href="#plata/vence" data-s="vence">Vencen pronto</a><a href="#plata/metricas" data-s="metricas">Métricas</a><a href="#plata/reporte" data-s="reporte">Reporte</a>
+        <a href="#plata/cobros" data-s="cobros">Cobros</a><a href="#plata/pronostico" data-s="pronostico">Pronóstico</a><a href="#plata/vence" data-s="vence">Vencen pronto</a><a href="#plata/metricas" data-s="metricas">Métricas</a><a href="#plata/reporte" data-s="reporte">Reporte</a>
       </div>
       <div class="a-old" id="t-cob" hidden></div>
       <div id="pPays" hidden><div class="card"><h2>Pagos recibidos</h2><div id="pays"></div></div></div>
+      <div id="pron" hidden></div>
       <div id="vence" hidden></div>
       <div class="a-old" id="t-met" hidden></div>
       <div class="a-old" id="t-rep" hidden></div>
@@ -113,7 +114,8 @@
 <div id="load" class="a-load" role="status" aria-label="Cargando"><div class="spin"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="nucleo.js?v=2"></script>
-<script src="ui.js?v=2"></script>
+<script src="ui.js?v=3"></script>
 <script src="extra.js?v=1"></script>
+<script src="pronostico.js?v=1"></script>
 </body>
 </html>
