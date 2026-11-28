@@ -21,9 +21,9 @@ var CITALY = {
     arranque: { n: "Arranque", ic: "🚗", crc: 4900, usd: 9, staff: 1, svcMax: 10, tag: "Para el que trabaja solo",
       inc: ["Sitio de reservas 24/7 con precio por vehículo", "Agenda por día y semana", "Hasta 10 servicios", "Clientes e historial de cada carro", "Confirmaciones y recordatorios por WhatsApp con un toque", "Página web con estilo Clásico que tú editas", "Hasta 3 fotos, 3 reseñas y 3 preguntas en tu web", "Hasta 6 videos de TikTok, Instagram, Facebook o YouTube", "Aviso en tu celular de cada reserva nueva", "Pide reseñas de Google con un toque", "Ingresos del mes, tu logo y tu color"], f: [], payLink: "https://buy.polar.sh/polar_cl_NjvP37NPL5omZAhM3EQ1Ow5qhQD0RXHWhlHmH3q9qTY" },
     turbo:    { n: "Turbo", ic: "⚡", crc: 9900, usd: 19, staff: 5, svcMax: 40, tag: "Para negocios con equipo", pop: true,
-      inc: ["Todo lo de Arranque", "Hasta 5 personas en tu equipo", "Hasta 40 servicios", "3 estilos de página, incluido el Premium oscuro", "Hasta 8 fotos, 8 reseñas y 8 preguntas", "Hasta 12 videos de TikTok, Instagram, Facebook o YouTube", "Secciones «Así funciona» y «Por qué elegirte»", "Adelanto por SINPE para asegurar la hora", "Varios clientes a la misma hora (cupos)", "Servicio a domicilio con zonas, tiempo de traslado y «voy en camino»", "Avisa a tus clientes cuándo toca volver (mantenimiento)", "Asistente con IA que escribe tus textos (5 usos al día)", "Cierre de caja, abonos y quién te debe", "Gastos y ganancia real del mes", "Referidos: tus clientes te traen clientes"], f: ["web", "dom", "ref", "gastos"], payLink: "https://buy.polar.sh/polar_cl_atZMWBzWIS2DtqhBXLPuojzpCsRKXxuKshL7Q4KUjCV" },
+      inc: ["Todo lo de Arranque", "Hasta 5 personas en tu equipo", "Tus clientes eligen con quién atenderse (hasta 5 personas)", "Hasta 40 servicios", "3 estilos de página, incluido el Premium oscuro", "Hasta 8 fotos, 8 reseñas y 8 preguntas", "Hasta 12 videos de TikTok, Instagram, Facebook o YouTube", "Secciones «Así funciona» y «Por qué elegirte»", "Adelanto por SINPE para asegurar la hora", "Varios clientes a la misma hora (cupos)", "Servicio a domicilio con zonas, tiempo de traslado y «voy en camino»", "Avisa a tus clientes cuándo toca volver (mantenimiento)", "Asistente con IA que escribe tus textos (5 usos al día)", "Cierre de caja, abonos y quién te debe", "Gastos y ganancia real del mes", "Referidos: tus clientes te traen clientes"], f: ["web", "dom", "ref", "gastos"], payLink: "https://buy.polar.sh/polar_cl_atZMWBzWIS2DtqhBXLPuojzpCsRKXxuKshL7Q4KUjCV" },
     nitro:    { n: "Nitro", ic: "🚀", crc: 19900, usd: 35, staff: 99, svcMax: 200, tag: "Para crecer en serio",
-      inc: ["Todo lo de Turbo", "Los 5 estilos de página (Atrevido y Elegante incluidos)", "Hasta 12 fotos, 12 reseñas y 12 preguntas", "Hasta 24 videos de TikTok, Instagram, Facebook o YouTube", "Asistente con IA: 30 usos al día", "Equipo ilimitado", "Control de insumos", "Recordatorios automáticos por WhatsApp (próximamente)", "Tu propio dominio (tunegocio.com) a pedido", "Soporte prioritario por WhatsApp"], f: ["web", "dom", "ref", "gastos", "insumos", "dominio", "waauto", "prioridad"], payLink: "https://buy.polar.sh/polar_cl_Q2c2h9RLBPjF9UbGOHCY12n18JjVW6yBt5rgQ36XOEJ" }
+      inc: ["Todo lo de Turbo", "Los 5 estilos de página (Atrevido y Elegante incluidos)", "Hasta 12 fotos, 12 reseñas y 12 preguntas", "Hasta 24 videos de TikTok, Instagram, Facebook o YouTube", "Asistente con IA: 30 usos al día", "Equipo ilimitado en la app", "Hasta 10 personas para que tus clientes elijan con quién", "Control de insumos", "Recordatorios automáticos por WhatsApp (próximamente)", "Tu propio dominio (tunegocio.com) a pedido", "Soporte prioritario por WhatsApp"], f: ["web", "dom", "ref", "gastos", "insumos", "dominio", "waauto", "prioridad"], payLink: "https://buy.polar.sh/polar_cl_Q2c2h9RLBPjF9UbGOHCY12n18JjVW6yBt5rgQ36XOEJ" }
   },
   // Extras que se suman a cualquier plan
   addons: {
@@ -853,18 +853,90 @@ CITALY.safeImg = function (u) {
 /* ===== Cómo se llama lo que atiende cada tipo de negocio =====
    La página de reservas deja agendar a varios en la misma visita («Agregar otro carro»). En un negocio de personas
    (barbería, salón, uñas, spa, consultorio, tatuajes) eso es otra persona, y en uno de mascotas, otra mascota.
-   C.unidad(tipo) da esas palabras; devuelve null para los tipos de carros y para los que no están aquí
+   C.unidad(tipo, unit) da esas palabras; devuelve null para los tipos de carros y para los que no están aquí
    (refrigeración, otro), que siguen exactamente como estaban. "#" se cambia por el número.
    nom / nomEj: pregunta opcional del nombre (de la mascota, o de la segunda persona en adelante: nomDesde). Ese nombre
-   sale en la cita en vez de «Mascota 1» o «Persona 2» («Baño · Rocky»). */
-CITALY.unidad = function (type) {
+   sale en la cita en vez de «Mascota 1» o «Persona 2» («Baño · Rocky»).
+   unit = lo que el dueño contestó en «¿Qué atiende tu negocio?» (biz.unit / pub.unit): "carro", "persona", "mascota",
+   "equipo" o "nada". Si no contestó (negocios de antes), manda el tipo de negocio como siempre. "nada" esconde el botón
+   de agregar otro (un mariachi no agenda «otro carro»): devuelve { nada: true }. */
+CITALY.unidad = function (type, unit) {
   var U = {
     persona: { otro: "otra persona", N: "Persona", varios: "personas", mas: "más personas", quitar: "Quitar a esta persona", ic: "👤", q: "¿Qué se va a hacer la persona #?", q0: "", ayuda: "¿Vienen dos o más? Agéndense juntos en la misma visita. Cada persona con sus propios servicios.", nom: "¿Para quién es? (opcional)", nomEj: "Ej: mi hijo Daniel", nomDesde: 1 },
-    mascota: { otro: "otra mascota", N: "Mascota", varios: "mascotas", mas: "más mascotas", quitar: "Quitar esta mascota", ic: "🐾", q: "¿Qué le hacemos a la mascota #?", q0: "¿Qué le hacemos a tu mascota?", ayuda: "¿Tienes otra mascota? Agéndalas juntas en la misma visita. Cada una con sus propios servicios.", nom: "¿Cómo se llama? (opcional)", nomEj: "Ej: Rocky", nomDesde: 0 }
+    mascota: { otro: "otra mascota", N: "Mascota", varios: "mascotas", mas: "más mascotas", quitar: "Quitar esta mascota", ic: "🐾", q: "¿Qué le hacemos a la mascota #?", q0: "¿Qué le hacemos a tu mascota?", ayuda: "¿Tienes otra mascota? Agéndalas juntas en la misma visita. Cada una con sus propios servicios.", nom: "¿Cómo se llama? (opcional)", nomEj: "Ej: Rocky", nomDesde: 0 },
+    equipo: { otro: "otro equipo", N: "Equipo", varios: "equipos", mas: "más equipos", quitar: "Quitar este equipo", ic: "🔧", q: "¿Qué le hacemos al equipo #?", q0: "¿Qué servicio necesitas?", ayuda: "¿Tienes otro equipo? Agéndalos juntos en la misma visita. Cada uno con sus propios servicios.", nom: "¿Qué equipo es? (opcional)", nomEj: "Ej: aire del cuarto", nomDesde: 0 },
+    nada: { nada: true, otro: "", N: "Cita", varios: "", mas: "", quitar: "", ic: "", q: "", q0: "¿Qué servicio necesitas?", ayuda: "" }
   };
-  var M = { barberia: "persona", salon: "persona", unas: "persona", spa: "persona", salud: "persona", tatuajes: "persona", mascotas: "mascota" };
-  return Object.prototype.hasOwnProperty.call(M, type) ? U[M[type]] : null;
+  var k = CITALY.unidadK(type, unit);
+  return k === "carro" ? null : U[k];
 };
+/* Qué atiende el negocio: lo que eligió el dueño o, si no eligió, lo que le toca por su tipo ("carro" si no hay otro). */
+CITALY.unidadK = function (type, unit) {
+  var M = { barberia: "persona", salon: "persona", unas: "persona", spa: "persona", salud: "persona", tatuajes: "persona", mascotas: "mascota" };
+  if (CITALY.unidades.some(function (u) { return u[0] === unit; })) return unit;
+  return Object.prototype.hasOwnProperty.call(M, type) ? M[type] : "carro";
+};
+/* Opciones de «¿Qué atiende tu negocio?»: [clave, nombre, emoji, cómo se ve en la página de reservas] */
+CITALY.unidades = [
+  ["carro", "Carros", "🚙", "«Agregar otro carro»"],
+  ["persona", "Personas", "👤", "«Agregar otra persona»"],
+  ["mascota", "Mascotas", "🐾", "«Agregar otra mascota»"],
+  ["equipo", "Equipos", "🔧", "«Agregar otro equipo» (aires, refrigeradoras, máquinas)"],
+  ["nada", "No aplica", "🚫", "Sin botón de agregar otro"]
+];
+/* Con qué nace un negocio NUEVO según su tipo (los que ya existen no cambian): solo los tipos que antes caían en «carro» sin serlo. */
+CITALY.unidadNueva = { refri: "equipo", otro: "nada" };
+
+/* ===== Elegir con quién =====
+   El dueño apunta a las personas que atienden (biz.pros / pub.pros) y enciende biz.quien. Cada persona usa SIEMPRE el mismo
+   cupo: k = 0 es slots/{dia_HHMM} y k > 0 es slots/{dia_HHMM_k}. Así las horas ocupadas de una persona son las de su cupo y
+   las reglas de Firestore no cambian (el cupo k tiene que ser menor que biz.lanes; por eso el máximo son 10 personas).
+   pros = [{ k, n, sv, days, off }]: sv = servicios que hace (id o nombre; vacío = todos), days = días de la semana que
+   atiende (0 domingo … 6 sábado; vacío = todos los que abre el negocio), off = en pausa (no sale en la página),
+   at = cuándo se agregó (ms): «Mi cita» solo le pone el nombre de una persona a las citas reservadas después. */
+(function (C) {
+  C.proMax = 10;
+  function arr(x) { return Array.isArray(x) ? x : []; }
+  /* Lista limpia de personas, esté o no encendida la función */
+  C.prosAll = function (b) {
+    var seen = {}, out = [];
+    arr(b && b.pros).forEach(function (p) {
+      if (!p) return;
+      if (typeof p.k !== "number" && !(typeof p.k === "string" && /^\d+$/.test(p.k))) return;   // null, true o "" no son el cupo 0
+      var k = Math.round(+p.k), n = String(p.n || "").replace(/\s+/g, " ").trim().slice(0, 30);
+      if (!n || !(k >= 0 && k < C.proMax) || seen[k]) return;
+      seen[k] = 1;
+      out.push({ k: k, n: n, sv: arr(p.sv).map(String).slice(0, 200), off: !!p.off, at: +p.at > 0 ? +p.at : 0,
+        days: arr(p.days).map(Number).filter(function (d, i, a) { return d >= 0 && d <= 6 && d === Math.round(d) && a.indexOf(d) === i; }) });
+    });
+    return out.sort(function (a, b) { return a.k - b.k; });
+  };
+  /* Las personas que el cliente puede escoger. [] si está apagado o quedan menos de 2 (con una sola no hay nada que escoger). */
+  C.pros = function (b) {
+    if (!b || !b.quien) return [];
+    var L = C.prosAll(b).filter(function (p) { return !p.off; });
+    return L.length >= 2 ? L : [];
+  };
+  /* ¿Esa persona hace todos esos servicios? svcs = [{ id, n }] */
+  C.proCan = function (p, svcs) {
+    return !p.sv.length || arr(svcs).every(function (s) { return !!s && ((s.id != null && p.sv.indexOf(String(s.id)) >= 0) || p.sv.indexOf(String(s.n)) >= 0); });
+  };
+  C.proWorks = function (p, dow) { return !p.days.length || p.days.indexOf(dow) >= 0; };
+  /* Cupo de un slot: "2030-01-09_0900" → 0, "2030-01-09_0900_2" → 2 */
+  C.proLane = function (id) { var q = String(id).split("_"); return q.length > 2 ? (parseInt(q[2], 10) || 0) : 0; };
+  C.proIds = function (bases, k) { return bases.map(function (b) { return k ? b + "_" + k : b; }); };
+  /* Primer cupo sin dueño para una persona nueva (-1 = ya hay 10) */
+  C.proNextK = function (b) {
+    var used = {}; C.prosAll(b).forEach(function (p) { used[p.k] = 1; });
+    for (var k = 0; k < C.proMax; k++) if (!used[k]) return k;
+    return -1;
+  };
+  /* Cupos que necesita el negocio para que las reglas acepten el cupo de cada persona */
+  C.proLanes = function (b) {
+    var mx = 0; C.prosAll(b).forEach(function (p) { if (p.k + 1 > mx) mx = p.k + 1; });
+    return mx;
+  };
+})(CITALY);
 
 /* ===== Logo y portada automáticos (para negocios que todavía no subieron logo ni fotos) =====
    Todo se dibuja por código (SVG) con el color del negocio; no usa internet ni guarda nada.

@@ -54,7 +54,7 @@ with Banco() as b:
                  and not re.search(r"\b(carro|lavado|veh[ií]culo)\b", " ".join([e["dos"], e["baj"], e["lema"], e["res"]] + e["ms"] + e["demo"]), re.I), e)
             b.ok("%s · %s: sin capó; sale el ícono del rubro y su archivo existe" % (nombre, k), not e["capo"] and e["veh"] == 0 and len(e["ic"]) == 2 and os.path.exists(os.path.join(b.raiz, e["ic"][0])), e["ic"])
             b.ok("%s · %s: todos los botones de registro llevan el rubro" % (nombre, k), all(h.endswith("&tipo=" + k) and h.count("tipo=") == 1 for h in e["ctas"]), e["ctas"])
-            b.ok("%s · %s: «precio según el vehículo» apagado y «elegir con quién» solo como próximamente" % (nombre, k), "veh" not in e["on"] and "lista" in e["on"] and "quien" not in e["on"] and e["pr"] == ([] if k == "mascotas" else ["quien"]), (e["on"], e["pr"]))
+            b.ok("%s · %s: «precio según el vehículo» apagado y «elegir con quién» encendido (ya existe: nada sale como próximamente)" % (nombre, k), "veh" not in e["on"] and "lista" in e["on"] and ("quien" in e["on"]) == (k != "mascotas") and e["pr"] == [], (e["on"], e["pr"]))
             b.ok("%s · %s: nada se sale de la pantalla" % (nombre, k), not p.evaluate("document.documentElement.scrollWidth>innerWidth"))
             b.ok("%s · %s: la hora de la tarjeta y la de la fila de agenda son la misma (9:00 a. m.)" % (nombre, k), "9:00" in e["res"] and e["hora"].startswith("9:00"), (e["res"], e["hora"]))
             b.ok("%s · %s: planes, preguntas y pies de foto ya no hablan de carros" % (nombre, k), not re.search(r"\b(carro|veh[ií]culo)\b", " ".join(e["planes"] + e["pie"]) + e["dudas"], re.I) and len(e["planes"]) > 20,

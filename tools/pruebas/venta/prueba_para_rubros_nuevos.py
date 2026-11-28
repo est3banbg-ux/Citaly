@@ -14,7 +14,8 @@ NUEVOS = {"barberia": ("barberia", "barberías"), "salon": ("salon", "salones de
 CARROS = ["detailing", "lavacar", "pulido", "polarizado", "taller"]
 CARRO_PAL = re.compile(r"\b(carros?|veh[ií]culos?|lavados?|cap[oó]|sed[aá]n|suv|placas?|pick-up)\b", re.I)
 # lo que Citaly no hace o no se puede prometer, y precios viejos
-PROHIBIDO = re.compile(r"con qui[eé]n|recordatorios? autom[aá]tic|chatbot|\bbot\b|inventario|vacunas|ficha m[eé]dica|receta|"
+# («elegir con quién» salió de esta lista el 28 nov 2026: ya existe, de Turbo en adelante)
+PROHIBIDO = re.compile(r"recordatorios? autom[aá]tic|chatbot|\bbot\b|inventario|vacunas|ficha m[eé]dica|receta|"
                        r"₡150\.000|₡250\.000|₡30\.000\s*(?:/\s*mes|al mes)|instalaci[oó]n|testimonio|GlassStudio", re.I)   # ₡30.000 puede ser el precio de un servicio; al mes no
 
 

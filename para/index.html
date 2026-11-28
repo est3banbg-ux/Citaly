@@ -799,7 +799,7 @@ function muda(el,fn0,op){if(!el)return;var fn=function(){fn0();fija2()};if(quiet
   var a=el.animate(op?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:0,transform:"translateY(8px)"}],{duration:140,easing:"ease-in",fill:"forwards"});
   a.onfinish=function(){fn();a.cancel();el.animate(op?[{opacity:0},{opacity:1}]:[{opacity:0,transform:"translateY(-8px)"},{opacity:1,transform:"none"}],{duration:420,easing:"cubic-bezier(.23,1,.32,1)"})}}
 function pintaTab(anim){if(!sws)return;var r=RB[rbA];$("tbN").textContent=r.de;tabl.style.setProperty("--rc",r.c);tabl.style.setProperty("--rl",rbA==="carros"?"#b9a8ff":r.l);
-  [].forEach.call(sws.children,function(li,i){var k=li.dataset.s,d=k==="lista"?(r.lista||r.svc.map(function(x){return x.n}).join(", ")+"."):r.sw[k],pr=k==="quien"&&!!d,on=!!d&&!pr,tx=li.querySelector(".d");
+  [].forEach.call(sws.children,function(li,i){var k=li.dataset.s,d=k==="lista"?(r.lista||r.svc.map(function(x){return x.n}).join(", ")+"."):k==="quien"&&r.sw[k]?"Tu cliente escoge a su "+r.sw[k]+", o a quien esté libre.":r.sw[k],pr=false,on=!!d&&!pr,tx=li.querySelector(".d");
     li.querySelector(".tg").style.transitionDelay=li.querySelector(".tg i").style.transitionDelay=(anim?i*40:0)+"ms";
     li.classList.toggle("on",on);li.classList.toggle("pr",pr);
     li.querySelector(".ya").hidden=!pr;li.querySelector(".vh").textContent=pr?"(próximamente)":on?"(encendido)":"(apagado)";

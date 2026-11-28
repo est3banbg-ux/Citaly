@@ -22,7 +22,7 @@ for(k in s.v||{})if(/^--(acc|cta|ctaink|acct|soft|soft2|mark|hi|tint)$/.test(k)&
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261128a"></script>
+<script src="../cfg.js?v=20261128b"></script>
 <style>
 /* ===== Página de reservas =====
    Se ve igual que la página web del negocio (/w/): misma plantilla, mismos colores, mismo claro/oscuro y misma letra.
@@ -78,6 +78,7 @@ textarea{min-height:84px}
 .chip{border:0;box-shadow:inset 0 0 0 1.5px var(--line);padding:9px 14px;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,transform .16s var(--ez)}
 .chip:active{transform:scale(.96)}
 .chip[aria-pressed=true]{background:var(--cta);color:var(--ctaink);box-shadow:none}
+#whoW{margin:0 0 20px}#whoW .chips{margin-top:10px}#whoN{margin:8px 0 0}#whoN:empty{display:none}
 .note{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:14.5px;margin:0 0 12px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .ics{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}.ico-img{object-fit:contain}.ic .ics{width:82%;height:82%;color:var(--ink)}
@@ -327,7 +328,7 @@ html[data-th=atrevido] .svc[aria-pressed=true],html[data-th=elegante] .svc[aria-
       <div class="addcar" id="addCar" hidden><button class="btn alt" id="addCarB" type="button">＋ Agregar otro carro</button><p>¿Tienes otro carro? Agéndalos juntos en la misma visita. Cada uno con sus propios servicios.</p></div>
       <button class="btn ghost" id="noMore" type="button" hidden>Ya no agrego más carros →</button></div>
 
-    <div class="step" id="s-when"><h2>Elige el día</h2><p class="mute" id="whenN" hidden></p><div class="days" id="days"></div><h2 id="hT" class="h2b">Elige la hora</h2><div class="hours" id="hrs"></div><div id="hEmpty"></div></div>
+    <div class="step" id="s-when"><div id="whoW" hidden><h2 id="whoT">¿Con quién?</h2><div class="chips who" id="who"></div><p class="mute small" id="whoN"></p></div><h2>Elige el día</h2><p class="mute" id="whenN" hidden></p><div class="days" id="days"></div><h2 id="hT" class="h2b">Elige la hora</h2><div class="hours" id="hrs"></div><div id="hEmpty"></div></div>
 
     <div class="step" id="s-loc"><h2>¿Dónde te atendemos?</h2><p class="mute">Llegamos a tu casa, trabajo o donde nos digas.</p>
       <button class="btn wa big" id="gps">📍 Usar mi ubicación actual</button>
@@ -490,7 +491,7 @@ function tileLayer(ll){var p=ll.split(","),la=+p[0],lo=+p[1],z=16,n=Math.pow(2,z
 var PINSVG='<svg class="pin" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 37C15 37 28 24.5 28 14A13 13 0 0 0 2 14C2 24.5 15 37 15 37Z" fill="#e5484d" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>';
 
 var slug=(new URLSearchParams(location.search).get("n")||"").toLowerCase().replace(/[^a-z0-9-]/g,"");
-var P=null,BID="",S={ref:(function(){try{var r=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();return /^[a-z0-9]{6,12}$/.test(r)?r:""}catch(e){return ""}})(),pick:[],cars:[],vehManual:false,day:"",t:null,step:0,ll:"",acc:0,zone:-1,how:"",veh:-1},BUSY={},T0=Date.now(),db=null,STEPS=[];
+var P=null,BID="",S={ref:(function(){try{var r=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();return /^[a-z0-9]{6,12}$/.test(r)?r:""}catch(e){return ""}})(),pick:[],cars:[],vehManual:false,day:"",t:null,step:0,ll:"",acc:0,zone:-1,how:"",veh:-1,who:-1},BUSY={},BUSYL={},T0=Date.now(),db=null,STEPS=[];
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
 if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;
   return db.doc("subs/"+BID).get().then(function(s){var x=s.exists?s.data():null,ok=x&&x.status!=="suspended"&&x.until&&x.until.toMillis()>Date.now();if(MCQ){openMine();return}init(ok&&P.open!==false)})}).catch(function(){notFound(true)});
@@ -512,7 +513,7 @@ function init(open){setTimeout(function(){Array.prototype.forEach.call(document.
   try{var t0=ymd(new Date());if(!closedDay(t0)&&!freeStarts(t0).length){var c=document.createElement("div");c.className="cls fade";c.innerHTML=svgI("clock")+"Ya cerramos por hoy · agenda para mañana";$("st").hidden=true;$("go1").parentNode.insertBefore(c,$("go1"))}}catch(e){}
   STEPS=(vehOn()?["veh"]:[]).concat(["svc"]).concat(P.home?["loc"]:[]).concat(["when","you","sum"]);
   renderSvcs();
-  if(vehOn()){renderVehCards();$("addCar").hidden=false}else $("addCar").hidden=false
+  if(vehOn())renderVehCards();$("addCar").hidden=!!(un()&&un().nada); /* «No aplica»: sin botón de agregar otro */
   unTxt();
   if((P.zones||[]).length)$("zones").innerHTML='<select id="zsel" aria-label="Zona"><option value="-1">'+(un()?"Elige tu zona…":"Elige dónde está tu vehículo…")+'</option>'+P.zones.map(function(z,i){return '<option value="'+i+'">'+esc(z.n)+" · "+(z.ask?"consultar":z.fee?"+"+crc(z.fee):"gratis")+'</option>'}).join("")+'<option value="-2">Mi zona no aparece en la lista</option></select><div class="zok" id="zok" hidden></div>';else $("zW").hidden=true;
   if(P.askHow!==false)$("how").innerHTML=HOW.map(function(h){return '<button class="chip" data-h="'+esc(h)+'" aria-pressed="false">'+esc(h)+'</button>'}).join("");else $("howW").hidden=true;
@@ -557,8 +558,8 @@ function curCar(){return {veh:S.veh,mod:un()?unNom():($("vmod")?$("vmod").value.
 function carsAll(){var A=S.cars.slice();if(S.pick.length)A.push(curCar());return A}
 /* Palabras de «agregar otro» según el tipo de negocio (cfg.js: C.unidad). Con precio por vehículo, en negocios de carros
    y en los tipos sin palabras propias devuelve null y todo queda como siempre: «carro». */
-function un(){return P&&!vehOn()&&C.unidad?C.unidad(P.type):null}
-function unTxt(){var u=un();if(!u)return;$("addCarB").textContent="＋ Agregar "+u.otro;var h=$("addCar").querySelector("p");if(h)h.textContent=u.ayuda;$("noMore").textContent="Ya no agrego "+u.mas+" →";
+function un(){return P&&!vehOn()&&C.unidad?C.unidad(P.type,P.unit):null}
+function unTxt(){var u=un();if(!u||u.nada)return;$("addCarB").textContent="＋ Agregar "+u.otro;var h=$("addCar").querySelector("p");if(h)h.textContent=u.ayuda;$("noMore").textContent="Ya no agrego "+u.mas+" →";
   if(u.nom){$("unL").textContent=u.nom;$("unom").placeholder=u.nomEj||""}}
 /* Nombre opcional de la mascota (o de la segunda persona en adelante). Solo cuenta mientras la pregunta está a la vista. */
 function unNom(){var w=$("unW");return w&&!w.hidden?$("unom").value.replace(/\s+/g," ").trim().slice(0,30):""}
@@ -592,7 +593,7 @@ function show(i){S.step=i;var k=STEPS[i];["veh","svc","loc","when","you","sum"].
   $("pt").textContent=(i<STEPS.length-1?"Paso "+(i+1)+" de "+(STEPS.length-1)+" · ":"")+LBL[k];$("pg").style.width=((i+1)/STEPS.length*100)+"%";
   var sg=$("segs"),ns=STEPS.length-1,se=$("s-"+k);if(sg.children.length!==ns)sg.innerHTML=new Array(ns+1).join("<i></i>");Array.prototype.forEach.call(sg.children,function(x,j){x.className=j<=i?"d":""});sg.setAttribute("aria-valuemax",ns);sg.setAttribute("aria-valuenow",Math.min(i+1,ns));
   se.classList.remove("enter");void se.offsetWidth;se.classList.add("enter");clearTimeout(show.t);show.t=setTimeout(function(){se.classList.remove("enter")},900);$("nx").classList.toggle("fin",k==="sum");
-  $("nx").textContent=k==="sum"?"Confirmar cita":"Siguiente";err("");if(k==="when"){loadBusy();var nc=carsAll().length;var zz=S.zone>=0&&P.zones?P.zones[S.zone]:null,zd=zDays(zz),nt=(nc>1?"Son "+nc+" "+(un()?un().varios:"carros")+": necesitamos unas "+durTxt(dur())+" en total. ":"")+(zd?"En "+zz.n+" atendemos "+zd+".":"");$("whenN").hidden=!nt;$("whenN").textContent=nt}$("bar").hidden=false;if(k==="sum")renderSum();upd();window.scrollTo(0,0)}
+  $("nx").textContent=k==="sum"?"Confirmar cita":"Siguiente";err("");if(k==="when"){renderWho();loadBusy();var nc=carsAll().length;var zz=S.zone>=0&&P.zones?P.zones[S.zone]:null,zd=zDays(zz),nt=(nc>1?"Son "+nc+" "+(un()?un().varios:"carros")+": necesitamos unas "+durTxt(dur())+" en total. ":"")+(zd?"En "+zz.n+" atendemos "+zd+".":"");$("whenN").hidden=!nt;$("whenN").textContent=nt}$("bar").hidden=false;if(k==="sum")renderSum();upd();window.scrollTo(0,0)}
 $("bk").onclick=function(){if($("nx").disabled&&S.step===STEPS.length-1)return;if(S.step>0)show(S.step-1);else{$("flow").hidden=true;$("bar").hidden=true;$("land").hidden=false;window.scrollTo(0,0)}};
 $("nx").onclick=function(){if(!okStep()){hint();return}if(S.step<STEPS.length-1)show(S.step+1);else submit()};
 function missing(){var k=STEPS[S.step];
@@ -622,11 +623,34 @@ $("cli").oninput=$("tel").oninput=$("ad").oninput=upd;
 
 /* Día y hora */
 function loadBusy(){var a=ymd(new Date()),e=new Date();e.setDate(e.getDate()+(+P.ahead||21));
-  return db.collection("biz/"+BID+"/slots").where("date",">=",a).where("date","<=",ymd(e)).get().then(function(sn){BUSY={};SLD=[];sn.forEach(function(d){occAdd(d.id,(d.data()||{}).job);SLD.push({id:d.id,job:(d.data()||{}).job})});renderDays()},function(){BUSY={};SLD=[];renderDays()})}
+  return db.collection("biz/"+BID+"/slots").where("date",">=",a).where("date","<=",ymd(e)).get().then(function(sn){BUSY={};BUSYL={};SLD=[];sn.forEach(function(d){occAdd(d.id,(d.data()||{}).job);SLD.push({id:d.id,job:(d.data()||{}).job})});loadBusy.err=0;if(!loadBusy.q)renderDays()},function(){BUSY={};BUSYL={};SLD=[];loadBusy.err=1;if(!loadBusy.q)renderDays()})}
 var SLD=[];
 /* BUSY: por día, los bloques de 30 min ocupados [minuto de inicio, cita]. Un bloque choca con cualquier otro que se le monte,
    aunque no empiecen a la misma hora (ej. cita 8:00–9:00 y hora exacta 8:45); antes solo se comparaba el nombre del cupo. */
-function occAdd(id,job){var q=C.laneBase(id).split("_"),t=String(q[1]||"");if(!/^\d{4}$/.test(t))return;(BUSY[q[0]]=BUSY[q[0]]||[]).push([tm(t.slice(0,2)+":"+t.slice(2)),job==null?id:String(job)])}
+function occAdd(id,job){var q=C.laneBase(id).split("_"),t=String(q[1]||"");if(!/^\d{4}$/.test(t))return;var m=tm(t.slice(0,2)+":"+t.slice(2)),j=job==null?id:String(job);(BUSY[q[0]]=BUSY[q[0]]||[]).push([m,j]);
+  var D=BUSYL[q[0]]=BUSYL[q[0]]||{},k=C.proLane?C.proLane(id):0;(D[k]=D[k]||[]).push([m,j])}
+/* ===== Elegir con quién (cfg.js: C.pros). Cada persona usa siempre su propio cupo, así que sus horas ocupadas son las de ese cupo
+   (BUSYL: por día y por cupo). Con la función apagada, o con menos de 2 personas, pros() es [] y nada de esto corre. ===== */
+function pros(){if(!P)return [];if(!pros.L){var L=C.pros?C.pros(P).filter(function(p){return p.k<C.lanes(P)}):[];pros.L=L.length>=2?L:[]}return pros.L}
+function proOf(k){return pros().filter(function(p){return p.k===k})[0]||null}
+function svcsPicked(){var o=[];carsAll().forEach(function(c){c.pick.forEach(function(i){var s=P.services[i];if(s&&o.indexOf(s)<0)o.push(s)})});return o}
+function prosOk(){var L=svcsPicked();return pros().filter(function(p){return C.proCan(p,L)})}
+function proBusy(k,day,x){return ((BUSYL[day]||{})[k]||[]).some(function(o){return Math.abs(o[0]-x)<30})}
+function proFree(p,day,m,d){if(!C.proWorks(p,pd(day).getDay()))return false;for(var k=0;k<d;k+=30)if(proBusy(p.k,day,m+k))return false;return true}
+/* Citas de ese rato que no están en el cupo de ninguna persona activa: las que el dueño dejó sin asignar (cupos de sobra) y las de
+   alguien en pausa o que ya no está. Alguien del equipo las tiene que atender, así que cada una le quita un espacio a la hora. */
+function unBusy(day,x){var by={},D=BUSYL[day]||{};Object.keys(D).forEach(function(k){if(proOf(+k))return;D[k].forEach(function(o){if(Math.abs(o[0]-x)<30)by[o[1]]=1})});return Object.keys(by).length}
+function capOk(day,m,d){var dw=pd(day).getDay();for(var k=0;k<d;k+=30){var x=m+k,f=pros().filter(function(p){return C.proWorks(p,dw)&&!proBusy(p.k,day,x)}).length;if(f-unBusy(day,x)<1)return false}return true}
+function whoFree(day,m,d){if(!capOk(day,m,d))return [];var L=prosOk();if(S.who>=0)L=L.filter(function(p){return p.k===S.who});return L.filter(function(p){return proFree(p,day,m,d)})}
+/* Mi cita sin persona conocida (reserva de antes de encender la función, o de alguien en pausa): al moverla se le da el cupo de quien esté libre */
+function mcSvcs(){var S0=P.services||[],o=[];(MC.items||[]).forEach(function(n){var k=String(n||""),ix,f=function(x){return x.n===k};while(!S0.some(f)&&(ix=k.lastIndexOf(" · "))>0)k=k.slice(0,ix).trim();var s=S0.filter(f)[0];if(s&&o.indexOf(s)<0)o.push(s)});return o}
+function mcPick(day,m,d){if(!capOk(day,m,d))return null;var L=pros().filter(function(p){return proFree(p,day,m,d)}),SV=mcSvcs();return L.filter(function(p){return C.proCan(p,SV)})[0]||L[0]||null}
+/* «Cualquiera»: de los que están libres a esa hora, quien tenga menos citas ese día */
+function whoPick(){var L=whoFree(S.day,tm(S.t),dur()),ld=function(p){return ((BUSYL[S.day]||{})[p.k]||[]).length};return L.sort(function(a,b){return ld(a)-ld(b)||a.k-b.k})[0]||null}
+function renderWho(){var w=$("whoW");if(!pros().length){w.hidden=true;return}var L=prosOk();w.hidden=false;if(S.who>=0&&!L.some(function(p){return p.k===S.who}))S.who=-1;
+  $("who").innerHTML=L.length?'<button type="button" class="chip" data-w="-1" aria-pressed="'+(S.who<0)+'">Cualquiera</button>'+L.map(function(p){return '<button type="button" class="chip" data-w="'+p.k+'" aria-pressed="'+(S.who===p.k)+'">'+esc(p.n)+'</button>'}).join(""):"";
+  $("whoN").innerHTML=!L.length?'Estos servicios los atienden personas distintas. Resérvalos por separado o <a href="'+esc(waUrl(P.wa,"Hola "+P.name+", quiero agendar una cita"))+'" target="_blank" rel="noopener">escríbenos por WhatsApp</a>.':S.who<0?"Te atiende quien esté libre a esa hora.":"Solo ves las horas libres de "+esc((proOf(S.who)||{}).n||"")+"."}
+$("who").onclick=function(e){var b=e.target.closest("[data-w]");if(!b)return;S.who=+b.dataset.w;S.t=null;renderWho();renderDays()};
 function bz(k){var q=String(k).split("_"),t=String(q[1]||""),x=tm(t.slice(0,2)+":"+t.slice(2)),by={},n=0;
   /* cuenta cupos tomados: cada cupo a esa misma hora cuenta (igual que antes); una misma cita corrida 15 min no cuenta doble */
   (BUSY[q[0]]||[]).forEach(function(o){if(Math.abs(o[0]-x)<30){var j=by[o[1]]=by[o[1]]||{};j[o[0]]=(j[o[0]]||0)+1}});
@@ -640,7 +664,7 @@ function cands(a,z,d){var r=[],L=P.last?tm(P.last):1e9,f=fixedM();
 function segs(a,z){var b=P.brk;if(b&&b.a&&b.b){var x=tm(b.a),y=tm(b.b);if(y>x){if(x>a&&x<z)return y<z?[[a,x],[y,z]]:[[a,x]];if(x<=a&&y>a)return y<z?[[y,z]]:[]}}return [[a,z]]}
 function freeStarts(day){var h=(P.hours||[])[pd(day).getDay()],ci=(P.cierre||{})[day];if(!h||!h.on||ci===0||zDayOff(day))return [];var a=tm(h.a),z=tm(h.b),d=dur(),out=[],now=new Date(),min=now.getHours()*60+now.getMinutes()+(+P.lead||0)*60,today=ymd(now);
   var dayOff=Math.round((pd(day)-pd(today))/864e5);
-  cands(a,z,d).forEach(function(m){if(ci!=null&&m+d>ci*60)return;if(dayOff*1440+m<min)return;var ok=true;for(var k=0;k<d;k+=30)if(bz(day+"_"+hm(m+k).replace(":",""))){ok=false;break}if(ok)out.push(hm(m))});return out}
+  cands(a,z,d).forEach(function(m){if(ci!=null&&m+d>ci*60)return;if(dayOff*1440+m<min)return;var ok=true;if(pros().length)ok=whoFree(day,m,d).length>0;else for(var k=0;k<d;k+=30)if(bz(day+"_"+hm(m+k).replace(":",""))){ok=false;break}if(ok)out.push(hm(m))});return out}
 function closedDay(s){var h=(P.hours||[])[pd(s).getDay()];return !h||!h.on||(P.cierre||{})[s]===0}
 function renderDays(){var h="",first="",n=+P.ahead||21;for(var i=0;i<=n;i++){var d=new Date();d.setDate(d.getDate()+i);var s=ymd(d),f=freeStarts(s).length;if(f&&!first)first=s;
     h+='<button data-d="'+s+'" aria-pressed="'+(s===S.day)+'"'+(f?"":" disabled")+'>'+(i===0?"hoy":i===1?"mañ":DS[d.getDay()])+'<b>'+d.getDate()+'</b>'+(f?MN[d.getMonth()].slice(0,3):zDayOff(s)?"no vamos":closedDay(s)?"cerrado":i===0?"—":"lleno")+'</button>'}
@@ -687,27 +711,32 @@ function renderSum(){var z=S.zone>=0?P.zones[S.zone]:null,A=carsAll(),multi=A.le
   $("sum").innerHTML=svc
   +(P.home?'<div class="li"><span>'+(un()?"🏠":"🚗")+' Domicilio'+(z?" · "+esc(z.n):"")+'</span><span>'+(fee()?crc(fee()):"Gratis")+'</span></div>':"")
   +'<div class="li"><span>📅 '+niceDay(S.day)+'</span><b>'+fh(S.t)+'</b></div><div class="li"><span>⏱️ Duración</span><span>'+durTxt(durReal())+'</span></div>'
+  +(pros().length?'<div class="li" id="sumWho"><span>🙋 Te atiende</span><span>'+esc(S.who>=0&&proOf(S.who)?proOf(S.who).n:"Quien esté libre")+'</span></div>':"")
   +(P.home?'<div class="li"><span>📍 '+(S.ll?"Ubicación enviada":"Dirección")+'</span><span style="text-align:right;max-width:60%">'+esc($("ad").value.trim()||"✓")+(z?'<br><small style="color:var(--ok)">'+esc(z.n)+" · "+(z.ask?"traslado por confirmar":z.fee?"+"+crc(z.fee):"domicilio gratis")+'</small>':"")+'</span></div>':"")
   +'<div class="li"><span>👤 '+esc($("cli").value.trim())+'</span><span>'+esc(telN($("tel").value))+'</span></div><div class="li"><b>Total</b><b>'+crq(total())+'</b></div>'}
 function blocks(){var r=[],s=tm(S.t);for(var k=0;k<dur();k+=30)r.push(S.day+"_"+hm(s+k).replace(":",""));return r}
 function submit(){var b=$("nx");if(b.disabled)return;err("");if(!S.day||S.t==null){show(STEPS.indexOf("when"));err("Elige el día y la hora.");return}
   if($("website").value){done();return}
   if(Date.now()-T0<6000){err("Revisa tus datos un momento y toca Confirmar otra vez.");return}
+  /* Con «Elegir con quién»: la persona elegida, o quien esté libre a esa hora. Sus bloques van todos en su cupo. */
+  if(pros().length&&!submit.ya){b.disabled=true;b.textContent="Apartando tu hora…";loadBusy.q=1;var sg=function(){loadBusy.q=0;b.disabled=false;if(loadBusy.err){b.textContent="Confirmar cita";err("No pudimos revisar las horas libres. Revisa tu internet e intenta de nuevo.");return}submit.ya=1;try{submit()}finally{submit.ya=0}};loadBusy().then(sg,sg);return}
+  var pw=null;if(pros().length){pw=whoPick();if(!pw){b.textContent="Confirmar cita";S.t=null;show(STEPS.indexOf("when"));err("Uy, esa hora ya no está libre. Elige otra, por favor.");return}}S.pw=pw;
   b.disabled=true;b.textContent="Apartando tu hora…";
   var id=String(Date.now()*100+Math.floor(Math.random()*100)),tel=telN($("tel").value),L=lines().map(function(l){return {n:l.n,p:l.p}}),at=Date.now(),z=S.zone>=0?P.zones[S.zone]:null;
   var end=pd(S.day);end.setMinutes(tm(S.t)+dur());
   var job={id:id,cli:$("cli").value.trim().slice(0,60),tel:tel,items:L.map(function(l){return l.n}),lines:L,date:S.day,time:S.t,dur:dur(),sub:subT(),disc:0,fee:fee(),total:total(),
     veh:vehOn()||carsAll().some(function(c){return c.mod})?carsAll().map(carFull).join(" + ").slice(0,120):"",ubic:S.ll||"",addr:P.home?$("ad").value.trim().slice(0,200):"",zone:z?z.n:"",zask:!!(z&&z.ask),how:S.ref?"Referido: "+S.ref:(S.how||""),note:$("nt").value.trim().slice(0,300),st:"Por confirmar",web:true,src:"web",at:at};
+  if(pw){job.who=pw.n;job.wk=pw.k}
   var tk=newTok();S.tk=tk;S.job=id;
   function mk(wt){var bt=db.batch(),jd=Object.assign({},job);if(wt)jd.tk=tk;bt.set(db.doc("biz/"+BID+"/jobs/"+id),jd);
-    S.lastIds=C.laneAssign(blocks(),SLD,null).ids;S.lastIds.forEach(function(k){bt.set(db.doc("biz/"+BID+"/slots/"+k),{date:S.day,t:k.split("_")[1],job:id,at:at})});
+    S.lastIds=pw?C.proIds(blocks(),pw.k):C.laneAssign(blocks(),SLD,null).ids;S.lastIds.forEach(function(k){bt.set(db.doc("biz/"+BID+"/slots/"+k),{date:S.day,t:k.split("_")[1],job:id,at:at})});
     bt.set(db.doc("biz/"+BID+"/holds/"+tel),{job:id,until:firebase.firestore.Timestamp.fromDate(end),at:at});
     if(wt)bt.set(db.doc("biz/"+BID+"/mine/"+tk),{job:id,cli:job.cli,tel:tel,date:S.day,time:S.t,dur:dur(),items:job.items,total:job.total,zone:job.zone,st:"activa",at:at});
     return bt}
   /* Si las reglas nuevas todavía no están publicadas, reintenta sin el link de "Mi cita" */
   mk(true).commit().then(done,function(){S.tk=null;mk(false).commit().then(done,fail)});
   function fail(){var bk=blocks(),dy=S.day,tt=S.t;loadBusy().then(function(){b.disabled=false;b.textContent="Confirmar cita";
-    var taken=bk.some(function(k){return bz(k)});if(!taken){S.day=dy;S.t=tt}
+    var taken=pros().length?!whoFree(dy,tm(tt),dur()).length:bk.some(function(k){return bz(k)});if(!taken){S.day=dy;S.t=tt}
     if(!taken&&!S.retried&&(S.lastIds||[]).some(function(id){return SLD.some(function(d){return d.id===id})})){S.retried=1;submit();return}S.retried=0;
     if(taken){S.t=null;show(STEPS.indexOf("when"));err("Uy, alguien acaba de tomar esa hora. Elige otra, por favor.")}
     else{upd();err("No pudimos confirmar tu cita. Si ya tienes una cita pendiente con este número, escríbenos por WhatsApp para cambiarla. Si no, revisa tu internet e intenta de nuevo.")}})}}
@@ -718,11 +747,11 @@ function pingOwner(){pushOwner("new",S.job);try{if(!P.ntf)return;fetch("https://
 /* Adelanto por SINPE para asegurar la hora (lo configura el dueño) */
 function depBox(){var d=P.dep;if(!d||!d.tel){return}var amt=+d.amt||0,box=$("okDep");if(d.pct&&!amt)amt=Math.round(total()*d.pct/100/100)*100;
   box.hidden=false;box.innerHTML='<b>💸 Asegura tu hora con un adelanto</b><p class="mute small" style="margin:6px 0 0">'+(amt?'Envía <b>'+crc(amt)+'</b>':'Envía el adelanto')+' por SINPE Móvil al <b>'+esc(d.tel)+'</b>'+(d.name?' ('+esc(d.name)+')':'')+' y manda el comprobante por WhatsApp.'+(d.note?' '+esc(d.note):'')+'</p>'}
-function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n"+(un()?un().ic:"🚙")+" "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
+function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n"+(un()?un().ic:"🚙")+" "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+(S.pw?"\n🙋 Con "+S.pw.n:"")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
 function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
   $("okT").textContent=P.name+" recibió tu reserva.";
-  $("okS").innerHTML='<b>'+niceDay(S.day).replace(/^./,function(c){return c.toUpperCase()})+', '+fh(S.t)+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>';
+  $("okS").innerHTML='<b>'+niceDay(S.day).replace(/^./,function(c){return c.toUpperCase()})+', '+fh(S.t)+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>'+(S.pw?'<br><span class="mute" id="okWho">Te atiende '+esc(S.pw.n)+'</span>':"");
   $("okWa").href=waUrl(P.wa,waText());
   var f=function(m){return S.day.replace(/-/g,"")+"T"+hm(m).replace(":","")+"00"};
   $("okCal").href="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("Cita en "+P.name)+"&dates="+f(tm(S.t))+"/"+f(tm(S.t)+dur())+"&details="+encodeURIComponent(picked().map(function(s){return s.n}).join(" + ")+" · "+crq(total()))+"&location="+encodeURIComponent(P.home?($("ad").value.trim()||S.ll):(P.addr||""));
@@ -740,10 +769,15 @@ function mcBox(h){$("mcb").innerHTML=h;window.scrollTo(0,0)}
 function mcWa(t){return waUrl(P.wa,t||"¡Hola "+P.name+"! 👋 Quiero hacer un cambio en mi cita"+(MC?" del "+niceDay(MC.date)+", "+fh(MC.time):""))}
 function openMine(){setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=true;$("mc").hidden=false;skin();document.title="Mi cita · "+P.name;
   $("lg3").innerHTML=P.logo?'<img alt="" src="'+esc(C.safeImg(P.logo))+'">':C.autoLogo?'<img alt="" src="'+esc(C.autoLogo(P))+'">':esc(P.name.charAt(0).toUpperCase());$("nm3").textContent=P.name;
-  db.doc("biz/"+BID+"/mine/"+MCQ).get().then(function(d){if(!d.exists){mcBox('<h2>No encontramos esta cita</h2><p class="mute">Revisa que el link esté completo o escríbenos por WhatsApp.</p><a class="btn wa" target="_blank" rel="noopener" href="'+mcWa("¡Hola "+P.name+"! 👋 Tengo una consulta sobre mi cita")+'">Escribir por WhatsApp</a>');return}MC=d.data();renderMine()},
+  db.doc("biz/"+BID+"/mine/"+MCQ).get().then(function(d){if(!d.exists){mcBox('<h2>No encontramos esta cita</h2><p class="mute">Revisa que el link esté completo o escríbenos por WhatsApp.</p><a class="btn wa" target="_blank" rel="noopener" href="'+mcWa("¡Hola "+P.name+"! 👋 Tengo una consulta sobre mi cita")+'">Escribir por WhatsApp</a>');return}MC=d.data();renderMine();mcWho()},
    function(e){if(e&&e.code==="permission-denied"){mcBox('<h2>No encontramos esta cita</h2><p class="mute">Revisa que el link esté completo o escríbenos por WhatsApp.</p>');return}mcBox('<h2>No se pudo cargar tu cita</h2><p class="mute">Revisa tu internet y vuelve a intentar.</p><a class="btn alt" href="">Reintentar</a>')})}
+/* Con quién es la cita: se saca del cupo de sus bloques (los slots son públicos; la cita no). Solo vale para citas reservadas
+   con «Elegir con quién» ya encendido (P.quienAt) y con todos sus bloques en el cupo de una misma persona. */
+function mcWho(){MC._p=null;MC._pn="";if(!C.prosAll||!P.quien||!(+MC.at>=+P.quienAt))return;
+  db.collection("biz/"+BID+"/slots").where("job","==",String(MC.job)).get().then(function(sn){var ks={};sn.forEach(function(d){if(String((d.data()||{}).job)===String(MC.job))ks[C.proLane(d.id)]=1});var a=Object.keys(ks);if(a.length!==1)return;
+    var p=C.prosAll(P).filter(function(x){return x.k===+a[0]})[0];if(!p||!(+MC.at>=+p.at))return;MC._pn=p.n;MC._p=proOf(p.k);var g=$("mGo");if($("mdays")){if(!g||g.textContent==="Confirmar el cambio")renderMDays()}else if(!$("cY")&&!$("mOk")&&$("mcb").querySelector(".sumc"))renderMine()},function(){})}
 function mcSum(){return '<div class="card sumc" style="text-align:left;margin:14px 0"><div class="li"><span>📅 '+niceDay(MC.date).replace(/^./,function(c){return c.toUpperCase()})+'</span><b>'+fh(MC.time)+'</b></div>'
-  +'<div class="li"><span>✨ '+esc((MC.items||[]).join(" + ")||"Tu cita")+'</span><span>'+durTxt(+MC.dur||60)+'</span></div>'+(MC.zone?'<div class="li"><span>🗺️ '+esc(MC.zone)+'</span></div>':'')
+  +'<div class="li"><span>✨ '+esc((MC.items||[]).join(" + ")||"Tu cita")+'</span><span>'+durTxt(+MC.dur||60)+'</span></div>'+(MC.zone?'<div class="li"><span>🗺️ '+esc(MC.zone)+'</span></div>':'')+(MC._pn?'<div class="li" id="mcWho"><span>🙋 Te atiende</span><span>'+esc(MC._pn)+'</span></div>':'')
   +'<div class="li"><b>Total</b><b>'+crc(MC.total)+'</b></div></div>'}
 function renderMine(){var left=atMs(MC.date,MC.time)-Date.now(),can=MC.st==="activa"&&left>12*36e5,hi='<p class="mute" style="margin:2px 0 0">Hola '+esc(String(MC.cli).split(" ")[0])+' 👋</p>';
   if(MC.st==="cancelada"){mcBox('<h2>Cita cancelada</h2>'+hi+mcSum()+'<p class="mute">Cuando quieras, reserva otra.</p><a class="btn big" href="?n='+slug+'&go=1">Reservar una cita nueva</a>');return}
@@ -753,21 +787,22 @@ function renderMine(){var left=atMs(MC.date,MC.time)-Date.now(),can=MC.st==="act
   $("mcMove").onclick=startMove;$("mcCancel").onclick=askCancel}
 function mBlocks(day,t,d){var r=[],s=tm(t);for(var k=0;k<d;k+=30)r.push(day+"_"+hm(s+k).replace(":",""));return r}
 function freeFor(day){var h=(P.hours||[])[pd(day).getDay()],ci=(P.cierre||{})[day],zz=(P.zones||[]).filter(function(z){return z.n===MC.zone})[0];if(!h||!h.on||ci===0||(zz&&zz.days&&zz.days.length&&zz.days.length<7&&zz.days.indexOf(pd(day).getDay())<0))return [];var a=tm(h.a),z=tm(h.b),d=Math.max(30,+MC.dur||60),out=[];
-  cands(a,z,d).forEach(function(m){if(ci!=null&&m+d>ci*60)return;var t=hm(m);if(atMs(day,t)-Date.now()<Math.max(2,+P.lead||0)*36e5)return;if(day===MC.date&&t===MC.time)return;if(!mBlocks(day,t,d).some(function(k){return bz(k)}))out.push(t)});return out}
+  cands(a,z,d).forEach(function(m){if(ci!=null&&m+d>ci*60)return;var t=hm(m);if(atMs(day,t)-Date.now()<Math.max(2,+P.lead||0)*36e5)return;if(day===MC.date&&t===MC.time)return;if(MC._p?proFree(MC._p,day,m,d)&&capOk(day,m,d):pros().length?!!mcPick(day,m,d):!mBlocks(day,t,d).some(function(k){return bz(k)}))out.push(t)});return out}
 function startMove(){MS={day:"",t:null};mcBox('<h2>Elige el nuevo día</h2><p class="mute">Solo te mostramos las horas libres.</p><div class="days" id="mdays"></div><div class="hours" id="mhrs"></div><div id="mhe"></div><p class="err" id="mer"></p><button class="btn big" id="mGo" disabled>Confirmar el cambio</button><button class="btn ghost" id="mBack" style="margin-top:8px">Volver</button>');
   $("mBack").onclick=renderMine;$("mGo").onclick=doMove;loadMBusy()}
 function loadMBusy(){var a=ymd(new Date()),e=new Date();e.setDate(e.getDate()+(+P.ahead||21));
-  db.collection("biz/"+BID+"/slots").where("date",">=",a).where("date","<=",ymd(e)).get().then(function(sn){BUSY={};SLD=[];sn.forEach(function(d){var jb=(d.data()||{}).job;SLD.push({id:d.id,job:jb});if(String(jb)!==String(MC.job))occAdd(d.id,jb)});renderMDays()},function(){BUSY={};SLD=[];renderMDays()})}
+  db.collection("biz/"+BID+"/slots").where("date",">=",a).where("date","<=",ymd(e)).get().then(function(sn){BUSY={};BUSYL={};SLD=[];sn.forEach(function(d){var jb=(d.data()||{}).job;SLD.push({id:d.id,job:jb});if(String(jb)!==String(MC.job))occAdd(d.id,jb)});renderMDays()},function(){BUSY={};BUSYL={};SLD=[];renderMDays()})}
 function renderMDays(){var h="",first="",n=+P.ahead||21;for(var i=0;i<=n;i++){var d=new Date();d.setDate(d.getDate()+i);var s=ymd(d),f=freeFor(s).length;if(f&&!first)first=s;
     h+='<button data-d="'+s+'" aria-pressed="'+(s===MS.day)+'"'+(f?"":" disabled")+'>'+(i===0?"hoy":i===1?"mañ":DS[d.getDay()])+'<b>'+d.getDate()+'</b>'+(f?MN[d.getMonth()].slice(0,3):closedDay(s)?"cerrado":i===0?"—":"lleno")+'</button>'}
   $("mdays").innerHTML=h;if(!MS.day)MS.day=first;Array.prototype.forEach.call($("mdays").children,function(b){b.setAttribute("aria-pressed",b.dataset.d===MS.day);b.onclick=function(){if(b.disabled)return;MS.day=b.dataset.d;MS.t=null;renderMDays()}});
-  var L=MS.day?freeFor(MS.day):[];$("mhrs").innerHTML=L.map(function(t){return '<button data-t="'+t+'" aria-pressed="'+(t===MS.t)+'">'+fh(t)+'</button>'}).join("");
+  var L=MS.day?freeFor(MS.day):[];if(MS.t!=null&&L.indexOf(MS.t)<0)MS.t=null;$("mhrs").innerHTML=L.map(function(t){return '<button data-t="'+t+'" aria-pressed="'+(t===MS.t)+'">'+fh(t)+'</button>'}).join("");
   $("mhe").innerHTML=MS.day?"":'<div class="note">No hay espacios libres en los próximos días. Escríbenos por WhatsApp.</div>';
   Array.prototype.forEach.call($("mhrs").children,function(b){b.onclick=function(){MS.t=b.dataset.t;renderMDays()}});$("mGo").disabled=MS.t==null}
 function doMove(){var b=$("mGo");if(MS.t==null)return;b.disabled=true;b.textContent="Cambiando tu cita…";$("mer").textContent="";
   var d=Math.max(30,+MC.dur||60),O=mBlocks(MC.date,MC.time,d),N=mBlocks(MS.day,MS.t,d),at=Date.now(),bt=db.batch(),J=String(MC.job),before=niceDay(MC.date)+", "+fh(MC.time);
   bt.update(db.doc("biz/"+BID+"/jobs/"+J),{date:MS.day,time:MS.t,st:"Por confirmar",key:MCQ,chg:"movida",chgAt:firebase.firestore.FieldValue.serverTimestamp()});
-  var LA=C.laneAssign(N,SLD,J);O=LA.mine.length?LA.mine:O;N=LA.ids;
+  var LA=C.laneAssign(N,SLD,J);O=LA.mine.length?LA.mine:O;var pp=MC._p||(pros().length?mcPick(MS.day,tm(MS.t),d):null);if(pros().length&&!pp){b.disabled=false;b.textContent="Confirmar el cambio";$("mer").textContent="Esa hora se acaba de ocupar. Elige otra, por favor.";loadMBusy();return}
+  N=pp?C.proIds(N,pp.k):LA.ids; /* con «Elegir con quién» la cita sigue con la misma persona; si no se sabe quién era, con quien esté libre */
   O.forEach(function(k){if(N.indexOf(k)<0)bt.delete(db.doc("biz/"+BID+"/slots/"+k))});
   N.forEach(function(k){if(O.indexOf(k)<0)bt.set(db.doc("biz/"+BID+"/slots/"+k),{date:MS.day,t:k.split("_")[1],job:J,at:at})});
   bt.update(db.doc("biz/"+BID+"/mine/"+MCQ),{date:MS.day,time:MS.t,upd:at});

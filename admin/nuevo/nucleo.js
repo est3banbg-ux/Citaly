@@ -102,7 +102,7 @@ var E=null;
 function blank(){var t=C.types.otro;return {id:null,name:"",type:"",slug:"",slugOk:false,wa:"",addr:"",email:"",team:"",color:C.colors[0],logo:"",
   services:[],hours:[0,1,2,3,4,5,6].map(function(d){return {on:d>=1&&d<=6,a:"08:00",b:"18:00"}}),home:false,zones:[],
   tagline:"",blurb:"",promo:"",web:{faqs:[],reviews:[]},fotos:[],delFotos:[],
-  plan:"trial",total:0,paidNow:0,demo:false,mods:{},veh:[{n:"Sedán o hatchback",x:0},{n:"SUV o pick-up",x:5000}],extra:{}}}
+  plan:"trial",total:0,paidNow:0,demo:false,mods:{},veh:[{n:"Sedán o hatchback",x:0},{n:"SUV o pick-up",x:5000}],extra:{},unit:""}}
 function openEd(id,fotosYa){  /* admin nuevo: fotosYa = fotos ya leídas (para refrescar la ficha sin volver a leerlas) */
   if(!id){E=blank();edRender();return}
   var b=BIZ[id],s=SUBS[id]||{};if(!b)return;if(!fotosYa)$("load").hidden=false;
@@ -112,7 +112,8 @@ function openEd(id,fotosYa){  /* admin nuevo: fotosYa = fotos ya leídas (para r
       tagline:b.tagline||"",blurb:b.blurb||"",promo:b.promo||"",web:JSON.parse(JSON.stringify(b.web||{})),fotos:fotos,delFotos:[],
       plan:PLANS[s.plan]?s.plan:"standard",total:totalOf(s)||(PLANS[s.plan]||PLANS.standard).p,paidNow:0,demo:!!s.demo,mods:Object.assign({},b.mods||{}),veh:(b.veh&&b.veh.length?b.veh:blank().veh).map(function(v){return Object.assign({},v)}),
       oldEmails:[b.email].concat(b.team||[]).filter(Boolean).map(function(x){return x.toLowerCase()}),
-      extra:{open:b.open,ahead:b.ahead,lead:b.lead,showPrices:b.showPrices,askHow:b.askHow,goal:b.goal}};
+      extra:{open:b.open,ahead:b.ahead,lead:b.lead,showPrices:b.showPrices,askHow:b.askHow,goal:b.goal},
+      unit:typeof b.unit==="string"?b.unit:""};  /* «¿Qué atiende tu negocio?» (cfg.js: C.unidades); vacío = según el tipo */
     E.web.faqs=E.web.faqs||[];E.web.reviews=E.web.reviews||[];edRender()})}
 function closeEd(){E=null;$("ed").hidden=true;$("main").hidden=false;window.scrollTo(0,0)}
 function sec(t,sub){return '<h2>'+t+'</h2>'+(sub?'<p class="hint" style="margin-bottom:6px">'+sub+'</p>':"")}
@@ -293,7 +294,7 @@ function fitImg(f,S){return readImg(f).then(function(im){return fitImgEl(im,S)})
 function urlImg(u){return new Promise(function(ok,ko){var im=new Image();im.onload=function(){ok(im)};im.onerror=ko;im.src=u})}
 
 /* ---------- GUARDAR ---------- */
-function collect(){E.name=$("eN").value.trim();E.type=$("eT").value;E.wa=telN($("eW").value);E.addr=$("eA").value.trim();E.email=$("eE").value.trim().toLowerCase();E.team=$("eTm").value;
+function collect(){E.name=$("eN").value.trim();E.type=$("eT").value;if($("eUn"))E.unit=$("eUn").value;E.wa=telN($("eW").value);E.addr=$("eA").value.trim();E.email=$("eE").value.trim().toLowerCase();E.team=$("eTm").value;
   E.hours=[0,1,2,3,4,5,6].map(function(d){return {on:document.querySelector('[data-hd="'+d+'"]').getAttribute("aria-pressed")==="true",a:$("ha"+d).value||"08:00",b:$("hb"+d).value||"18:00"}});
   E.tagline=$("wTg").value.trim();E.blurb=$("wBl").value.trim();E.promo=$("wPr").value.trim();
   var W=E.web;W.promoNote=$("wPn").value.trim();W.feats=lines($("wFt").value).slice(0,4).join("\n");W.about=$("wAb").value.trim();W.svcNote=$("wSn").value.trim();W.homeNote=$("wHn").value.trim();
@@ -316,7 +317,8 @@ function validate(){$("eErr").textContent="";
   return true}
 function capVid(s,plan){var pl=(s&&s.plan)||plan;if((s&&s.status==="trial")||pl==="trial")return 6;var t=s&&s.tier&&C.plans[s.tier]?s.tier:(pl==="mensual"?"arranque":"nitro");return [6,12,24][["arranque","turbo","nitro"].indexOf(t)]||6}
 function tierOf(s){if(!s)return "arranque";if(s.status==="trial"||s.plan==="trial")return "nitro";if(s.tier&&C.plans[s.tier])return s.tier;return s.plan==="mensual"?"arranque":"nitro"}
-function pubOf(b,bid){var tr=tierOf(SUBS[bid]),dom=tr!=="arranque";return {biz:bid,cap:{vid:capVid(SUBS[bid],E&&E.plan)},web:b.web||{},mods:b.mods||{},veh:b.veh||[],name:b.name,type:b.type,wa:b.wa,addr:b.addr||"",color:b.color,logo:b.logo||"",services:(b.services||[]).slice(0,(C.plans[tr]||{}).svcMax||999),hours:b.hours,open:b.open!==false,ahead:b.ahead||21,lead:b.lead==null?2:b.lead,slot:b.slot||30,fixed:Array.isArray(b.fixed)?b.fixed.slice(0,24):[],brk:b.brk||null,last:b.last||"",tagline:b.tagline||"",blurb:b.blurb||"",promo:b.promo||"",showPrices:b.showPrices!==false,askHow:b.askHow!==false,home:dom&&!!b.home,zones:dom?(b.zones||[]):[],cierre:b.cierre||{}}}
+function pubOf(b,bid){var o=pubOf0(b,bid);if(typeof b.unit==="string")o.unit=b.unit;return o}  /* unit: solo si el negocio lo tiene */
+function pubOf0(b,bid){var tr=tierOf(SUBS[bid]),dom=tr!=="arranque";return {biz:bid,cap:{vid:capVid(SUBS[bid],E&&E.plan)},web:b.web||{},mods:b.mods||{},veh:b.veh||[],name:b.name,type:b.type,wa:b.wa,addr:b.addr||"",color:b.color,logo:b.logo||"",services:(b.services||[]).slice(0,(C.plans[tr]||{}).svcMax||999),hours:b.hours,open:b.open!==false,ahead:b.ahead||21,lead:b.lead==null?2:b.lead,slot:b.slot||30,fixed:Array.isArray(b.fixed)?b.fixed.slice(0,24):[],brk:b.brk||null,last:b.last||"",tagline:b.tagline||"",blurb:b.blurb||"",promo:b.promo||"",showPrices:b.showPrices!==false,askHow:b.askHow!==false,home:dom&&!!b.home,zones:dom?(b.zones||[]):[],cierre:b.cierre||{}}}
 function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.id||db.collection("biz").doc().id,now=TS.now();
   var team=emails(E.team).filter(function(x){return x!==E.email}),all=(E.email?[E.email]:[]).concat(team);
   var services=E.services.filter(function(s){return String(s.n).trim()}).map(function(s,i){var o={id:s.id||"s"+(i+1),n:String(s.n).trim().slice(0,80),p:Math.max(0,+s.p||0),d:+s.d||60,ic:(String(s.ic||"").indexOf("data:image/")===0&&String(s.ic).length<90000)?String(s.ic):String(s.ic||"").slice(0,40)};if(s.vx&&E.mods.vehiculo){o.vx=true;var vp=C.vpClean(s,E.veh.filter(function(v){return String(v.n).trim()}));if(vp)o.vp=vp}if(s.hot)o.hot=true;if(String(s.g||"").trim())o.g=String(s.g).trim().slice(0,30);if(+s.re>0)o.re=+s.re;return o});
@@ -330,6 +332,10 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
   var x=E.extra||{};
   var biz={name:E.name,type:E.type,wa:E.wa,addr:E.addr,slug:E.slug,color:E.color,logo:E.logo,services:services,hours:E.hours,home:E.home,zones:zones,tagline:E.tagline,blurb:E.blurb,promo:E.promo,web:web,email:E.email,team:team,mods:mods,veh:veh,
     open:x.open!==false,ahead:x.ahead||21,lead:x.lead==null?2:x.lead,showPrices:x.showPrices!==false,askHow:x.askHow!==false};
+  /* «¿Qué atiende?»: solo se escribe si se eligió algo o si el negocio ya lo tenía (los demás quedan sin el campo, como siempre).
+     Un negocio nuevo de un tipo que antes caía en «carro» sin serlo nace con lo que le toca (cfg.js: C.unidadNueva). */
+  var un0=!nw&&typeof (BIZ[bid]||{}).unit==="string",unV=C.unidades&&C.unidades.some(function(u){return u[0]===E.unit})?E.unit:"";
+  if(unV||un0)biz.unit=unV;else if(nw&&C.unidadNueva&&C.unidadNueva[E.type])biz.unit=C.unidadNueva[E.type];
   btn.disabled=true;btn.textContent="Guardando…";
   // revisa que ningún correo esté ya en otro negocio
   Promise.all(all.map(function(em){return db.doc("own/"+em).get().then(function(d){return d.exists&&d.data().biz!==bid?em:null})})).then(function(taken){
