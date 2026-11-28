@@ -23,7 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261127d"></script>
+<script src="../cfg.js?v=20261128a"></script>
 <style>
 html{scroll-behavior:smooth;scroll-padding-top:70px}
 body{overflow-x:hidden}
@@ -242,6 +242,9 @@ html[data-pm=light] .pr-sky i{display:none}
 .pr-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:920px;margin:22px auto 0}
 .pr-stat{padding:20px 10px;border-radius:20px;text-align:center;background:var(--cardt);box-shadow:inset 0 0 0 1px var(--hair),var(--sh)}
 .pr-stat strong{display:block;font:800 clamp(26px,6vw,44px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+/* cifras (₡35 000, 6…): un solo renglón; la letra se achica según el ancho del recuadro y el largo de la cifra (--n) */
+.pr-stat{container-type:inline-size}
+@supports (width:1cqi){.pr-stat strong.nw{white-space:nowrap;overflow-wrap:normal;font-size:min(clamp(26px,6vw,44px),calc(100cqi/(var(--n,7)*.58)))}}
 .pr-stat:nth-child(1) strong{color:var(--hi)}.pr-stat:nth-child(2) strong{color:var(--wa)}
 html[data-pm=light] .pr-stat:nth-child(2) strong{color:#1a9e4d}
 .pr-stat>span{display:block;margin-top:8px;font-weight:600;font-size:clamp(13px,2.6vw,16px);line-height:1.3}
@@ -474,6 +477,8 @@ html[data-pm=dark] .cl-avs i{background:var(--cta);color:var(--ctaink)}
 .cl-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:28px;background:var(--card);border-radius:22px;box-shadow:inset 0 0 0 1px var(--hair),var(--sh)}
 .cl-facts>div{padding:16px 8px;text-align:center;min-width:0}
 .cl-facts>div+div{border-left:1px solid var(--hair)}
+.cl-facts>div{container-type:inline-size}
+@supports (width:1cqi){.cl-facts strong.nw{white-space:nowrap;overflow-wrap:normal;font-size:min(clamp(21px,5.8vw,34px),calc(100cqi/(var(--n,7)*.58)))}}
 .cl-facts strong{display:flex;justify-content:center;align-items:center;min-height:34px;font:800 clamp(21px,5.8vw,34px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cl-facts strong svg{width:28px;height:28px;color:var(--acct)}
 .cl-facts span{display:block;margin-top:5px;font-weight:600;font-size:clamp(12.5px,3.3vw,15px);line-height:1.3;color:var(--mute);overflow-wrap:anywhere}
@@ -672,7 +677,8 @@ function fh(s){var m=tm(s),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?":"+
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return ((h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":""))||"0 min"}
 function waNum(t){t=String(t||"").replace(/\D/g,"").replace(/^00/,"");if(t.length===11&&t.indexOf("506")===0)return t;return t.length===8?"506"+t:t}
 function waUrl(t,m){if(waNum(t).length<8)return OPEN&&typeof bookUrl==="function"?bookUrl():"#";return "https://api.whatsapp.com/send?phone="+waNum(t)+(m?"&text="+encodeURIComponent(m):"")}
-function hechoCon(){var T={detailing:"detailing",lavacar:"lavacar",pulido:"pulido de focos y vidrios",polarizado:"polarizado de vidrios",taller:"taller mecánico"},t=P&&T[P.type],q="?desde="+encodeURIComponent(slug);return t?'Hecho con <a href="/para/'+P.type+'/'+q+'" target="_blank" rel="noopener">Citaly, sistema de citas para '+t+'</a>':'Hecho con <a href="/'+q+'" target="_blank" rel="noopener">Citaly</a>'}
+function hechoCon(){var T={detailing:"detailing",lavacar:"lavacar",pulido:"pulido de focos y vidrios",polarizado:"polarizado de vidrios",taller:"taller mecánico",barberia:"barberías",salon:"salones de belleza",unas:"salones de uñas",spa:"spa y masajes",salud:"consultorios",tatuajes:"estudios de tatuajes",mascotas:"grooming y mascotas"},
+    R={salud:"consultorio"},k=P&&Object.prototype.hasOwnProperty.call(T,P.type)?P.type:"",t=k&&T[k],q="?desde="+encodeURIComponent(slug);return t?'Hecho con <a href="/para/'+(R[k]||k)+'/'+q+'" target="_blank" rel="noopener">Citaly, sistema de citas para '+t+'</a>':'Hecho con <a href="/'+q+'" target="_blank" rel="noopener">Citaly</a>'}
 function img(u){return C.safeImg(u)}
 function url(u){u=String(u||"").trim();if(!u)return "";if(!/^https?:\/\//i.test(u))u="https://"+u;return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:""}
 function lines(t){return String(t||"").split(/\n/).map(function(x){return x.trim()}).filter(Boolean)}
@@ -787,6 +793,8 @@ var PT={
   unas:{h:"Uñas listas, a tu hora",b:"Manicure, pedicure y más con cita. Elige tu servicio y tu hora desde el celular.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Tus uñas, a tu hora",ch:[["spark","Manicure"],["spark","Pedicure"],["spark","Diseños y acabados"],["check","Reserva en línea"]]},
   spa:{h:"Tu momento de calma, agendado",b:"Masajes y tratamientos con cita. Reserva tu hora en un minuto y te confirmamos por WhatsApp.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Tómate un momento para ti",ch:[["spark","Masajes"],["spark","Tratamientos faciales"],["clock","Con cita previa"],["check","Reserva en línea"]]},
   salud:{h:"Tu consulta, sin llamadas",b:"Agenda tu consulta o control en línea, eligiendo el día y la hora que mejor te queden.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Agenda tu consulta hoy",ch:[["shield","Consulta"],["shield","Control"],["check","Reserva en línea"],["spark","Confirmación por WhatsApp"]]},
+  tatuajes:{h:"Tu próximo tatuaje, con cita",b:"Tatuajes y piercing con cita. Elige el servicio, el día y la hora desde el celular y tu espacio queda apartado.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Tu próxima sesión, ya agendada",ch:[["spark","Tatuajes"],["spark","Piercing"],["clock","Con cita previa"],["check","Reserva en línea"]]},
+  mascotas:{h:"Tu mascota limpia y feliz",b:"Baño y corte con cita. Elige el servicio, el día y la hora desde el celular y tráela a su hora.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Su próximo baño, ya agendado",ch:[["drop","Baño"],["spark","Corte de pelo"],["clock","Con cita previa"],["check","Reserva en línea"]]},
   lavacar:{h:"Tu carro limpio, a tu hora",b:"Lavado y cuidado de tu vehículo con cita. Elige el servicio, el día y la hora desde el celular.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Tu carro limpio te espera",ch:[["car","Lavado de tu vehículo"],["drop","Interior y exterior"],["clock","Con cita previa"],["check","Reserva en línea"]]},
   detailing:{h:"Detalle que se nota",b:"Detailing interior y exterior con cita. Elige tu servicio y el día que mejor te quede.",cT:"Lo que hacemos",bl:"Tú eliges el día y la hora",fin:"Dale a tu carro el detalle que merece",ch:[["car","Detailing interior"],["car","Detailing exterior"],["spark","Cuidado de la pintura"],["check","Reserva en línea"]]},
   pulido:{h:"Vidrios y focos como nuevos",b:"Pulido de vidrios y focos para que veas mejor. Quitamos la gota seca y lo opaco. Reserva en línea en 1 minuto.",cT:"Lo que eliminamos",bl:"Tú eliges el día y la hora",fin:"Vuelve a ver claro",ch:[["drop","Gota seca"],["spark","Hongos y manchas"],["spark","Micro rayones"],["bulb","Focos amarillos"]]},
@@ -829,6 +837,7 @@ function vehNote(cls,svcs,vehOn,showP){return (showP&&vehOn&&svcs.some(function(
 function zoneDays(z){return z.days&&z.days.length&&z.days.length<7?z.days.slice().sort(function(a,b){return (a||7)-(b||7)}).map(function(x){return DS[x]}).join(" "):""}
 function mapsUrl(a){return /^https?:\/\/[^\s"'<>]+$/i.test(a)?a:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(a+", Costa Rica")}
 /* Datos rápidos de la portada: [valor, texto] (precio desde, traslado o zona, días que atiende) */
+function nwA(v){v=String(v);return /\d/.test(v)?' class="nw" style="--n:'+Math.max(3,Math.min(14,v.length))+'"':""}
 function statsOf(svcs,H,showP,vehOn,zones){
   var prices=svcs.map(function(s){return vehOn&&s.vx?C.vrange(s,P.veh)[0]:(+s.p||0)}).filter(function(p){return p>0}),minP=prices.length?Math.min.apply(null,prices):0,days=0,k,stats=[];
   for(k=0;k<7;k++)if(H[k]&&H[k].on)days++;
@@ -876,7 +885,7 @@ function renderPro(){var W=P.web||{},H=P.hours||[],col=P.color||C.colors[0],name
   h+='<div class="pr-marq" aria-label="'+esc(W.chipsTitle||ty.cT)+'"><p>'+esc(W.chipsTitle||ty.cT)+'</p><div class="pr-mask"><div class="pr-track">'+mq.join("")+mq.map(function(c){return c.replace("<span>",'<span aria-hidden="true">')}).join("")+'</div></div></div>';
   // 4. datos rápidos
   var stats=statsOf(svcs,H,showP,vehOn,zones);
-  h+='<div class="pr-w"><div class="pr-stats">'+stats.map(function(x){return '<div class="pr-stat"><strong>'+esc(x[0])+'</strong><span>'+esc(x[1])+'</span></div>'}).join("")+'</div></div>';
+  h+='<div class="pr-w"><div class="pr-stats">'+stats.map(function(x){return '<div class="pr-stat"><strong'+nwA(x[0])+'>'+esc(x[0])+'</strong><span>'+esc(x[1])+'</span></div>'}).join("")+'</div></div>';
   // 5. trabajos
   if(FOTOS.length||vids.length){var both=FOTOS.length&&vids.length,vFirst=both&&W.trabFirst==="videos";
     h+='<section class="pr-s" id="trabajos"><div class="pr-w rv"><h2>'+hlp(W.galTitle||"Trabajos reales")+'</h2><p class="pr-sub">'+esc(W.galSub||(both?"Mira fotos y videos de lo que hacemos.":vids.length?"Toca un video para verlo.":"Toca una foto para verla en grande."))+'</p>'
@@ -995,7 +1004,7 @@ function renderClara(){var W=P.web||{},H=P.hours||[],col=P.color||C.colors[0],na
     +(media?'<div class="cl-media" id="clMedia">'+media+'</div>':"")+'</div>';
   // 3. datos rápidos y puntos fuertes
   var EI={"🏠":"home","📍":"pin","💬":"chat"},stats=statsOf(svcs,H,showP,vehOn,zones);
-  h+='<div class="cl-facts">'+stats.map(function(x){return '<div><strong>'+(EI[x[0]]?pIc(EI[x[0]]):esc(x[0]))+'</strong><span>'+esc(x[1])+'</span></div>'}).join("")+'</div>';
+  h+='<div class="cl-facts">'+stats.map(function(x){return '<div><strong'+(EI[x[0]]?"":nwA(x[0]))+'>'+(EI[x[0]]?pIc(EI[x[0]]):esc(x[0]))+'</strong><span>'+esc(x[1])+'</span></div>'}).join("")+'</div>';
   var chips=[],seen={},addC=function(i,t){var k=String(t).toLowerCase();if(!t||seen[k]||chips.length>=6)return;seen[k]=1;chips.push('<span>'+i+esc(t)+'</span>')},feats=lines(W.feats);
   if(feats.length)feats.forEach(function(f){addC(pIc("check"),f)});else ty.ch.forEach(function(c){addC(pIc(c[0]),c[1])});
   if(chips.length)h+='<div class="cl-chw"><p>'+esc(W.chipsTitle||ty.cT)+'</p><div class="cl-chips">'+chips.join("")+'</div></div>';
