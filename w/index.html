@@ -236,7 +236,7 @@ html[data-pm=light] .pr-sky i{display:none}
 .pr-stat strong{display:block;font:800 clamp(26px,6vw,44px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 /* cifras (₡35 000, 6…): un solo renglón; la letra se achica según el ancho del recuadro y el largo de la cifra (--n) */
 .pr-stat{container-type:inline-size}
-.pr-stat strong.nw{white-space:nowrap;overflow-wrap:normal;font-size:min(clamp(26px,6vw,44px),calc(100cqi/(var(--n,7)*.64)))}
+@supports (width:1cqi){.pr-stat strong.nw{white-space:nowrap;overflow-wrap:normal;font-size:min(clamp(26px,6vw,44px),calc(100cqi/(var(--n,7)*.58)))}}
 .pr-stat:nth-child(1) strong{color:var(--hi)}.pr-stat:nth-child(2) strong{color:var(--wa)}
 html[data-pm=light] .pr-stat:nth-child(2) strong{color:#1a9e4d}
 .pr-stat>span{display:block;margin-top:8px;font-weight:600;font-size:clamp(13px,2.6vw,16px);line-height:1.3}
@@ -470,7 +470,7 @@ html[data-pm=dark] .cl-avs i{background:var(--cta);color:var(--ctaink)}
 .cl-facts>div{padding:16px 8px;text-align:center;min-width:0}
 .cl-facts>div+div{border-left:1px solid var(--hair)}
 .cl-facts>div{container-type:inline-size}
-.cl-facts strong.nw{white-space:nowrap;overflow-wrap:normal;font-size:min(clamp(21px,5.8vw,34px),calc(100cqi/(var(--n,7)*.64)))}
+@supports (width:1cqi){.cl-facts strong.nw{white-space:nowrap;overflow-wrap:normal;font-size:min(clamp(21px,5.8vw,34px),calc(100cqi/(var(--n,7)*.58)))}}
 .cl-facts strong{display:flex;justify-content:center;align-items:center;min-height:34px;font:800 clamp(21px,5.8vw,34px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cl-facts strong svg{width:28px;height:28px;color:var(--acct)}
 .cl-facts span{display:block;margin-top:5px;font-weight:600;font-size:clamp(12.5px,3.3vw,15px);line-height:1.3;color:var(--mute);overflow-wrap:anywhere}

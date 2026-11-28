@@ -221,3 +221,12 @@ with Banco() as b:
     locs = re.findall(r"<loc>https://citalyapp\.com(/para/[^<]*)</loc>", sm)
     b.ok("sitemap.xml trae /para/ y las 12 páginas de rubro, sin repetir",
          sorted(locs) == sorted(["/para/"] + ["/para/%s/" % k for k in list(NUEVOS) + CARROS]), locs)
+
+# La demo de consultorio habla del paciente (revisión de Opus, 28 nov): el resto de la página ya lo hacía
+with Banco() as b:
+    p = b.abrir("/para/consultorio/", ancho=390, alto=844, espera=1500)
+    t = p.evaluate("()=>document.getElementById('demo').innerText")
+    b.ok("consultorio: la demo dice «paciente» y «tipos de cita», no «cliente»", "Así reserva tu paciente" in t and "como si fueras tu paciente" in t and "tipos de cita" in t and "tu cliente" not in t, t[:160])
+    p = b.abrir("/para/barberia/", ancho=390, alto=844, espera=1500)
+    t = p.evaluate("()=>document.getElementById('demo').innerText")
+    b.ok("barbería: la demo sigue diciendo «cliente» y «servicios»", "Así reserva tu cliente" in t and "Los servicios son" in t, t[:160])

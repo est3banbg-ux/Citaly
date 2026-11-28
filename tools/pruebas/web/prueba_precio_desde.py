@@ -28,11 +28,14 @@ with Banco() as b:
         m = p.evaluate(MED)
         b.ok("%s · compu: la cifra queda del tamaño de siempre (%d px)" % (et, tope), m[0]["f"] == tope and m[0]["renglones"] == 1, m[0])
         p.context.close()
-        # en dólares (negocio de fuera de Costa Rica) tampoco se parte
-        p = abrir(b, armar(layout=layout, country="US", services=[{"id": "a", "n": "Servicio", "p": 35, "d": 60}]), ancho=320, alto=800)
-        m = p.evaluate(MED)
-        b.ok("%s · 320 px · %s: tampoco se parte en otra moneda" % (et, m[0]["t"]), m[0]["renglones"] == 1 and m[0]["dentro"], m[0])
-        p.context.close()
+        # un monto corto (₡35) y uno sin precio (sale la cantidad de servicios) tampoco se parten ni se salen
+        for svc in ([{"id": "a", "n": "Servicio", "p": 35, "d": 60}], [{"id": "a", "n": "Cotización", "p": 0, "d": 60}, {"id": "b", "n": "Otra", "p": 0, "d": 30}]):
+            p = abrir(b, armar(layout=layout, services=svc), ancho=320, alto=800)
+            m = p.evaluate(MED)
+            b.ok("%s · 320 px · «%s»: un renglón y dentro del recuadro" % (et, m[0]["t"].replace("\xa0", " ")), m[0]["renglones"] == 1 and m[0]["dentro"], m[0])
+            p.context.close()
+        css = open(os.path.join(RAIZ, "w", "index.html"), encoding="utf-8").read()
+        b.ok("%s: la regla nueva va dentro de @supports (width:1cqi), para que los celulares viejos queden como antes" % et, css.count("@supports (width:1cqi){") == 2 and "strong.nw{white-space:nowrap" not in css.replace("@supports (width:1cqi){.pr-stat strong.nw{white-space:nowrap", "").replace("@supports (width:1cqi){.cl-facts strong.nw{white-space:nowrap", ""))
 
     # Pie «Hecho con Citaly»: cada rubro enlaza a su página /para/ (si existe); los demás, al inicio
     ESPERA = {"detailing": "detailing", "lavacar": "lavacar", "taller": "taller", "barberia": "barberia", "salon": "salon", "unas": "unas", "spa": "spa",

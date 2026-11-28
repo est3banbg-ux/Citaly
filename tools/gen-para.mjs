@@ -365,7 +365,8 @@ function paginaTipo(carpeta, T) {
   // Textos de la demo que se ajustan por rubro. Si index.html cambia alguno, esto avisa en vez de dejarlo pasar.
   const cambia = (html, de, a) => { if (!html.includes(de)) throw new Error("Cambió un texto de la demo en index.html («" + de + "»): revisar paginaTipo()"); return html.replace(de, () => a); };
   let demo = DEMO.replace(/src="icon-192\.png"/g, 'src="/icon-192.png"');
-  demo = cambia(demo, "Tocá el celular como si fueras el cliente. Son tres toques y no descarga nada.", `Tocá el celular como si fueras tu cliente. Los servicios son los de ejemplo del tipo «${esc(rubro)}»: después ponés los tuyos, con tus precios.`);
+  demo = cambia(demo, "Tocá el celular como si fueras el cliente. Son tres toques y no descarga nada.", `Tocá el celular como si fueras tu ${carpeta === "consultorio" ? "paciente" : "cliente"}. Los ${carpeta === "consultorio" ? "tipos de cita" : "servicios"} son los de ejemplo del tipo «${esc(rubro)}»: después ponés los tuyos, con tus precios.`);
+  if (carpeta === "consultorio") demo = cambia(demo, "Así reserva tu cliente. Probalo.", "Así reserva tu paciente. Probalo.");
   if (!car) {   // sin carros: los mismos textos que pone la página de venta al elegir el rubro (RB.p1, RB.pq) y su ícono arriba
     demo = cambia(demo, "Elige su carro y el servicio", esc(R.p1[0]));
     demo = cambia(demo, "Ve el precio exacto para su vehículo, sin preguntarte.", esc(R.p1[1]));

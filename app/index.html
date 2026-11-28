@@ -1398,7 +1398,8 @@ function renderNum(){renderRef();var y=MON.getFullYear(),m=MON.getMonth(),days=n
    +'<p class="mute small" style="grid-column:1/-1;margin:-2px 0 0">El ▲▼ compara con '+pn+'.</p>';
   var per=[];for(var d=1;d<=days;d++)per.push(0);c.done.forEach(function(j){per[+j.date.slice(8)-1]+=+j.total||0});var mx=Math.max.apply(null,per)||1;
   $("bars").innerHTML=per.map(function(v,i){return '<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%" title="'+(i+1)+': '+crc(v)+'"></i>'}).join("");
-  var T={};c.done.forEach(function(j){(j.lines||[]).forEach(function(l){var t=T[l.n]||(T[l.n]={n:0,v:0});t.n++;t.v+=+l.p||0})});
+  /* se agrupa por el servicio, sin la etiqueta de a quién se le hizo («Baño · Rocky», «Lavado · Carro 2») */
+  var T=Object.create(null);c.done.forEach(function(j){(j.lines||[]).forEach(function(l){var k=String(l.n||"").split(" · ")[0].trim()||String(l.n||""),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=+l.p||0})});
   var tk=Object.keys(T).sort(function(a,b){return T[b].v-T[a].v}).slice(0,6);
   $("top").innerHTML=tk.length?tk.map(function(k){return '<div class="li"><span>'+esc(k)+' <span class="mute small">×'+T[k].n+'</span></span><b>'+crc(T[k].v)+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Marca citas como atendidas para ver tus servicios estrella.</p>';
   var S={},sn=0;c.J.filter(active).forEach(function(j){if(!j.how)return;S[j.how]=(S[j.how]||0)+1;sn++});var sk=Object.keys(S).sort(function(a,b){return S[b]-S[a]});
