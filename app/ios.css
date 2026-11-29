@@ -411,6 +411,10 @@ html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
 :root #shC .between>.row{flex-wrap:wrap}
 :root .svcrow[style*="112px 38px"]{grid-template-columns:minmax(0,1fr) 104px 44px!important}
 :root .svcrow .x{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+/* Nueva cita / editar cita: con la letra de 17 px «10:30 am · ocupado» no cabía al lado del día en celulares.
+   Día y Hora bajan cada uno a su renglón cuando no caben los dos con holgura (en la compu siguen lado a lado). */
+:root #shC .row:has(>div>#jH){flex-wrap:wrap;row-gap:0}
+:root #shC .row:has(>div>#jH)>div{flex:1 1 230px;min-width:0}
 
 /* =====================================================================
    Ajustes en 6 grupos (etapa 2): portada con grupos, página por grupo que entra de la derecha y buscador.
