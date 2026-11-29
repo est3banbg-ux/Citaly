@@ -1034,8 +1034,14 @@ $("today").onclick=function(){SEL=ymd(new Date());renderAg()};
 $("fab").onclick=function(){openJob(null,VIEW==="agenda"?{date:SEL}:{})};
 
 /* ---------- HOJA ---------- */
-function sheet(h,onOpen){$("shC").innerHTML=h;$("sh").classList.add("on");document.body.style.overflow="hidden";if(onOpen)onOpen();if(!(history.state&&history.state.sh))history.pushState({sh:1},"")}
-function closeSheet(fromPop){fromPop=fromPop===true;if(!$("sh").classList.contains("on"))return;$("sh").classList.remove("on");document.body.style.overflow="";if(!fromPop&&history.state&&history.state.sh)history.back()}
+/* Al cerrar, la hoja deja de contar como abierta EN EL ACTO (sin "on", sin tocarse ni enfocarse: inert) y solo se ve bajar ~.3 s (clase "off", ios.css).
+   Abrir otra mientras baja cancela la salida. Con «reducir movimiento» se cierra de una, como antes. */
+var shOffT=0;
+function shOffEnd(){clearTimeout(shOffT);shOffT=0;var s=$("sh");s.classList.remove("off");if(s.inert)s.inert=false}
+function sheet(h,onOpen){shOffEnd();$("shC").innerHTML=h;$("sh").classList.add("on");document.body.style.overflow="hidden";if(onOpen)onOpen();if(!(history.state&&history.state.sh))history.pushState({sh:1},"")}
+function closeSheet(fromPop){fromPop=fromPop===true;var s=$("sh");if(!s.classList.contains("on"))return;s.classList.remove("on");document.body.style.overflow="";
+  if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){s.inert=true;s.classList.add("off");clearTimeout(shOffT);shOffT=setTimeout(shOffEnd,340)}
+  if(!fromPop&&history.state&&history.state.sh)history.back()}
 $("shBd").onclick=function(){closeSheet()};
 window.addEventListener("popstate",function(){closeSheet(true)});
 

@@ -299,11 +299,20 @@ html:not(.tm-prem) .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2
 :root .sheet .grab{width:36px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--mute) 45%,transparent);margin:0 auto 14px;opacity:1}
 :root .sheet h2{font-size:22px;font-weight:700;letter-spacing:-.3px}
 :root .nhd{top:-8px;padding:8px 0 6px}
+/* al cerrar: baja y se apaga el fondo (~.3 s); ya no cuenta como abierta (index.html le quita "on" y la deja inert) */
+:root .sheet.off{display:block;pointer-events:none}
+:root .sheet.off .bd{animation:iosFadeOut .3s ease-out both}
+:root .sheet.off .pn{animation:iosDown .3s var(--ios-s) both}
+@keyframes iosDown{from{transform:none}to{transform:translateY(100%)}}
+@keyframes iosFadeOut{from{opacity:1}to{opacity:0}}
+@keyframes iosPopOut{from{opacity:1;transform:translate(-50%,-50%)}to{opacity:0;transform:translate(-50%,-48%) scale(.97)}}
 @keyframes iosUp{from{transform:translateY(100%)}to{transform:none}}
 @keyframes iosFade{from{opacity:0}to{opacity:1}}
 @keyframes iosPop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @media (min-width:1024px){
   :root .sheet .pn{border-radius:28px;padding:22px 26px 26px;animation:iosPop .3s var(--ios-e) both}
+  :root .sheet.off .pn{animation:iosPopOut .2s ease-in both}
+  :root .sheet.off .bd{animation:iosFadeOut .2s ease-in both}
 }
 
 /* ---------- avisos flotantes ---------- */
@@ -369,6 +378,7 @@ html:not(.tm-prem) .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2
 @media (prefers-reduced-motion:reduce){
   :root .sheet .pn{animation:iosFade .2s ease-out both!important}
   :root .sheet .bd{animation:iosFade .2s ease-out both!important}
+  :root .sheet.off{display:none!important}
   :root .toast,:root .nban{transition:opacity .2s ease-out!important}
   :root .toast{transform:translate(-50%,0)}
   :root .nban{transform:none}
