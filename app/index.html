@@ -890,12 +890,22 @@ function dbErr(e){console.error(e);toast(e.code==="permission-denied"?"Sin permi
 function subValid(){return !!SUB&&SUB.status!=="suspended"&&SUB.until&&SUB.until.toMillis()>Date.now()}
 function daysLeft(){return SUB&&SUB.until?Math.ceil((SUB.until.toMillis()-Date.now())/864e5):0}
 
+/* ---------- NOMBRE DEL NEGOCIO ARRIBA: un solo renglón ----------
+   La letra baja de 34 px hasta 22 px según el ancho que hay; si ni así cabe, termina en «…» (ios.css).
+   El nombre completo queda en el texto (lectores de pantalla) y en title. Se vuelve a medir si cambia el ancho o llega la letra. */
+function fitBn(){var h=$("bn");if(!h)return;h.style.fontSize="";var w=h.clientWidth;if(!w||h.scrollWidth<=w)return;
+  var fs=parseFloat(getComputedStyle(h).fontSize)||34;fs=Math.max(22,Math.floor(fs*w/h.scrollWidth));h.style.fontSize=fs+"px";
+  while(fs>22&&h.scrollWidth>h.clientWidth){fs--;h.style.fontSize=fs+"px"}}
+(function(){var h=$("bn"),lw=-1;if(!h)return;
+  try{new ResizeObserver(function(){var w=h.parentNode.clientWidth;if(w!==lw){lw=w;fitBn()}}).observe(h.parentNode)}catch(e){}
+  try{document.fonts&&document.fonts.ready.then(fitBn)}catch(e){}})();
+
 /* ---------- RENDER GENERAL ---------- */
 function render(){if(!B)return;renderOnb();instNote();renderInstBar();if(typeof renderFrase==="function"&&!$("qd").firstChild)renderFrase();pagoOk();
   Array.prototype.forEach.call(document.querySelectorAll(".set[data-s]"),function(b){var f=b.dataset.s,lk=b.querySelector(".lk");if(FEAT[f]&&!can(f)){if(!lk)b.querySelector("b").insertAdjacentHTML("beforeend",' <span class="lk">'+C.plans[FEAT[f]].n+'</span>')}else if(lk)lk.remove()});
   if($("planN"))$("planN").textContent=SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n;
   if(B.uiTh&&!localStorage.getItem("citaly_theme")){try{localStorage.setItem("citaly_theme",B.uiTh)}catch(e){}}applyTheme();if(typeof APA!=="undefined"){APA.fromBiz();}renderFavs();
-  $("bn").textContent=B.name;var h=new Date().getHours();$("hi").textContent=(h<12?"Buenos días":h<19?"Buenas tardes":"Buenas noches")+" 👋";
+  $("bn").textContent=B.name;$("bn").title=B.name;fitBn();var h=new Date().getHours();$("hi").textContent=(h<12?"Buenos días":h<19?"Buenas tardes":"Buenas noches")+" 👋";
   $("av").innerHTML=B.logo?'<img alt="" src="'+B.logo+'">':C.autoLogo?'<img alt="" src="'+esc(C.autoLogo(B))+'">':esc((B.name||"?").charAt(0).toUpperCase());
   var low=modOn("insumos")?(B.ins||[]).filter(function(x){return +x.min>0&&+x.q<=+x.min}):[];
   if(low.length)$("trial").innerHTML='<div class="banner hot" id="trB">📦<span style="flex:1">Se está acabando: <b>'+esc(low.map(function(x){return x.n}).join(", "))+'</b></span><b>Ver</b></div>';
