@@ -125,6 +125,9 @@ with Banco() as b:
     w = abrir_app(b, datos, usuario, "nitro", ancho=1280)
     w.evaluate("()=>go('ajustes')"); w.wait_for_timeout(300)
     b.ok("[compu] hay un grupo abierto a la derecha", w.evaluate("()=>{var x=document.querySelector('.ajPg.on');return !!x&&x.getBoundingClientRect().left>500}"))
+    # una llave de más en ios.css se comía todo el bloque de compu y se veían los 6 grupos uno debajo del otro
+    b.ok("[compu] solo se ve UN grupo (los otros 5 no ocupan lugar)", w.evaluate("()=>[].filter.call(document.querySelectorAll('.ajPg'),x=>x.getBoundingClientRect().height>0).length") == 1)
+    b.ok("[compu] la portada (link, grupos) queda a la izquierda y el grupo a la derecha, arriba", w.evaluate("()=>{var h=document.getElementById('ajHub').getBoundingClientRect(),g=document.querySelector('.ajPg.on').getBoundingClientRect();return h.right<=g.left&&g.top<300}"))
     w.click("#ajHub [data-g=web]"); w.wait_for_timeout(200)
     b.ok("[compu] tocar otro grupo lo cambia", w.evaluate("()=>AJ.cur()==='web'&&document.getElementById('ajPg-web').getBoundingClientRect().height>200"))
     b.ok("[compu] sin errores de JS", not w.errs, w.errs)
