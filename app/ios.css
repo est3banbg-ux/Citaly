@@ -452,7 +452,6 @@ html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
   :root .ajPg.on{opacity:1;transition:opacity .2s ease-out,transform 0s!important}
   #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transform:none!important;opacity:1!important}
 }
-}
 /* compu: lista de grupos a la izquierda y el grupo abierto a la derecha */
 @media (min-width:1024px){
   :root #v-ajustes{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;gap:0 28px;align-items:start}
