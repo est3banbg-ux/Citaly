@@ -10,6 +10,10 @@
 
 :root{--ios-f:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;--ios-e:cubic-bezier(.23,1,.32,1);--ios-s:cubic-bezier(.32,.72,0,1);
   --ios-fill:color-mix(in srgb,var(--ink) 7%,transparent);--ios-fill2:color-mix(in srgb,var(--ink) 11%,transparent);--ios-sep:color-mix(in srgb,var(--ink) 9%,transparent)}
+/* celulares sin color-mix() (iPhone con iOS menor a 16.2, Chrome menor a 111): sin esto los campos y fichas quedaban sin fondo (invisibles) */
+@supports not (color:color-mix(in srgb,red,blue)){
+  :root{--ios-fill:rgba(128,128,128,.13);--ios-fill2:rgba(128,128,128,.2);--ios-sep:rgba(128,128,128,.22)}
+}
 
 /* ---------- letra: una sola, siempre (ni los temas ni el viejo «Letra» de Mi apariencia la cambian) ---------- */
 html,html body,html *{font-family:var(--ios-f)!important}
