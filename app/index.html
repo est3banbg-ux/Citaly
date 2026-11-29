@@ -433,7 +433,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
 <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1670659898178288&ev=PageView&noscript=1"/></noscript>
 <!-- End Meta Pixel -->
 <link rel="stylesheet" href="premium.css?v=2">
-<link rel="stylesheet" href="ios.css?v=1">
+<link rel="stylesheet" href="ios.css?v=2">
 </head>
 <body>
 
@@ -557,6 +557,8 @@ fbq('init','1670659898178288');fbq('track','PageView');
     </div>
 
     <div id="v-ajustes" class="view" hidden>
+      <div class="sq ajSq" id="ajSq"><input id="ajQ" type="search" placeholder="Buscar: horario, fotos, plan…" aria-label="Buscar en ajustes" autocomplete="off"></div>
+      <div class="card ajRes" id="ajRes" hidden aria-live="polite"></div>
       <div class="favbar" id="favBar"></div>
       <div class="card">
         <h2>Tu link de reservas</h2>
@@ -565,37 +567,79 @@ fbq('init','1670659898178288');fbq('track','PageView');
         <a class="set" id="wLnk" target="_blank" rel="noopener" style="border-bottom:0;padding:12px 2px 0"><span class="ic">🌐</span><span class="m"><b>Tu página web</b><span id="wLnkT"></span></span>↗</a>
         <div class="between" style="margin-top:14px"><div><b>Reservas en línea</b><div class="mute small" id="openTxt"></div></div><label class="toggle"><input type="checkbox" id="openT"><span></span></label></div>
       </div>
-      <div class="card" style="padding:4px 14px">
+      <div class="card ajHub" id="ajHub" style="padding:4px 14px">
+        <button class="set ajG" type="button" data-g="neg"><span class="ic">🏪</span><span class="m"><b>Mi negocio</b><span>Datos, servicios, horario y equipo</span></span><i class="ajDot" hidden></i>›</button>
+        <button class="set ajG" type="button" data-g="res"><span class="ic">📅</span><span class="m"><b>Reservas y cobros</b><span>Reglas, adelanto SINPE y referidos</span></span><i class="ajDot" hidden></i>›</button>
+        <button class="set ajG" type="button" data-g="web"><span class="ic">🌐</span><span class="m"><b>Mi página web</b><span>Portada, estilo, fotos y reseñas</span></span><i class="ajDot" hidden></i>›</button>
+        <button class="set ajG" type="button" data-g="avi"><span class="ic">🔔</span><span class="m"><b>Avisos y conexiones</b><span>Avisos de reservas y Google Calendar</span></span><i class="ajDot" hidden></i>›</button>
+        <button class="set ajG" type="button" data-g="app"><span class="ic">🎨</span><span class="m"><b>Apariencia y app</b><span>Temas, fondos e instalar la app</span></span><i class="ajDot" hidden></i>›</button>
+        <button class="set ajG" type="button" data-g="pln"><span class="ic">⭐</span><span class="m"><b>Plan y ayuda</b><span>Tu plan, novedades y soporte</span></span><i class="ajDot" hidden></i>›</button>
+      </div>
+      <section class="ajPg" id="ajPg-neg" data-g="neg" aria-label="Mi negocio" tabindex="-1">
+        <div class="ajNav"><button type="button" class="ajBk" data-bk="1">‹ Ajustes</button></div>
+        <h1 class="ajT">Mi negocio</h1>
+        <div class="card" style="padding:4px 14px">
         <button class="set" data-s="neg"><span class="ic">🏪</span><span class="m"><b>Mi negocio</b><span>Nombre, WhatsApp, dirección</span></span>›</button>
         <button class="set" data-s="svc"><span class="ic">🧾</span><span class="m"><b>Servicios y precios</b><span id="svcN"></span></span>›</button>
         <button class="set" data-s="hor"><span class="ic">🕘</span><span class="m"><b>Horario</b><span id="horN"></span></span>›</button>
+        <button class="set" id="teamRow"><span class="ic">👥</span><span class="m"><b>Equipo</b><span id="teamN">Que otras personas vean tu agenda</span></span>›</button>
+        <button class="set" data-s="quien" id="quienRow"><span class="ic">👤</span><span class="m"><b>Elegir con quién</b><span id="quienN">Tus clientes escogen quién los atiende</span></span>›</button>
+        <button class="set" data-s="unit" id="unitRow"><span class="ic">🎯</span><span class="m"><b>¿Qué atiende tu negocio?</b><span id="unitN">Carros, personas, mascotas o equipos</span></span>›</button>
+        <button class="set" data-s="dom"><span class="ic">🚗</span><span class="m"><b>Servicio a domicilio</b><span id="domN">Ubicación del cliente y zonas</span></span>›</button>
+        <button class="set" data-s="veh" id="vhRow" hidden><span class="ic">🚙</span><span class="m"><b>Tipos de vehículo</b><span id="vhN">Sedán, SUV, pick-up, camión…</span></span>›</button>
+        <button class="set" id="insRow" hidden><span class="ic">📦</span><span class="m"><b>Insumos</b><span id="insN"></span></span>›</button>
+        </div>
+      </section>
+      <section class="ajPg" id="ajPg-res" data-g="res" aria-label="Reservas y cobros" tabindex="-1">
+        <div class="ajNav"><button type="button" class="ajBk" data-bk="1">‹ Ajustes</button></div>
+        <h1 class="ajT">Reservas y cobros</h1>
+        <div class="card" style="padding:4px 14px">
+        <button class="set" data-s="res"><span class="ic">📅</span><span class="m"><b>Reglas de reserva</b><span>Anticipación y días disponibles</span></span>›</button>
+        <button class="set" data-s="dep"><span class="ic">💸</span><span class="m"><b>Adelanto por SINPE</b><span id="depN">Para asegurar la hora del cliente</span></span>›</button>
+        <button class="set" data-s="ref"><span class="ic">🎁</span><span class="m"><b>Referidos</b><span id="refN">Premia a quien te recomienda</span></span>›</button>
+        </div>
+      </section>
+      <section class="ajPg" id="ajPg-web" data-g="web" aria-label="Mi página web" tabindex="-1">
+        <div class="ajNav"><button type="button" class="ajBk" data-bk="1">‹ Ajustes</button></div>
+        <h1 class="ajT">Mi página web</h1>
+        <div class="card" style="padding:4px 14px">
         <button class="set" data-s="look"><span class="ic">🎨</span><span class="m"><b>Logo y color</b><span>Cómo te ven tus clientes</span></span>›</button>
         <button class="set" data-s="web"><span class="ic">✨</span><span class="m"><b>Portada de mi página</b><span>Frase, promoción y precios</span></span>›</button>
-        <button class="set" data-s="ia"><span class="ic">✨</span><span class="m"><b>Asistente con IA</b><span>Te escribe los textos de tu página y tus respuestas</span></span>›</button>
         <button class="set" data-s="est"><span class="ic">🎨</span><span class="m"><b>Estilo de tu página</b><span id="estN">Elige cómo se ve tu web y tus reservas</span></span>›</button>
         <button class="set" data-s="stp"><span class="ic">🧭</span><span class="m"><b>Pasos "así funciona"</b><span>Explica cómo reservar, en 3 pasos</span></span>›</button>
         <button class="set" data-s="why"><span class="ic">🛡️</span><span class="m"><b>Por qué elegirte</b><span>Garantía, calidad, lo que te hace distinto</span></span>›</button>
-        <button class="set" data-s="dep"><span class="ic">💸</span><span class="m"><b>Adelanto por SINPE</b><span id="depN">Para asegurar la hora del cliente</span></span>›</button>
-        <button class="set" data-s="gcal"><span class="ic">📅</span><span class="m"><b>Google Calendar</b><span>Tus citas aparecen solas en tu calendario</span></span>›</button>
-        <button class="set" data-s="mode"><span class="ic">🌓</span><span class="m"><b>Mi apariencia</b><span>Temas, fondos, colores y animaciones</span></span>›</button>
-        <button class="set" data-s="inst"><span class="ic">📲</span><span class="m"><b>Instalar la app</b><span id="instN">Con un toque, sin tienda</span></span>›</button>
-        <button class="set" data-s="ntf"><span class="ic">🔔</span><span class="m"><b>Avisos de reservas nuevas</b><span id="ntfN">Te llegan al celular y a la compu</span></span>›</button>
         <button class="set" data-s="fot"><span class="ic">📸</span><span class="m"><b>Fotos y videos de mis trabajos</b><span id="fotN">Se ven en tu página web</span></span>›</button>
         <button class="set" data-s="rev"><span class="ic">⭐</span><span class="m"><b>Reseñas de clientes</b><span id="revN">Lo que dicen de ti</span></span>›</button>
         <button class="set" data-s="faq"><span class="ic">❓</span><span class="m"><b>Preguntas frecuentes</b><span id="faqN">Responde antes de que pregunten</span></span>›</button>
-        <button class="set" data-s="dom"><span class="ic">🚗</span><span class="m"><b>Servicio a domicilio</b><span id="domN">Ubicación del cliente y zonas</span></span>›</button>
-        <button class="set" data-s="ref"><span class="ic">🎁</span><span class="m"><b>Referidos</b><span id="refN">Premia a quien te recomienda</span></span>›</button>
-        <button class="set" id="teamRow"><span class="ic">👥</span><span class="m"><b>Equipo</b><span id="teamN">Que otras personas vean tu agenda</span></span>›</button>
-        <button class="set" data-s="quien" id="quienRow"><span class="ic">👤</span><span class="m"><b>Elegir con quién</b><span id="quienN">Tus clientes escogen quién los atiende</span></span>›</button>
-        <button class="set" data-s="veh" id="vhRow" hidden><span class="ic">🚙</span><span class="m"><b>Tipos de vehículo</b><span id="vhN">Sedán, SUV, pick-up, camión…</span></span>›</button>
-        <button class="set" id="insRow" hidden><span class="ic">📦</span><span class="m"><b>Insumos</b><span id="insN"></span></span>›</button>
-        <button class="set" data-s="unit" id="unitRow"><span class="ic">🎯</span><span class="m"><b>¿Qué atiende tu negocio?</b><span id="unitN">Carros, personas, mascotas o equipos</span></span>›</button>
-        <button class="set" data-s="res"><span class="ic">📅</span><span class="m"><b>Reglas de reserva</b><span>Anticipación y días disponibles</span></span>›</button>
-      </div>
-      <div class="card" style="padding:4px 14px">
-        <button class="set" data-s="nov"><span class="ic">🚀</span><span class="m"><b>Novedades</b><span>Lo nuevo y lo que viene en Citaly</span></span><span class="npill" id="newsPill" hidden>Nuevo</span>›</button>
+        <button class="set" data-s="ia"><span class="ic">✨</span><span class="m"><b>Asistente con IA</b><span>Te escribe los textos de tu página y tus respuestas</span></span>›</button>
+        </div>
+      </section>
+      <section class="ajPg" id="ajPg-avi" data-g="avi" aria-label="Avisos y conexiones" tabindex="-1">
+        <div class="ajNav"><button type="button" class="ajBk" data-bk="1">‹ Ajustes</button></div>
+        <h1 class="ajT">Avisos y conexiones</h1>
+        <div class="card" style="padding:4px 14px">
+        <button class="set" data-s="ntf"><span class="ic">🔔</span><span class="m"><b>Avisos de reservas nuevas</b><span id="ntfN">Te llegan al celular y a la compu</span></span>›</button>
+        <button class="set" data-s="gcal"><span class="ic">📅</span><span class="m"><b>Google Calendar</b><span>Tus citas aparecen solas en tu calendario</span></span>›</button>
+        </div>
+      </section>
+      <section class="ajPg" id="ajPg-app" data-g="app" aria-label="Apariencia y app" tabindex="-1">
+        <div class="ajNav"><button type="button" class="ajBk" data-bk="1">‹ Ajustes</button></div>
+        <h1 class="ajT">Apariencia y app</h1>
+        <div class="card" style="padding:4px 14px">
+        <button class="set" data-s="mode"><span class="ic">🌓</span><span class="m"><b>Mi apariencia</b><span>Temas, fondos, colores y animaciones</span></span>›</button>
+        <button class="set" data-s="inst"><span class="ic">📲</span><span class="m"><b>Instalar la app</b><span id="instN">Con un toque, sin tienda</span></span>›</button>
+        </div>
+      </section>
+      <section class="ajPg" id="ajPg-pln" data-g="pln" aria-label="Plan y ayuda" tabindex="-1">
+        <div class="ajNav"><button type="button" class="ajBk" data-bk="1">‹ Ajustes</button></div>
+        <h1 class="ajT">Plan y ayuda</h1>
+        <div class="card" style="padding:4px 14px">
         <button class="set" data-s="plan"><span class="ic">⭐</span><span class="m"><b>Mi plan</b><span id="planN"></span></span>›</button>
+        <button class="set" data-s="nov"><span class="ic">🚀</span><span class="m"><b>Novedades</b><span>Lo nuevo y lo que viene en Citaly</span></span><span class="npill" id="newsPill" hidden>Nuevo</span>›</button>
         <button class="set" data-s="help"><span class="ic">💬</span><span class="m"><b>Ayuda y soporte</b><span>Pregunta lo que sea, te respondemos al instante</span></span>›</button>
+        </div>
+      </section>
+      <div class="card ajOut" style="padding:4px 14px">
         <button class="set" id="out"><span class="ic">🚪</span><span class="m"><b>Cerrar sesión</b><span id="em"></span></span></button>
       </div>
     </div>
@@ -2123,14 +2167,14 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 
 /* ===== Buscador y atajos ===== */
 (function(){
-  var AL={nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente textos redactar",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
+  var AL=window.SET_AL={nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente textos redactar",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
   var el=$("srch"),inp=$("srI"),list=$("srL"),items=[],cur=0,shown=[];
   function norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
   function build(){items=[];
     items.push({t:"Nueva cita",s:"Agendar a un cliente",ic:"➕",k:"nueva cita agendar agregar",f:function(){$("fab").click()}});
     items.push({t:"Copiar mi link de reservas",s:"Para mandarlo a tus clientes",ic:"🔗",k:"link reservas copiar compartir enlace",f:function(){go("ajustes");setTimeout(function(){$("lCopy").click()},50)}});
     Array.prototype.forEach.call(document.querySelectorAll("nav.tabs div button[data-v]"),function(b){var n=b.textContent.replace(/\d+$/,"").trim();items.push({t:n,s:"Ir a la sección",ic:"📂",k:n+" "+({agenda:"citas calendario dia semana",clientes:"clientes contactos notas recordatorios",numeros:"numeros ingresos gastos ganancias estadisticas meta",ajustes:"ajustes configuracion opciones"}[b.dataset.v]||""),f:function(){b.click()}})});
-    Array.prototype.forEach.call(document.querySelectorAll("#v-ajustes .set"),function(b){var tb=b.querySelector(".m b"),sp=b.querySelector(".m span:not(.lk)");if(!tb)return;var t=tb.cloneNode(true);Array.prototype.forEach.call(t.querySelectorAll(".lk"),function(x){x.remove()});var ic=b.querySelector(".ic");
+    Array.prototype.forEach.call(document.querySelectorAll("#v-ajustes .set:not(.ajG)"),function(b){var tb=b.querySelector(".m b"),sp=b.querySelector(".m span:not(.lk)");if(!tb)return;var t=tb.cloneNode(true);Array.prototype.forEach.call(t.querySelectorAll(".lk"),function(x){x.remove()});var ic=b.querySelector(".ic");
       items.push({t:t.textContent.trim(),s:sp?sp.textContent.trim():"",ic:ic?ic.textContent:"⚙️",k:(AL[b.dataset.s]||""),f:function(){go("ajustes");b.click()},hide:b.hidden})});
     items=items.filter(function(i){return !i.hide})}
   function draw(q){var w=norm(q).split(/\s+/).filter(Boolean);
@@ -2208,6 +2252,6 @@ function favSheet(){sheet('<div id="fvW"><h2>⭐ Mis atajos</h2><p class="mute s
 if($("favEd"))$("favEd").onclick=favSheet;
 if(typeof B!=="undefined"&&B)renderFavs();
 </script>
-<script src="temas.js?v=2"></script><script src="premium.js?v=2"></script><script src="apariencia.js?v=4"></script>
+<script src="temas.js?v=2"></script><script src="premium.js?v=2"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script>
 </body>
 </html>
