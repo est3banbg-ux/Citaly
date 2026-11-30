@@ -182,7 +182,8 @@ $("list").addEventListener("click",function(e){var x=e.target.closest("[data-x]"
       q=prompt("Plan de "+(b.name||"")+"\n"+TK.map(function(z,i){return (i+1)+" = "+C.plans[z].n}).join("\n")+"\n(Cancelar = no cambiar)",cur);if(q==null)return;
     var tk=TK[Math.min(2,Math.max(0,(+q||cur)-1))],cd=untilMs(s),f=prompt("Activo hasta (AAAA-MM-DD o DD/MM/AAAA).\nHoy está hasta el "+(cd?fd(cd):"—")+". Vacío = no cambiar.","");if(f==null)return;
     var o={tier:tk};if(f.trim()){var t2=parseDate(f);if(!t2){toast("Fecha no válida");return}o.until=TS.fromMillis(t2)}
-    db.doc("subs/"+id).set(o,{merge:true}).then(function(){toast("Plan actualizado ✓")},function(er){toast(er.message)})}});
+    /* con el estado público (est/) en el mismo lote: ver conEst en index.html */
+    conEst(function(ce){var bt=db.batch();bt.set(db.doc("subs/"+id),o,{merge:true});if(ce)bt.set(db.doc("est/"+id),estTras(s,o));return bt}).then(function(){toast("Plan actualizado ✓")},function(er){toast(er.message)})}});
 
 /* ---------- eliminar negocios (y todas sus demos) ---------- */
 function wipeCol(path){return db.collection(path).get().then(function(s){var ds=s.docs.slice(),run=function(){if(!ds.length)return Promise.resolve();var bt=db.batch();ds.splice(0,400).forEach(function(d){bt.delete(d.ref||db.doc(path+"/"+d.id))});return bt.commit().then(run)};return run()})}
@@ -191,7 +192,7 @@ function wipe(id){var b=BIZ[id]||{},slug=b.slug,subs=["jobs","slots","holds","mi
   return Promise.all(subs.map(function(c){return wipeCol("biz/"+id+"/"+c)}))
    .then(function(){return slug?wipeCol("pub/"+slug+"/fotos"):0})
    .then(function(){return Promise.all(mails.map(function(m){return db.doc("own/"+m).get().then(function(d){return d.exists&&d.data().biz===id?db.doc("own/"+m).delete():0})}))})
-   .then(function(){var bt=db.batch();if(slug)bt.delete(db.doc("pub/"+slug));bt.delete(db.doc("subs/"+id));bt.delete(db.doc("adm/"+id));bt.delete(db.doc("biz/"+id));return bt.commit()})}
+   .then(function(){return conEst(function(ce){var bt=db.batch();if(slug)bt.delete(db.doc("pub/"+slug));bt.delete(db.doc("subs/"+id));if(ce)bt.delete(db.doc("est/"+id));bt.delete(db.doc("adm/"+id));bt.delete(db.doc("biz/"+id));return bt})})}
 function delBiz(id){var b=BIZ[id]||{},nm=b.name||"este negocio";
   var v=prompt("Vas a ELIMINAR "+nm+" con sus citas, clientes y página. No se puede deshacer.\nLos pagos registrados se conservan para tu reporte.\n\nEscribí BORRAR para confirmar:");
   if(v==null)return;if(v.trim().toUpperCase()!=="BORRAR"){toast("No se eliminó (escribí BORRAR)");return}

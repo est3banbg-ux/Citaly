@@ -719,7 +719,7 @@ function enter(u){U=u;show("load");
     if(!u.email||(pw&&!u.emailVerified)){signup();return}
     return db.doc("own/"+u.email.toLowerCase()).get().then(function(o){if(!o.exists||!o.data().biz){signup();return}BID=o.data().biz;ROL=o.data().rol||"equipo";start()})
   }).catch(function(e){console.error(e);show("auth");$("aErr").textContent=errEs(e)})}
-function stop(){UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
+function stop(){UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
 
 /* ---------- ACCESO ---------- */
 var aNew=false;
@@ -855,11 +855,15 @@ function createBiz(f){var t=C.types[f.type],tp=(C.tpl||{})[f.type]||{},car=!!t.c
     if(["clara","pro","clasica"].indexOf(C.layoutNuevos)>=0)biz.web.layout=C.layoutNuevos; // diseño de fábrica para los nuevos (cfg.js); vacío = Pro sin guardar nada
     BID=uid;var pub=pubOf(biz);BID=null;
     var until=firebase.firestore.Timestamp.fromMillis(Date.now()+(C.trialDays||7)*864e5);
-    var bt=db.batch();
-    bt.set(db.doc("biz/"+uid),biz);
-    bt.set(db.doc("pub/"+sl),pub);
-    bt.set(db.doc("subs/"+uid),{name:biz.name,email:biz.email,plan:"trial",status:"trial",total:0,demo:false,start:now,until:until});
-    return bt.commit()})}
+    /* est/{uid} = estado público (abierto o no) que leen las páginas sin sesión: va en el mismo lote que subs, con los mismos valores.
+       Si las reglas de Firebase todavía no conocen est (paso 1 sin pegar), el registro se hace igual sin él (después lo escribe estSync). */
+    function lote(ce){var bt=db.batch();
+      bt.set(db.doc("biz/"+uid),biz);
+      bt.set(db.doc("pub/"+sl),pub);
+      bt.set(db.doc("subs/"+uid),{name:biz.name,email:biz.email,plan:"trial",status:"trial",total:0,demo:false,start:now,until:until});
+      if(ce)bt.set(db.doc("est/"+uid),{status:"trial",until:until});
+      return bt}
+    return lote(true).commit().catch(function(e){if(e&&e.code==="permission-denied")return lote(false).commit();throw e})})}
 $("suGo").onclick=function(){var e=$("suErr"),btn=this,c=suCountry(),n=$("suN").value.trim(),own=$("suP").value.trim(),w=String($("suW").value).replace(/\D/g,""),inn=!!U,em=$("suE").value.trim(),pw=$("suK").value;e.textContent="";
   if(!SU.type){e.textContent="Elegí qué tipo de negocio tenés.";return}
   if(n.length<2){e.textContent="Escribí el nombre de tu negocio.";$("suN").focus();return}
@@ -886,6 +890,16 @@ $("naOut").onclick=function(){auth.signOut()};
 function resizeImg(f,S){return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement("canvas"),s=Math.min(im.width,im.height);c.width=c.height=S;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,S,S);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,S,S);var u=c.toDataURL("image/webp",.82);if(u.indexOf("image/webp")<0)u=c.toDataURL("image/jpeg",.82);ok(u)};im.onerror=ko;im.src=r.result};r.onerror=ko;r.readAsDataURL(f)})}
 /* Si cambió el plan (pagó, subió, bajó), la página pública se actualiza sola con los topes del plan nuevo */
 var LASTT=null;function syncPub(){try{if(!B||!SUB||!B.slug||!BID||LASTT===tier()+"|"+lim("vid"))return;LASTT=tier()+"|"+lim("vid");db.doc("pub/"+B.slug).set(pubOf(B)).catch(function(){})}catch(e){}}
+/* Estado público: est/{negocio} = {status, until}, copia de subs/{negocio}. Es lo que leen las páginas sin sesión (reservas y web)
+   para saber si el negocio está abierto, porque subs ya no se puede leer sin sesión (30 nov). Si falta o no calza con SUB, la app
+   lo vuelve a escribir. Las reglas solo aceptan una copia exacta de subs: si dicen que no (reglas viejas, o subs cambió justo
+   ahora), no pasa nada y se intenta otra vez con el próximo cambio de SUB o al volver a abrir la app. */
+var ESTK=null;
+function estK(x){var u=x&&x.until;return x?String(x.status==null?"":x.status)+"|"+(u&&typeof u.toMillis==="function"?u.toMillis():String(u==null?"":u)):""}
+function estSync(){if(!SUB||!BID||!db)return;var bid=BID,k=estK(SUB);if(k===ESTK)return;ESTK=k;
+  db.doc("est/"+bid).get().then(function(d){var x=d.exists?d.data():null;if(x&&estK(x)===k&&Object.keys(x).length===2)return;
+    if(BID!==bid||!SUB||estK(SUB)!==k)return;
+    return db.doc("est/"+bid).set({status:SUB.status==null?null:SUB.status,until:SUB.until==null?null:SUB.until})}).catch(function(){if(ESTK===k)ESTK=null})}
 function pubWeb(w){w=Object.assign({},w||{});if(w.layout!=="clasica"&&w.layout!=="pro"&&w.layout!=="clara")delete w.layout;if(!estOk(w.estilo))w.estilo="";w.reviews=(w.reviews||[]).slice(0,lim("rev"));w.faqs=(w.faqs||[]).slice(0,lim("faq"));if(!can("stp"))delete w.steps;if(!can("why"))delete w.why;if(w.pal){var pc=palClean(w.pal);if(pc)w.pal=pc;else delete w.pal}if(w.rpal){var rc=rpalClean(w.rpal);if(rc)w.rpal=rc;else delete w.rpal}return w}
 // "8, 10:30, 1:30 pm, 15:30" -> ["08:00","10:30","13:30","15:30"]. Sin am/pm, de 1 a 6 se toma como de la tarde.
 function parseHoras(txt){var out=[];String(txt||"").toLowerCase().replace(/\./g,"").split(/[,;\n\/y]+/).forEach(function(x){var m=x.match(/(\d{1,2})(?:\s*[:h]\s*(\d{2}))?\s*(am|pm|a m|p m|de la mañana|de la tarde|md)?/);if(!m)return;var h=+m[1],mi=+(m[2]||0),ap=m[3]||"";if(h>23||mi>59)return;if(/p|tarde/.test(ap)&&h<12)h+=12;else if(/a|mañana/.test(ap)&&h===12)h=0;else if(!ap&&h>=1&&h<=6)h+=12;else if(/md/.test(ap))h=12;var t=pad2(h)+":"+pad2(mi);if(out.indexOf(t)<0)out.push(t)});return out.sort().slice(0,24)}
@@ -908,7 +922,7 @@ function pagoOk(){if(!PAGO_OK)return;PAGO_OK=false;try{window.fbq&&fbq("track","
 var RQ=0;function renderSoon(){if(!RQ)RQ=requestAnimationFrame(function(){RQ=0;render()})}
 function start(fresh){var uid=BID,first=true;
   UNS.push(db.doc("biz/"+uid).onSnapshot(function(d){B=d.data()||B;syncPub();if(first){first=false;setTimeout(pushRefresh,2500);show(subValid()?"main":"pay");setTimeout(function(){document.documentElement.classList.add("ya")},600);if(fresh){setTimeout(function(){openSet("welcome")},600)}else setTimeout(function(){if(typeof newsAuto==="function")newsAuto()},1800)}renderSoon()},dbErr));
-  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();if(B)show(subValid()?"main":"pay");renderSoon()},dbErr));
+  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();estSync();if(B)show(subValid()?"main":"pay");renderSoon()},dbErr));
   UNS.push(db.collection("biz/"+uid+"/jobs").onSnapshot(function(s){var seen0=window.__jobsSeen;if(seen0){s.docChanges().forEach(function(c){var x=c.doc.data();if(c.type==="added"&&x.web&&!seen0[c.doc.id]&&Math.abs(Date.now()-(+x.at||0))<10*60e3)appBeep("📅 Nueva reserva: "+(x.cli||"un cliente"))})}window.__jobsSeen=window.__jobsSeen||{};s.docs.forEach(function(d){window.__jobsSeen[d.id]=1});JOBS=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});renderSoon();
     var cq=(location.search.match(/[?&]cita=([\w-]+)/)||[])[1];if(cq){var cj=JOBS.filter(function(x){return x._id===cq})[0];if(cj){try{history.replaceState(null,"",location.pathname)}catch(e){}setTimeout(function(){openJob(cj)},300)}}},dbErr));
   UNS.push(db.collection("biz/"+uid+"/exp").onSnapshot(function(s){EXP=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});if(VIEW==="numeros")renderNum();else if(VIEW==="agenda")renderDaySum()},dbErr))}

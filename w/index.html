@@ -681,9 +681,14 @@ var P=null,FOTOS=[],OPEN=false,db=null;
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
 if(!slug||!db)nf();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){nf();return}P=d.data();
   return Promise.all([
-    db.doc("subs/"+P.biz).get().then(function(s){var x=s.exists?s.data():null;OPEN=!!(x&&x.status!=="suspended"&&x.until&&x.until.toMillis()>Date.now()&&P.open!==false)}).catch(function(){OPEN=P.open!==false}),
+    estPub(P.biz).then(function(ok){OPEN=!!(ok&&P.open!==false)}),
     db.collection("pub/"+slug+"/fotos").orderBy("i").limit(Math.min(12,(P.cap&&+P.cap.fot)||12)).get().then(function(s){FOTOS=s.docs.map(function(x){return x.data()}).filter(function(f){return img(f.img)})}).catch(function(){FOTOS=[]})
   ]).then(render)}).catch(function(e){console.error(e);nf(true)});
+/* ¿El negocio está al día? Igual que en /r/: est/{negocio} (copia pública de status/until de subs, que ya no se lee sin sesión);
+   si falta o dice «cerrado», subs mientras las reglas lo dejen leer; si no se puede leer ninguno, abierto (las reglas frenan la cita igual). */
+function alDia(x){return !!x&&x.status!=="suspended"&&!!x.until&&typeof x.until.toMillis==="function"&&x.until.toMillis()>Date.now()}
+function estPub(bid){return db.doc("est/"+bid).get().then(function(d){return d.exists?d.data():null},function(){return null}).then(function(e){if(alDia(e))return true;
+  return db.doc("subs/"+bid).get().then(function(s){return alDia(s.exists?s.data():null)},function(){return !e})})}
 function nf(net){document.title=net?"Sin conexión · Citaly":"Página no encontrada · Citaly";$("load").hidden=true;$("nf").hidden=false;if(net)$("nf").querySelector("p").textContent="No se pudo cargar. Revisa tu internet y vuelve a intentar."}
 
 function bookUrl(){return "/r/?n="+slug+"&go=1"}

@@ -13,6 +13,7 @@ Regla: **correrlas todas antes de subir cambios a main.** Si algo falla, no se p
 
 - `comun/base.py` — `Banco` (servidor local + Chrome), `negocio()` (negocio de prueba), `ts()`, `dia()`.
 - `comun/firebase-falso.js` — Firestore/Auth falsos. `window.__WRITES` = lo que la página escribió; `window.__DB` = estado final.
+- `comun/reglas-dueno.js` — imitación de las reglas nuevas del 30 nov para lo que escribe un usuario con sesión que no es el admin (app del dueño, equipo, registro): `est/` solo como copia exacta de `subs`. Va pegada al Firebase falso en TODAS las pruebas; lo que rechazaría queda en `window.__NEGADO_REGLAS`; `window.__SIN_REGLAS = true` la apaga. `negar=["est/"]` en `Banco.abrir` imita las reglas viejas (est sin regla).
 - `app/` app del dueño · `reservas/` página de reservas y "Mi cita" · `web/` página pública del negocio · `venta/` página de venta (index.html de la raíz), páginas por rubro `/para/` y `/descargar/`.
 - `admin/` panel del admin nuevo (`admin/nuevo/`). `prueba_diferencial.py` hace la misma edición en el clásico (`admin/`) y en el nuevo y compara lo que escriben en Firestore. `ayuda.py` trae ~10 negocios inventados, el reloj congelado (`T0`) y `prompt`/`confirm` de mentira (`window.__PQ`, `window.__CQ`).
 - El Firebase falso también anota las opciones de cada escritura en `window.__WOPTS` (merge, mergeFields), puede tardar en avisar la sesión (`window.__AUTH_DELAY`) y `Banco.abrir(..., lento={patrón: ms}, reducir=True)` hace que un archivo tarde en llegar o activa movimiento reducido.

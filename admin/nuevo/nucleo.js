@@ -48,6 +48,13 @@ function late(s){return monthly(s)&&s.status!=="suspended"&&untilMs(s)<Date.now(
 function addMonth(ms){var d=new Date(ms),day=d.getDate();d.setMonth(d.getMonth()+1);if(d.getDate()!==day)d.setDate(0);return d.getTime()}
 var PLANS={trial:{n:"Prueba gratis "+(C.trialDays||30)+" días → mensual",p:0},mensual:{n:"Mensual",p:0},promo:{n:"Promo de lanzamiento",p:C.setup.promo},standard:{n:"Standard",p:C.setup.std},pers:{n:"Personalizado",p:C.setup.pers}};
 var FAR=function(){return TS.fromMillis(Date.now()+100*365*864e5)};
+/* Estado público (30 nov): est/{id} = {status, until}, copia de subs/{id} que leen las páginas sin sesión (subs ya no es público).
+   Todo lo que cambia status o until de subs escribe est en el MISMO lote (estTras = cómo queda subs después del merge).
+   Si las reglas de Firebase todavía no conocen est (paso 1 sin pegar), el lote se repite sin est para no dejar de guardar;
+   «Sincronizar estado público» (Más → Enlaces) lo pone al día después. El admin clásico hace lo mismo. */
+function estDe(s){s=s||{};return {status:s.status==null?null:s.status,until:s.until==null?null:s.until}}
+function estTras(s,o){var r=estDe(s);if(o&&"status" in o)r.status=o.status==null?null:o.status;if(o&&"until" in o)r.until=o.until==null?null:o.until;return r}
+function conEst(arma){return arma(true).commit().catch(function(e){if(e&&e.code==="permission-denied")return arma(false).commit();throw e})}
 function paidOf(id){return PAYS.filter(function(p){return p.biz===id}).reduce(function(a,p){return a+(+p.amt||0)},0)}
 function totalOf(s){if(monthly(s))return 0;return s&&!s.demo?(s.total!=null?+s.total:(PLANS[s.plan]||PLANS.standard).p):0}
 function render(){var ids=Object.keys(BIZ),now=Date.now(),c={active:0,suspended:0,demo:0,none:0,trial:0},owe=0,promo=0,mrr=0,lateN=0;
@@ -85,17 +92,20 @@ $("list").onclick=function(e){var b=e.target.closest("[data-a]");if(!b)return;va
   if(a==="edit"){openEd(id);return}
   if(a==="pay"&&(monthly(s)||(s&&s.demo))){var TK=["arranque","turbo","nitro"],ci=Math.max(0,TK.indexOf(s.tier||"arranque")),tq=prompt("¿Qué plan pagó "+(bz.name||"")+"?\n"+TK.map(function(k,i){return (i+1)+" = "+C.plans[k].n+" ("+crc(C.plans[k].crc)+")"}).join("\n"),ci+1);if(tq==null)return;var tk=TK[Math.min(2,Math.max(0,(+tq||1)-1))];
     var mo=+s.months||0,left=!!s.leftPromo||(!!s.tier&&s.tier!==C.promoPlan&&s.status!=="trial")||tk!==C.promoPlan,promo=tk===C.promoPlan&&!s.leftPromo&&mo<C.monthly.promoMonths&&!(s.tier&&s.tier!==C.promoPlan&&s.status!=="trial"),def=promo?C.monthly.promo:C.plans[tk].crc,amt=prompt("¿Cuánto pagó "+(bz.name||"")+" de mensualidad? (mes "+(mo+1)+(promo?", precio de promo":"")+")",def);if(amt==null)return;amt=+String(amt).replace(/\D/g,"")||0;if(!amt)return;
-    var base=s.demo?Date.now():Math.max(Date.now(),untilMs(s)),nu=addMonth(base),bt=db.batch();
-    bt.set(ref,{plan:"mensual",demo:false,tier:tk,status:"active",price:amt,months:mo+1,leftPromo:left,until:TS.fromMillis(nu)},{merge:true});
-    bt.set(db.collection("payments").doc(),{biz:id,name:bz.name||"",amt:amt,at:Date.now(),type:"mes",what:"Mensualidad"});
-    bt.commit().then(function(){toast("Mensualidad registrada ✓ hasta "+fd(nu));if(bz.wa)askWa(bz.wa,"¡Hola! Recibimos tu pago de "+crc(amt)+" ✅ Tu Citaly queda activo hasta el "+fd(nu)+". ¡Gracias! 🙌")},function(x){toast(x.message)});return}
+    var base=s.demo?Date.now():Math.max(Date.now(),untilMs(s)),nu=addMonth(base),un=TS.fromMillis(nu);
+    conEst(function(ce){var bt=db.batch();
+      bt.set(ref,{plan:"mensual",demo:false,tier:tk,status:"active",price:amt,months:mo+1,leftPromo:left,until:un},{merge:true});
+      if(ce)bt.set(db.doc("est/"+id),{status:"active",until:un});
+      bt.set(db.collection("payments").doc(),{biz:id,name:bz.name||"",amt:amt,at:Date.now(),type:"mes",what:"Mensualidad"});return bt})
+    .then(function(){toast("Mensualidad registrada ✓ hasta "+fd(nu));if(bz.wa)askWa(bz.wa,"¡Hola! Recibimos tu pago de "+crc(amt)+" ✅ Tu Citaly queda activo hasta el "+fd(nu)+". ¡Gracias! 🙌")},function(x){toast(x.message)});return}
   if(a==="pay"){var due=Math.max(0,totalOf(s)-paidOf(id)),amt=prompt(due?"¿Cuánto pagó "+(bz.name||"")+"? Debe "+crc(due)+" de la instalación.":"¿Cuánto pagó "+(bz.name||"")+"? (por ejemplo, un módulo o un cambio a la medida)",due||C.modFrom);if(amt==null)return;amt=+String(amt).replace(/\D/g,"")||0;if(!amt)return;
     var what=due?"saldo":(prompt("¿Qué pagó? (ej: módulo de insumos, cambio de diseño)","Módulo")||"Extra").slice(0,60),bt=db.batch();
     if(!due&&s)bt.set(ref,{total:totalOf(s)+amt},{merge:true});
     bt.set(db.collection("payments").doc(),{biz:id,name:bz.name||"",amt:amt,at:Date.now(),type:due?"saldo":"extra",what:due?"Saldo de la instalación":what});
     bt.commit().then(function(){toast("Pago registrado ✓");if(bz.wa)askWa(bz.wa,"¡Hola! Recibimos tu pago de "+crc(amt)+" ✅ ¡Muchas gracias! 🙌 — Citaly")},function(x){toast(x.message)})}
-  if(a==="off"&&confirm("¿Pausar a "+(bz.name||"este negocio")+"? Su página dejará de recibir reservas."))ref.update({status:"suspended"}).then(function(){toast("Pausado")});
-  if(a==="on")ref.update({status:"active"}).then(function(){toast("Reactivado")})};
+  function estado(st){return conEst(function(ce){var bt=db.batch();bt.update(ref,{status:st});if(ce)bt.set(db.doc("est/"+id),estTras(s,{status:st}));return bt})}
+  if(a==="off"&&confirm("¿Pausar a "+(bz.name||"este negocio")+"? Su página dejará de recibir reservas."))estado("suspended").then(function(){toast("Pausado")});
+  if(a==="on")estado("active").then(function(){toast("Reactivado")})};
 
 /* ---------- EDITOR DE NEGOCIO ---------- */
 var E=null;
@@ -340,7 +350,7 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
   // revisa que ningún correo esté ya en otro negocio
   Promise.all(all.map(function(em){return db.doc("own/"+em).get().then(function(d){return d.exists&&d.data().biz!==bid?em:null})})).then(function(taken){
     taken=taken.filter(Boolean);if(taken.length)throw {msg:"Este correo ya entra a otro negocio: "+taken.join(", ")+". Usa otro o quítalo del otro negocio."};
-    var bt=db.batch();
+    return conEst(function(ce){var bt=db.batch();
     if(nw){biz.created=now;bt.set(db.doc("biz/"+bid),biz)}else bt.set(db.doc("biz/"+bid),biz,{merge:true});
     var po=pubOf(Object.assign({},nw?{}:(BIZ[bid]||{}),biz),bid);bt.set(db.doc("pub/"+E.slug),po,nw?{}:{mergeFields:Object.keys(po).map(function(k){return k==="cap"?"cap.vid":k})});
     var mon=E.plan==="trial"||E.plan==="mensual",sub=mon?{name:E.name,email:E.email,plan:E.plan,total:0,demo:false}:{name:E.name,email:E.email,plan:E.plan,total:E.total,demo:E.demo,until:FAR()};
@@ -351,10 +361,11 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
     if(!nw){if(!SUBS[bid]){if(!E.demo)sub={name:E.name,email:E.email,plan:"trial",status:"trial",demo:false,start:now,until:TS.fromMillis(Date.now()+(C.trialDays||7)*864e5)}}
       else if(!E.planTouched||E.stale)sub={name:E.name,email:E.email}}
     bt.set(db.doc("subs/"+bid),sub,{merge:true});
+    if(ce)bt.set(db.doc("est/"+bid),estTras(nw?null:SUBS[bid],sub));
     all.forEach(function(em){bt.set(db.doc("own/"+em),{biz:bid,rol:em===E.email?"dueño":"equipo",name:E.name})});
     (E.oldEmails||[]).forEach(function(em){if(all.indexOf(em)<0)bt.delete(db.doc("own/"+em))});
     if(nw&&!mon&&E.paidNow>0)bt.set(db.collection("payments").doc(),{biz:bid,name:E.name,amt:E.paidNow,at:Date.now(),type:"setup",plan:E.plan});
-    return bt.commit()}).then(function(){
+    return bt})}).then(function(){
     // fotos, una por una (cada una es un documento)
     var col="pub/"+E.slug+"/fotos",ops=E.delFotos.map(function(id){return function(){return db.doc(col+"/"+id).delete()}});
     E.fotos.forEach(function(f,i){ops.push(function(){var ref=f.id?db.doc(col+"/"+f.id):db.collection(col).doc();f.id=ref.id;var o={img:f.img,cap:String(f.cap||"").trim().slice(0,60),i:i};if(f.ba===true)o.ba=true;return ref.set(o)})});

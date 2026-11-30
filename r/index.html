@@ -499,7 +499,13 @@ var slug=(new URLSearchParams(location.search).get("n")||WAQ.s||"").toLowerCase(
 var P=null,BID="",S={ref:(function(){try{var r=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();return /^[a-z0-9]{6,12}$/.test(r)?r:""}catch(e){return ""}})(),pick:[],cars:[],vehManual:false,day:"",t:null,step:0,ll:"",acc:0,zone:-1,how:"",veh:-1,who:-1},BUSY={},BUSYL={},T0=Date.now(),db=null,STEPS=[];
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
 if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;
-  return db.doc("subs/"+BID).get().then(function(s){var x=s.exists?s.data():null,ok=x&&x.status!=="suspended"&&x.until&&x.until.toMillis()>Date.now();if(MCQ){openMine();return}init(ok&&P.open!==false)})}).catch(function(){notFound(true)});
+  return estPub(BID).then(function(ok){if(MCQ){openMine();return}init(ok&&P.open!==false)})}).catch(function(){notFound(true)});
+/* ¿El negocio está al día? est/{negocio} = {status, until}: copia pública de subs, que ya no se lee sin sesión (30 nov).
+   Si est falta o dice «cerrado», se mira subs (mientras las reglas lo dejen leer: así nada se cierra mientras se pasa de uno a otro).
+   Si ninguno se puede leer, se deja abierto: Firebase igual rechaza la cita de un negocio que no está al día (subOk en las reglas). */
+function alDia(x){return !!x&&x.status!=="suspended"&&!!x.until&&typeof x.until.toMillis==="function"&&x.until.toMillis()>Date.now()}
+function estPub(bid){return db.doc("est/"+bid).get().then(function(d){return d.exists?d.data():null},function(){return null}).then(function(e){if(alDia(e))return true;
+  return db.doc("subs/"+bid).get().then(function(s){return alDia(s.exists?s.data():null)},function(){return !e})})}
 function notFound(net){$("load").hidden=true;$("nf").hidden=false;if(net)$("nf").querySelector("p").textContent="No se pudo cargar. Revisa tu internet y vuelve a intentar."}
 
 function init(open){setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=false;skin();
