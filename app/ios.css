@@ -510,3 +510,21 @@ html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
   :root .ajHub[style]{padding:4px 8px!important}
   :root .ajPg .card[style]{padding:4px 14px!important}
 }
+
+/* =====================================================================
+   Repaso del 29 nov (videos del celular de Esteban). Solo formas y lugares; los colores salen de las variables del tema.
+   ===================================================================== */
+@media (max-width:1023px){
+  /* Barra de abajo: lo que pasa por debajo y por el hueco bajo la cápsula ya no se lee (antes «Ganancia del día ₡0» se leía
+     debajo de la barra y un «₡» asomaba entre la barra y el «+»). Un velo del color del fondo cubre la franja de abajo. */
+  #main::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(112px + env(safe-area-inset-bottom,0px));z-index:29;pointer-events:none;
+    background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 0%,transparent),color-mix(in srgb,var(--bg) 88%,transparent) 42%,var(--bg) 78%)}
+  html:not(.tm-prem) nav.tabs{background:color-mix(in srgb,var(--card) 88%,transparent)}
+  /* Ajustes: al volver a la pestaña con un grupo abierto, la animación de entrada de la vista (Laca/Perla) movía la vista y la
+     página del grupo (fixed) quedaba metida en ella: debajo del encabezado corrido y con la portada asomando a la izquierda.
+     Con un grupo abierto la vista no se anima, así la página del grupo siempre tapa toda la pantalla. */
+  #main.ajOn #v-ajustes,#main.ajOn #v-ajustes.view{animation:none!important;transform:none!important;filter:none!important}
+  /* Avisos («Guardado ✓»…) arriba, bajo la hora del celular: ya no tapan la fila que se está editando en una hoja */
+  :root .toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-16px);z-index:99}
+  :root .toast.on{transform:translate(-50%,0)}
+}
