@@ -433,7 +433,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
 <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1670659898178288&ev=PageView&noscript=1"/></noscript>
 <!-- End Meta Pixel -->
 <link rel="stylesheet" href="premium.css?v=2">
-<link rel="stylesheet" href="ios.css?v=3">
+<link rel="stylesheet" href="ios.css?v=4">
 </head>
 <body>
 
@@ -894,7 +894,7 @@ function pagoOk(){if(!PAGO_OK)return;PAGO_OK=false;try{window.fbq&&fbq("track","
    render() directo (al tocar algo) sigue siendo inmediato y cancela el pendiente. */
 var RQ=0;function renderSoon(){if(!RQ)RQ=requestAnimationFrame(function(){RQ=0;render()})}
 function start(fresh){var uid=BID,first=true;
-  UNS.push(db.doc("biz/"+uid).onSnapshot(function(d){B=d.data()||B;syncPub();if(first){first=false;setTimeout(pushRefresh,2500);show(subValid()?"main":"pay");if(fresh){setTimeout(function(){openSet("welcome")},600)}else setTimeout(function(){if(typeof newsAuto==="function")newsAuto()},1800)}renderSoon()},dbErr));
+  UNS.push(db.doc("biz/"+uid).onSnapshot(function(d){B=d.data()||B;syncPub();if(first){first=false;setTimeout(pushRefresh,2500);show(subValid()?"main":"pay");setTimeout(function(){document.documentElement.classList.add("ya")},600);if(fresh){setTimeout(function(){openSet("welcome")},600)}else setTimeout(function(){if(typeof newsAuto==="function")newsAuto()},1800)}renderSoon()},dbErr));
   UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();if(B)show(subValid()?"main":"pay");renderSoon()},dbErr));
   UNS.push(db.collection("biz/"+uid+"/jobs").onSnapshot(function(s){var seen0=window.__jobsSeen;if(seen0){s.docChanges().forEach(function(c){var x=c.doc.data();if(c.type==="added"&&x.web&&!seen0[c.doc.id]&&Math.abs(Date.now()-(+x.at||0))<10*60e3)appBeep("📅 Nueva reserva: "+(x.cli||"un cliente"))})}window.__jobsSeen=window.__jobsSeen||{};s.docs.forEach(function(d){window.__jobsSeen[d.id]=1});JOBS=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});renderSoon();
     var cq=(location.search.match(/[?&]cita=([\w-]+)/)||[])[1];if(cq){var cj=JOBS.filter(function(x){return x._id===cq})[0];if(cj){try{history.replaceState(null,"",location.pathname)}catch(e){}setTimeout(function(){openJob(cj)},300)}}},dbErr));
@@ -1054,13 +1054,13 @@ $("today").onclick=function(){SEL=ymd(new Date());renderAg()};
 $("fab").onclick=function(){openJob(null,VIEW==="agenda"?{date:SEL}:{})};
 
 /* ---------- HOJA ---------- */
-/* Al cerrar, la hoja deja de contar como abierta EN EL ACTO (sin "on", sin tocarse ni enfocarse: inert) y solo se ve bajar ~.3 s (clase "off", ios.css).
+/* Al cerrar, la hoja deja de contar como abierta EN EL ACTO (sin "on", sin tocarse ni enfocarse: inert) y solo se ve bajar ~.24 s (clase "off", ios.css; el tiempo de abajo es un poco más que eso).
    Abrir otra mientras baja cancela la salida. Con «reducir movimiento» se cierra de una, como antes. */
 var shOffT=0;
 function shOffEnd(){clearTimeout(shOffT);shOffT=0;var s=$("sh");s.classList.remove("off");if(s.inert)s.inert=false}
 function sheet(h,onOpen){shOffEnd();$("shC").innerHTML=h;$("sh").classList.add("on");document.body.style.overflow="hidden";if(onOpen)onOpen();if(!(history.state&&history.state.sh))history.pushState({sh:1},"")}
 function closeSheet(fromPop){fromPop=fromPop===true;var s=$("sh");if(!s.classList.contains("on"))return;s.classList.remove("on");document.body.style.overflow="";
-  if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){s.inert=true;s.classList.add("off");clearTimeout(shOffT);shOffT=setTimeout(shOffEnd,340)}
+  if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){s.inert=true;s.classList.add("off");clearTimeout(shOffT);shOffT=setTimeout(shOffEnd,260)}
   if(!fromPop&&history.state&&history.state.sh)history.back()}
 $("shBd").onclick=function(){closeSheet()};
 window.addEventListener("popstate",function(){closeSheet(true)});
@@ -1259,9 +1259,10 @@ function renderHero(){var t=ymd(new Date()),n=new Date(),nowM=n.getHours()*60+n.
     $("hfNew").onclick=function(){$("fab").click()};$("hfCli").onclick=function(){go("clientes")};$("hfLink").onclick=function(){share()};
     if($("hNotes"))$("hNotes").onclick=function(){go("clientes")};
     return}
+  var hb0=$("hb"),hw0=hb0&&hb0.style.width||"";/* la barra arranca donde estaba (no vuelve a crecer desde 0 en cada dibujo) */
   $("hero").innerHTML='<div class="hero fade"><div class="hg">'+DN[n.getDay()].replace(/^./,function(c){return c.toUpperCase()})+" "+n.getDate()+" de "+MN[n.getMonth()]+'</div><div class="hn">'+line+'</div><div class="hc">'+big+'</div>'+(sub?'<div class="hs">'+sub+'</div>':'')
    +(nx&&locOf(nx)?mapThumb(locOf(nx),true):'')
-   +(T.length?'<div class="hbar"><i id="hb"></i></div><div class="hs">'+done+' de '+T.length+' atendidas · '+crc(money)+'</div>':'')
+   +(T.length?'<div class="hbar"><i id="hb"'+(hw0?' style="width:'+hw0+'"':'')+'></i></div><div class="hs">'+done+' de '+T.length+' atendidas · '+crc(money)+'</div>':'')
    +(due?'<button class="hnote" id="hNotes">📌 '+due+(due===1?" recordatorio pendiente":" recordatorios pendientes")+'</button>':'')
    +((nx&&(locOf(nx)||(B.home&&nx.tel)))||ru?'<div class="hrow">'+(nx&&locOf(nx)?'<a target="_blank" rel="noopener" href="'+esc(gmaps(locOf(nx)))+'">📍 Cómo llegar</a>':'')+(B.home&&nx&&nx.tel?'<a target="_blank" rel="noopener" href="'+esc(waUrl(nx.tel,msgFor("go",nx)))+'">🚗 Voy en camino</a>':'')+(B.home&&nx&&nx.tel&&!locOf(nx)?'<a target="_blank" rel="noopener" href="'+esc(waUrl(nx.tel,msgFor("loc",nx)))+'">📍 Pedir ubicación</a>':'')+(ru?'<a target="_blank" rel="noopener" href="'+esc(ru)+'">🗺️ Ruta del día</a>':'')+(ru2&&nStops>=3?'<a target="_blank" rel="noopener" href="'+esc(ru2)+'">⚡ Ruta más corta</a>':'')+'</div>':'')+'</div>';
   var hb=$("hb");if(hb)requestAnimationFrame(function(){requestAnimationFrame(function(){hb.style.width=(T.length?done/T.length*100:0)+"%"})});

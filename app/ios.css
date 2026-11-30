@@ -570,3 +570,37 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 :root .apTabs .chip{width:100%;min-width:0;margin:0;justify-content:center;text-align:center;padding-left:6px;padding-right:6px;white-space:nowrap}
 /* Toques cómodos: «✏️ Editar» de Tus atajos e «Iniciar» de Primeros pasos medían 36 px (mínimo 40) */
 @media (max-width:1023px){:root #favBar .fe,:root .onb .tk button{min-height:40px}}
+
+/* === rendimiento === (29 nov 2026)
+   Medido en celular emulado y en los videos del dueño: lo que hacía esperar eran las animaciones, no el código.
+   Mismo movimiento tipo iPhone, más corto. Solo se cambian DURACIONES y RETRASOS (y dos blur): los fundidos de
+   «reducir movimiento» (con !important, arriba) siguen mandando. Todo lo de rendimiento va en este bloque. */
+@media (max-width:1023px){
+  /* hojas: suben en .34 s y bajan en .24 s (index.html quita "off" a los 260 ms) */
+  :root .sheet .pn{animation-duration:.34s}
+  :root .sheet .bd{animation-duration:.24s}
+  :root .sheet.off .pn,:root .sheet.off .bd{animation-duration:.24s}
+  /* grupos de Ajustes: entran en .32 s y vuelven en .26 s; la portada acompaña con los mismos tiempos */
+  :root .ajPg{transition-duration:.26s}
+  :root .ajPg.on{transition-duration:.32s}
+  #main .top,#main #trial,#v-ajustes>:not(.ajPg){transition-duration:.26s}
+  #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transition-duration:.32s}
+  /* fondo de foto propia: el vidrio de la página del grupo cubre toda la pantalla; con 12 px casi no se nota la diferencia y cuesta menos */
+  html.hasbg .ajPg{-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2)}
+}
+/* aviso de abajo */
+:root .toast{transition-duration:.3s,.25s}
+/* botones redondos de arriba en Laca y Perla (sobre la foto): vidrio de 12 px */
+html.tm-prem .ib{-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4)}
+/* lo que ya estaba en pantalla no vuelve a aparecer con fundido en cada dibujo: solo la primera vez
+   (index.html pone "ya" en <html> poco después de mostrar la agenda) */
+html.ya .jc.fade,html.ya .hero.fade,html.ya .onb.fade,html.ya .empty.fade{animation:none}
+/* Laca y Perla: cambio de pestaña y entrada en cascada más cortos (máximo .12 s de retraso) */
+html.tm-prem .view{animation-duration:.12s}
+html.tm-prem.p-in #main .top,html.tm-prem.p-in #main .view>*,html.tm-prem.p-in .agA>*,html.tm-prem.p-in .agB>*,html.tm-prem.p-in .agC>*{animation-duration:.36s}
+html.tm-prem.p-in #main .view>:nth-child(2),html.tm-prem.p-in .agA>:nth-child(2),html.tm-prem.p-in .agB>:nth-child(2){animation-delay:.03s}
+html.tm-prem.p-in #main .view>:nth-child(3),html.tm-prem.p-in .agA>:nth-child(3),html.tm-prem.p-in .agB>:nth-child(3){animation-delay:.06s}
+html.tm-prem.p-in #main .view>:nth-child(n+4),html.tm-prem.p-in .agB>:nth-child(n+4){animation-delay:.09s}
+html.tm-prem.p-in .agB>*{animation-delay:.06s}html.tm-prem.p-in .agB>:nth-child(n+3){animation-delay:.09s}html.tm-prem.p-in .agC>*{animation-delay:.12s}
+html.tm-prem.p-in nav.tabs,html.tm-prem.p-in .fab{animation-duration:.36s;animation-delay:.1s}
+html.tm-prem.p-in #hero .hero::after{animation-duration:.8s;animation-delay:.12s}
