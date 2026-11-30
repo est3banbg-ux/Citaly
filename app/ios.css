@@ -1,0 +1,606 @@
+/* Citaly · estilo iPhone (estilo oficial de la app del dueño, desde dic 2026).
+   Formas, espacios, movimiento y LETRA son fijos; los temas (Mi apariencia, temas.js) y los premium
+   (Laca y Perla, premium.css) solo cambian COLORES y FONDOS.
+   Va DESPUÉS de premium.css. Reglas de juego:
+   - Colores: solo variables (--bg --card --ink --mute --line --acc --acc2 --accink --soft --ok --warn --bad --sh) o color-mix() de ellas.
+   - Forma (radio, alto, relleno, letra): con ":root" delante para ganarle a ".tm-prem X" de premium.css.
+   - Color/fondo: selector simple, así premium.css (más específico) conserva sus fichas.
+   - Rediseños que cambian dónde va el color (semana, barra de abajo) van con html:not(.tm-prem) para no pisar Laca/Perla.
+   Este archivo no toca ids, textos ni orden: es solo piel. */
+
+:root{--ios-f:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;--ios-e:cubic-bezier(.23,1,.32,1);--ios-s:cubic-bezier(.32,.72,0,1);
+  --ios-fill:color-mix(in srgb,var(--ink) 7%,transparent);--ios-fill2:color-mix(in srgb,var(--ink) 11%,transparent);--ios-sep:color-mix(in srgb,var(--ink) 9%,transparent)}
+/* celulares sin color-mix() (iPhone con iOS menor a 16.2, Chrome menor a 111): sin esto los campos y fichas quedaban sin fondo (invisibles) */
+@supports not (color:color-mix(in srgb,red,blue)){
+  :root{--ios-fill:rgba(128,128,128,.13);--ios-fill2:rgba(128,128,128,.2);--ios-sep:rgba(128,128,128,.22)}
+}
+
+/* ---------- letra: una sola, siempre (ni los temas ni el viejo «Letra» de Mi apariencia la cambian) ---------- */
+html,html body,html *{font-family:var(--ios-f)!important}
+html body{font-size:17px;line-height:1.35;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.01em}
+:root h1{font-size:34px;font-weight:700;letter-spacing:-.6px;line-height:1.12}
+:root h2{font-size:22px;font-weight:700;letter-spacing:-.3px;line-height:1.2}
+:root h3{font-size:17px;font-weight:600;letter-spacing:-.2px}
+:root .card h2{font-size:20px}
+:root .mute.small,:root .small{font-size:14px}
+:root label{font-size:14px;font-weight:600;letter-spacing:0}
+.mute{color:var(--mute)}
+
+/* ---------- toque: respuesta inmediata, solo transform/opacity ---------- */
+:root .btn,:root .chip,:root .set,:root .ib,:root .fch,:root .job,:root .cl,:root .banner,:root .fab,:root nav.tabs button,:root .week button,:root .mgrid button,
+:root .apT,:root .apB,:root .apPm,:root .thb,:root .opl button,:root .typegrid button,:root .icb,:root .nclose,:root .link,:root .fe,:root .hfa button,:root .onb .tk button{
+  transition:transform .16s var(--ios-e),opacity .16s ease-out,background-color .2s ease-out,color .2s ease-out;-webkit-tap-highlight-color:transparent}
+:root .btn:active,:root .chip:active,:root .set:active,:root .ib:active,:root .fch:active,:root .job:active,:root .banner:active,:root nav.tabs button:active,:root .week button:active,:root .mgrid button:active,
+:root .apT:active,:root .apB:active,:root .apPm:active,:root .thb:active,:root .opl button:active,:root .typegrid button:active,:root .icb:active,:root .nclose:active,:root .fe:active,:root .hfa button:active,:root .onb .tk button:active{transform:scale(.97)}
+:root .cl:active{opacity:.7}
+:root .fab:active{transform:scale(.94)}
+/* hover solo con mouse de verdad */
+:root .thb:hover,:root .fab:hover{transform:none}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{filter:brightness(1.05)}
+  .set:hover,.cl:hover{background-color:color-mix(in srgb,var(--ink) 4%,transparent)}
+  .chip:hover{background-color:var(--ios-fill2)}
+}
+
+/* ---------- tarjetas: 24px, sin borde ni sombra pesada ---------- */
+:root .card,:root .stat,:root .jc,:root .ibar,:root .pcard,:root .zc{border-radius:24px}
+.card,.stat,.jc,.ibar{border:0;box-shadow:none}
+:root .card{padding:16px;margin-bottom:14px}
+:root .card[style*="padding:4px 14px"]{padding:0 0 0 16px!important}
+html.glass .card{border:0}
+
+/* filas agrupadas (lista "inset") con separador corrido desde la izquierda */
+:root .set{position:relative;min-height:56px;padding:10px 16px 10px 0;gap:12px;border:0;color:var(--mute);font-size:20px;line-height:1;border-radius:0;background:none}
+:root .set:last-child{border:0}
+:root .set::after{content:"";position:absolute;left:44px;right:0;bottom:0;height:1px;background:var(--ios-sep);pointer-events:none}
+:root .set:last-child::after,:root .card>.set:last-child::after{display:none}
+:root .set .ic{width:32px;height:32px;border-radius:10px;font-size:17px;background:var(--soft);flex:none}
+:root .set .m{color:var(--ink);line-height:1.25;min-width:0}
+:root .set .m b{font-size:17px;font-weight:400;letter-spacing:-.2px}
+:root .set .m span{font-size:14px;color:var(--mute);display:block;margin-top:1px}
+:root .set .m span.lk{display:inline-block;margin-top:0;font-size:11px;font-weight:700}
+:root .set .npill{font-size:11px;font-weight:700}
+:root .set .fv{font-size:18px;padding:13px 8px;margin:-10px -4px -10px 0;border-radius:12px}
+/* la tarjeta del link: la fila de la web va sin separador */
+:root #wLnk{padding:12px 16px 4px 0;min-height:56px}
+:root #wLnk::after{display:none}
+
+/* ---------- botones ---------- */
+:root .btn{min-height:52px;border-radius:18px;font-size:17px;font-weight:600;padding:0 18px;line-height:1.2;letter-spacing:-.2px}
+:root .btn.big{min-height:56px;font-size:17px;border-radius:18px}
+:root .btn.sm{min-height:44px;border-radius:22px;padding:0 16px;font-size:15px;font-weight:600}
+:root #cdBox .btn{padding-top:12px;padding-bottom:12px}
+.btn.ghost{border:0;background:var(--ios-fill);color:var(--ink)}
+.btn.danger{border:0;background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+:root .btn.gbtn{border:0;background:var(--ios-fill);color:var(--ink)}
+:root .link{min-height:44px;font-size:15px;font-weight:600;padding:0 2px}
+:root .acts{gap:10px;margin-top:16px}
+
+/* ---------- campos: 44px, rellenos, sin borde duro, foco con el acento ---------- */
+:root input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),:root select,:root textarea{
+  min-height:44px;border-radius:14px;border:1.5px solid transparent;background-color:var(--ios-fill);font-size:17px;padding:10px 14px;color:var(--ink);transition:box-shadow .16s ease-out,border-color .16s ease-out}
+:root textarea{min-height:88px}
+:root input:focus,:root select:focus,:root textarea:focus{outline:none;border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 40%,transparent)}
+:root .bad,:root .bad:focus{border-color:var(--bad)!important}
+:root input[type=color]{min-height:44px;border-radius:14px;border:0;background:var(--ios-fill)}
+:root .slugbox{border:0;border-radius:14px;background:var(--ios-fill);min-height:44px}
+:root .slugbox input{background:transparent;box-shadow:none}
+:root .slugbox:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 40%,transparent)}
+:root .sq input{padding-left:40px}
+:root .sq:before{left:14px;font-size:15px}
+:root .sq{margin-bottom:14px}
+:root .hrow input,:root .svcrow input,:root .zrow input,:root .zt input,:root .zm input,:root .zm select{padding:8px 12px}
+
+/* ---------- interruptor: 51x31, perilla de 27 ---------- */
+:root .toggle{width:51px;height:31px;flex:none}
+:root .toggle span{border-radius:99px;background:var(--ios-fill2);transition:background-color .2s ease-out}
+:root .toggle span:before{width:27px;height:27px;left:2px;top:2px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .22s var(--ios-e)}
+:root .toggle input:checked+span{background:var(--acc)}
+:root .toggle input:checked+span:before{transform:translateX(20px)}
+:root .toggle input:focus-visible+span{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 40%,transparent)}
+
+/* ---------- fichas (chips): píldoras de 44 ---------- */
+:root .chips{gap:8px}
+:root .chip{min-height:44px;border-radius:22px;padding:0 16px;font-size:15px;font-weight:600;border:0;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1.15}
+.chip{background:var(--ios-fill);color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+:root .daychips .chip{width:44px;padding:0}
+:root .zd .chip{min-width:44px;padding:0 10px}
+:root .ntabs .chip{padding:0 12px;font-size:14px}
+.ntabs .chip[aria-selected=true]{background:var(--acc);color:var(--accink)}
+:root .reg .chips .chip{font-size:15px;padding:0 14px}
+:root .svcpick .chip{padding:8px 14px;min-height:44px;height:auto}
+:root .pill{font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px}
+
+/* ---------- encabezado: barra con avatar y botones redondos, debajo el título grande ---------- */
+:root .ib{width:44px;height:44px;border-radius:50%;font-size:18px}
+.ib{border:0;background:var(--card)}
+:root .top .av{border-radius:50%;font-weight:700;font-size:17px}
+:root #hi{font-size:13px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--mute)}
+:root .top h1{font-size:34px;font-weight:700;letter-spacing:-.6px;line-height:1.12}
+/* nombre del negocio: SIEMPRE un renglón; la letra la achica fitBn() (index.html) hasta 22 px y si no cabe, «…» */
+:root .top h1#bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
+@media (max-width:899px){
+  :root .top{display:grid;grid-template-columns:44px minmax(0,1fr) repeat(4,44px);grid-template-rows:auto auto;column-gap:8px;row-gap:12px;align-items:center;margin:0 0 18px}
+  :root .top .av{grid-row:1;grid-column:1;width:44px;height:44px;margin:0}
+  :root .top>div[style*="flex:1"]{grid-row:2;grid-column:1/-1;padding:0}
+  :root .top #srTop{grid-row:1;grid-column:3}:root .top #aiTop{grid-row:1;grid-column:4}:root .top #newsTop{grid-row:1;grid-column:5}:root .top #shareTop{grid-row:1;grid-column:6}
+  :root .top h1{white-space:normal;overflow-wrap:anywhere;font-size:34px;padding-bottom:0}
+  :root .top h1#bn{white-space:nowrap;overflow-wrap:normal}
+  :root .top .ib{width:44px;height:44px;border-radius:50%;font-size:18px}
+}
+:root .nd{top:7px;right:7px;width:10px;height:10px}
+
+/* ---------- avisos y franjas ---------- */
+:root .banner{border-radius:24px;padding:12px 16px;min-height:56px;font-size:15px;line-height:1.3;gap:12px;margin-bottom:14px}
+.banner{border:0}
+:root .banner.hot{border:0}
+:root .pbn{border:0}
+:root .pbtns{gap:8px}
+:root .ibar{padding:12px 12px 12px 16px;margin:0 0 14px}
+:root .ibar button.go{min-height:44px;border-radius:22px;padding:0 16px;font-size:15px;font-weight:600}
+:root .ibar button.x{min-width:44px;min-height:44px}
+:root .qd{font-size:15px;font-weight:500;margin:0 2px 14px}
+:root .qd .qt{font-style:italic}
+:root .warnbox{border-radius:14px;font-size:14px;padding:10px 14px}
+:root .sum{border-radius:14px;min-height:52px;padding:0 16px;font-size:17px}
+:root .linkbox{border-radius:14px;padding:12px 14px;font-size:16px;font-weight:600;margin:8px 0 12px}
+:root .between h2,:root .nhd h2{margin:0}
+
+/* ---------- Agenda: tarjeta de hoy ---------- */
+:root .hero{border-radius:28px;padding:20px;margin-bottom:16px;box-shadow:0 22px 36px -24px color-mix(in srgb,var(--acc) 90%,transparent)}
+:root .hero::after{animation:none;opacity:0}
+:root .hg{font-size:14px;font-weight:500}
+:root .hn{font-size:17px;font-weight:600;line-height:1.25;margin:6px 0 2px}
+:root .hc{font-size:34px;font-weight:700;letter-spacing:-.8px;line-height:1.08}
+:root .hs{font-size:15px}
+:root .hbar{height:8px;margin:14px 0 8px}
+:root .hrow a,:root .hnote{min-height:44px;display:inline-flex;align-items:center;border-radius:14px;padding:0 14px;font-size:15px;font-weight:600}
+:root .hnote{display:flex;justify-content:center}
+/* Tarjeta «Próxima» (29 nov): Cómo llegar / Voy en camino / Ruta… dos por renglón y del mismo ancho (antes uno debajo
+   del otro, cada uno de su tamaño). En Laca y Perla la tarjeta es clara/vidrio: los botones toman los colores del tema
+   (en Perla eran texto blanco sobre blanco: no se veían). */
+:root #hero .hrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+:root #hero .hrow a{justify-content:center;text-align:center;line-height:1.2;padding:6px 10px;gap:6px;min-width:0;overflow-wrap:break-word}
+:root #hero .hrow a:last-child:nth-child(odd){grid-column:1/-1}
+.tm-prem #hero .hrow a,.tm-prem #hero .hnote{background:var(--ios-fill);border-color:transparent;color:var(--ink)}
+:root .hfree{padding:20px}
+:root .hpill{font-size:13px;font-weight:600}
+:root .hbadge{border-radius:14px}
+:root .hfn{font-size:15px;font-weight:600}
+:root .hfc{font-size:34px;font-weight:700;letter-spacing:-.8px;line-height:1.08}
+:root .hfs{font-size:15px}
+:root .hfst span{border-radius:12px;font-size:13px}
+:root .hfa{gap:8px}
+:root .hfa button{min-height:44px;border-radius:14px;font-size:15px;font-weight:600;padding:0 8px}
+:root .onb{border-radius:28px;padding:18px}
+:root .onb h2{font-size:20px}
+:root .onb .tk{border-radius:16px;min-height:56px}
+:root .onb .tk button{min-height:36px;border-radius:18px;font-size:14px;font-weight:600}
+:root .onb .more{min-height:44px;font-size:14px;font-weight:600}
+:root .onb .x{min-width:44px;min-height:44px}
+:root .qa{gap:8px}
+
+/* semana: tarjeta con días en círculo */
+:root .nav2{margin-bottom:10px}
+:root .nav2 b{font-size:15px;font-weight:600}
+html:not(.tm-prem) .week{background:var(--card);border-radius:24px;padding:10px 6px;gap:0;margin-bottom:14px}
+html:not(.tm-prem) .week button{border:0;background:none;border-radius:16px;padding:4px 0 10px;font-size:12px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px}
+html:not(.tm-prem) .week button b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;margin:0;font-size:17px;font-weight:600;color:var(--ink)}
+html:not(.tm-prem) .week button.today b{color:var(--acc)}
+html:not(.tm-prem) .week button[aria-pressed=true]{background:none;color:var(--mute)}
+html:not(.tm-prem) .week button[aria-pressed=true] b{background:var(--acc);color:var(--accink)}
+html:not(.tm-prem) .week button i{bottom:3px}
+html:not(.tm-prem) .week button em{top:-2px;right:2px}
+html.glass:not(.tm-prem) .week{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+:root .tm-prem .week{border-radius:24px}
+:root .mtg{min-height:52px}
+:root .mgrid button{border-radius:12px;min-height:46px;border:0;background:var(--ios-fill)}
+.mgrid button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.mgrid button.today{box-shadow:inset 0 0 0 2px var(--acc)}
+@media (min-width:1024px){#mgW:not([hidden]){border:0;border-radius:24px}}
+
+/* citas */
+:root .jc{margin-bottom:10px;overflow:hidden}
+:root .job{border-radius:24px;padding:14px 16px;gap:12px;margin-bottom:10px}
+.job{border:0;box-shadow:none}
+:root .jc .job{border-radius:0;margin:0}
+:root .job .t{min-width:62px;font-size:17px;font-weight:600;letter-spacing:-.3px;padding-right:12px}
+:root .job .t small{font-size:13px;font-weight:500}
+:root .job .m b{font-size:17px;font-weight:600;letter-spacing:-.2px}
+:root .job .m span{font-size:14px}
+:root .job .r{font-size:16px;font-weight:600}
+:root .jc .ja{gap:8px;padding:0 16px 14px}
+:root .jc .ja .btn,:root .jc .ja select{min-height:44px;border-radius:22px;padding:0 14px;font-size:15px;font-weight:600}
+.jc .ja select{border:0;background:var(--ios-fill)}
+/* Acciones de la cita (29 nov): cuadrícula ordenada en TODOS los temas, nunca una fila que hay que deslizar de lado
+   (Laca y Perla la hacían deslizable y los demás temas dejaban botones sueltos de distinto ancho). En el celular van
+   dos por renglón, del mismo ancho y 44 px de alto; primero Confirmar/Recordar (a lo ancho) y el estado; el texto largo
+   baja de renglón en vez de cortarse. En la compu caben más por renglón. */
+:root .jc .ja{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible;-webkit-mask-image:none;mask-image:none}
+:root .jc .ja::after{content:none}
+:root .jc .ja .btn,:root .jc .ja select{width:100%;min-width:0;margin:0}
+:root .jc .ja .btn{white-space:normal;text-align:center;line-height:1.2;padding:6px 12px;overflow-wrap:break-word}
+:root .jc .ja .btn.wa{order:-2}
+:root .jc .ja select{order:-1;text-overflow:ellipsis;padding:0 6px 0 14px}
+@media (max-width:699px){
+  :root .jc .ja{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root .jc .ja .btn.wa{grid-column:1/-1}
+  /* «Borrar» (siempre el último) ocupa el renglón entero si quedaría solo */
+  :root .jc .ja:has(>.wa)>[data-dl]:nth-child(even),:root .jc .ja:not(:has(>.wa))>[data-dl]:nth-child(odd){grid-column:1/-1}
+}
+/* por confirmar: se marca con un aro (ya no hay borde) */
+html:not(.tm-prem) .jc.st-Por\ confirmar{box-shadow:inset 0 0 0 2px var(--bad)}
+html:not(.tm-prem) .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2px var(--acc2)}
+:root .empty{padding:32px 12px;font-size:15px}
+:root .sres small.d{font-size:13px}
+:root .cpk button{border:0;background:var(--ios-fill);border-radius:14px;min-height:52px;font-size:15px}
+:root .fxr{min-height:56px;border-top-color:var(--ios-sep)}
+
+/* ---------- Clientes ---------- */
+:root .cl{position:relative;min-height:64px;padding:10px 16px 10px 0;gap:12px;border:0}
+:root .cl::after{content:"";position:absolute;left:52px;right:0;bottom:0;height:1px;background:var(--ios-sep)}
+:root .cl:last-child::after{display:none}
+:root .cl .ini{width:40px;height:40px;border-radius:50%;font-size:16px;font-weight:600}
+:root .cl .m b{font-size:17px;font-weight:600;letter-spacing:-.2px}
+:root .cl .m span{font-size:14px}
+:root #cList[style]{padding:0 0 0 16px!important;margin-top:14px!important}
+:root #cq{margin-bottom:4px}
+:root .nt{min-height:56px;padding:10px 0;border-bottom-color:var(--ios-sep)}
+:root .nt .ck{border-radius:8px}
+
+/* ---------- Números ---------- */
+:root .wnav{margin-bottom:14px}
+:root .wnav b{font-size:17px;font-weight:600;letter-spacing:-.2px}
+:root .stats{gap:8px;margin-bottom:14px}
+:root .stat{padding:14px 16px;min-height:96px;display:flex;flex-direction:column;gap:3px}
+:root .stat span{font-size:14px;font-weight:500}
+:root .stat b{font-size:22px;font-weight:700;letter-spacing:-.3px;margin-top:0}
+:root .stat em{font-size:13px;font-weight:600}
+:root .stat.big{border-radius:28px;padding:20px;box-shadow:0 22px 36px -24px color-mix(in srgb,var(--acc) 90%,transparent)}
+:root .stat.big b{font-size:44px;letter-spacing:-1.2px;line-height:1;margin-top:4px}
+:root .goal .gp{font-size:22px;font-weight:700}
+:root .ins div{border-radius:14px;padding:10px 12px;font-size:15px}
+:root .bars{gap:3px}
+:root .bars i{border-radius:4px 4px 2px 2px}
+:root .sb{height:8px;border-radius:99px}
+:root .sb i{border-radius:99px}
+:root .src{font-size:16px}
+:root .li{min-height:48px;font-size:16px;border-bottom-color:var(--ios-sep)}
+
+/* ---------- Ajustes: atajos ---------- */
+:root .fbh h2,:root .fbh h3{margin:0}
+:root .fe{min-height:36px;border-radius:18px;padding:0 14px;font-size:14px;font-weight:600}
+:root .fch{min-height:44px;border-radius:22px;padding:0 16px;font-size:15px;font-weight:600;gap:8px;border:0;box-shadow:none}
+:root .fvr{min-height:56px;border-bottom-color:var(--ios-sep)}
+:root .fvr .ic{width:32px;height:32px;border-radius:10px}
+:root .fva button{min-width:44px;height:44px;border-radius:14px;border:0;background:var(--ios-fill)}
+:root .fva .ad{border:0;background:var(--soft)}
+
+/* ---------- Mi apariencia y otras grillas de opciones ---------- */
+:root .apH{font-size:20px;font-weight:700;margin:22px 0 10px}
+:root .apT,:root .thb{border-radius:16px;min-height:60px;padding:10px 12px}
+:root .apT b,:root .thb b{font-size:15px;font-weight:600}
+:root .apT small,:root .thb small{font-size:12px}
+:root .apB{border-radius:16px}
+:root .apB span{font-size:12px;font-weight:600}
+:root .apPm{border-radius:20px}
+:root .apPm b{font-size:17px;font-weight:700;letter-spacing:-.3px}
+:root .apPm .lk{font-size:11px;font-weight:700}
+:root .apR{border:0;background:var(--ios-fill);border-radius:16px;min-height:56px;padding:10px 16px;margin-top:14px}
+:root .apR b{font-size:17px;font-weight:400}
+:root .apR small{font-size:14px}
+:root .apS{font-size:15px}
+:root .apA{width:44px;height:44px}
+:root .opl{gap:10px}
+:root .opl button{border-radius:18px;min-height:60px;padding:12px 16px}
+:root .opl .om b{font-size:17px;font-weight:600}
+:root .opl .om span{font-size:14px}
+:root .typegrid button{border-radius:16px;min-height:56px;font-size:15px}
+:root .icb{border:0;border-radius:14px}
+:root .icpk{border-radius:16px}
+:root .pcard{padding:16px;border-width:2px}
+:root .pcard .pp{font-size:30px;font-weight:700;letter-spacing:-.6px}
+:root .pcard .pp small{font-size:14px;font-weight:600}
+:root .plist{font-size:15px}
+:root .cvBig{border-radius:20px}
+:root .cvL button{border-radius:14px}
+:root .mapc{border-radius:16px;border:0}
+:root .zcat{border-radius:16px;border:0;background:var(--ios-fill);padding:10px 14px}
+:root .zc{border:0;background:var(--ios-fill)}
+:root .hpq{border-radius:18px 18px 6px 18px;font-size:16px;padding:10px 14px}
+:root .hpa{border-radius:18px 18px 18px 6px;font-size:16px;padding:10px 14px}
+:root .ngh{font-size:13px;font-weight:600;letter-spacing:.3px}
+:root .nw{border-bottom-color:var(--ios-sep)}
+:root .nw .ic{border-radius:10px;width:36px;height:36px}
+:root .nw b{font-size:16px}
+:root .nw p{font-size:14px}
+:root .nst{font-size:11px;font-weight:700}
+:root .nclose{width:44px;height:44px;font-size:16px;background:var(--ios-fill)}
+:root .npill{font-size:11px;font-weight:700}
+:root .steps i{height:6px;border-radius:99px}
+:root .logoup .lg{border-radius:18px}
+:root .swatches button{width:44px;height:44px}
+:root .or{font-size:14px}
+
+/* ---------- hojas: suben como en iPhone ---------- */
+:root .sheet .bd{background:color-mix(in srgb,#000 40%,transparent);animation:iosFade .3s ease-out both}
+:root .sheet .pn{border-radius:38px 38px 0 0;padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px));animation:iosUp .5s var(--ios-s) both;box-shadow:0 -20px 50px -20px color-mix(in srgb,#000 40%,transparent);border:0}
+:root .sheet .grab{width:36px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--mute) 45%,transparent);margin:0 auto 14px;opacity:1}
+:root .sheet h2{font-size:22px;font-weight:700;letter-spacing:-.3px}
+:root .nhd{top:-8px;padding:8px 0 6px}
+/* al cerrar: baja y se apaga el fondo (~.3 s); ya no cuenta como abierta (index.html le quita "on" y la deja inert) */
+:root .sheet.off{display:block;pointer-events:none}
+:root .sheet.off .bd{animation:iosFadeOut .3s ease-out both}
+:root .sheet.off .pn{animation:iosDown .3s var(--ios-s) both}
+@keyframes iosDown{from{transform:none}to{transform:translateY(100%)}}
+@keyframes iosFadeOut{from{opacity:1}to{opacity:0}}
+@keyframes iosPopOut{from{opacity:1;transform:translate(-50%,-50%)}to{opacity:0;transform:translate(-50%,-48%) scale(.97)}}
+@keyframes iosUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes iosFade{from{opacity:0}to{opacity:1}}
+@keyframes iosPop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media (min-width:1024px){
+  :root .sheet .pn{border-radius:28px;padding:22px 26px 26px;animation:iosPop .3s var(--ios-e) both}
+  :root .sheet.off .pn{animation:iosPopOut .2s ease-in both}
+  :root .sheet.off .bd{animation:iosFadeOut .2s ease-in both}
+}
+
+/* ---------- avisos flotantes ---------- */
+:root .toast{min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:23px;padding:10px 18px;font-size:15px;font-weight:600;
+  transition:transform .45s var(--ios-e),opacity .25s ease-out;box-shadow:0 10px 30px -12px color-mix(in srgb,#000 45%,transparent)}
+:root .toast .ub{min-height:36px;font-size:15px;font-weight:700}
+:root .nban{border:0;border-radius:24px;padding:8px 8px 8px 16px;min-height:60px;background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);
+  box-shadow:0 10px 30px -12px color-mix(in srgb,var(--ink) 35%,transparent);transition:transform .45s var(--ios-e),opacity .25s ease-out}
+:root .nban .nbt{font-size:15px}
+:root .nban .nbv{min-height:44px;border-radius:22px;padding:0 18px;font-size:15px;font-weight:600}
+:root .nban .nbx{width:44px;height:44px}
+
+/* ---------- buscador global (Ctrl K) ---------- */
+:root .srch .spn{border:0;border-radius:24px}
+:root .srch .sin{border-bottom-color:var(--ios-sep);min-height:56px}
+:root .srch .si{border-radius:14px;min-height:56px}
+:root .srch .si .ic{width:32px;height:32px;border-radius:10px;font-size:17px}
+:root .srch .si b{font-size:17px;font-weight:400}
+:root .srch .si .m span{font-size:14px}
+
+/* ---------- barra de abajo: cápsula de vidrio flotante + botón redondo «Nueva cita» ---------- */
+@media (max-width:1023px){
+  :root #main .wrap{padding-bottom:130px}
+  :root #v-agenda{padding-bottom:20px}
+  :root nav.tabs{left:16px;right:90px;bottom:calc(20px + env(safe-area-inset-bottom,0px));height:64px;padding:4px;border-radius:32px;max-width:none;margin:0;border:1px solid color-mix(in srgb,var(--card) 70%,transparent);
+    -webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:0 10px 30px -12px color-mix(in srgb,var(--ink) 35%,transparent);transition:right .32s var(--ios-e)}
+  nav.tabs{background:color-mix(in srgb,var(--card) 74%,transparent)}
+  :root .fab[hidden]+nav.tabs{right:16px}
+  :root nav.tabs>div{max-width:none;height:100%;gap:0}
+  :root nav.tabs button{height:100%;padding:0;border-radius:28px;font-size:11px;font-weight:500;gap:2px;justify-content:center}
+  :root nav.tabs button svg{width:24px;height:24px}
+  :root nav.tabs button[aria-current=page]{font-weight:600}
+  nav.tabs button[aria-current=page]{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+  :root nav.tabs .badge{top:4px;left:calc(50% + 6px);font-size:10px;font-weight:700}
+  :root .fab{right:16px;left:auto;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:64px;height:64px;padding:0;border-radius:50%;font-size:0;gap:0;justify-content:center;z-index:31;
+    box-shadow:0 12px 24px -10px color-mix(in srgb,var(--acc) 90%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 35%,transparent);transition:transform .16s var(--ios-e)}
+  .fab{background:var(--acc);color:var(--accink)}
+  :root .fab>span{font-size:34px!important;font-weight:400;line-height:1!important;margin-top:-3px}
+  :root .nban{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+  :root .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+  /* premium: la cápsula toma el color de su tema */
+  :root .tm-prem nav.tabs{border-color:var(--p-edge)}
+  :root .tm-prem .fab{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+/* compu: barra lateral de siempre, con la letra y las formas nuevas */
+@media (min-width:1024px){
+  :root nav.tabs button{border-radius:14px;font-size:15px;font-weight:600;min-height:44px}
+  :root nav.tabs:before{font-size:26px;font-weight:800;letter-spacing:-.6px}
+  :root nav.tabs .sQ{border:0;background:var(--ios-fill);border-radius:14px;min-height:44px;font-size:15px}
+  :root nav.tabs .side .sbtn{min-height:44px;font-size:15px;border-radius:14px}
+  :root .fab{border-radius:18px;min-height:52px;font-size:17px;font-weight:600}
+  :root .card[style*="padding:4px 14px"]{padding:4px 14px!important}
+  :root #cList[style]{padding:4px 14px!important}
+  /* Ajustes en fichas (compu): las fichas no llevan separador */
+  #v-ajustes>.card:nth-child(3) .set::after{display:none}
+  :root #v-ajustes>.card:nth-child(3) .set{border:0;border-radius:20px;padding:16px;font-size:0;box-shadow:none}
+  :root #v-ajustes>.card:nth-child(3) .set:hover{border:0}
+  :root .set{padding:10px 12px}
+  :root .set::after{left:56px}
+}
+
+/* ---------- movimiento reducido: se quedan los fundidos, se va el desplazamiento ---------- */
+@media (prefers-reduced-motion:reduce){
+  :root .sheet .pn{animation:iosFade .2s ease-out both!important}
+  :root .sheet .bd{animation:iosFade .2s ease-out both!important}
+  :root .sheet.off{display:none!important}
+  :root .toast,:root .nban{transition:opacity .2s ease-out!important}
+  :root .toast{transform:translate(-50%,0)}
+  :root .nban{transform:none}
+  :root .btn:active,:root .chip:active,:root .set:active,:root .ib:active,:root .fch:active,:root .job:active,:root .fab:active,:root nav.tabs button:active{transform:none}
+}
+@media (prefers-reduced-motion:reduce) and (min-width:1024px){
+  :root .sheet .pn{transform:translate(-50%,-50%)}
+}
+
+/* ---------- arreglos puntuales ---------- */
+/* Horario: cada día en un renglón (día, abre, cierra). La clase .hrow de la tarjeta de hoy la volvía columna. */
+:root #shC .hrow{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin:0 0 8px}
+:root #shC .hrow .chip{width:64px;padding:0}
+:root #shC .hrow input{min-width:0;padding:8px 10px}
+/* encabezado de hojas con botón de cerrar: el texto de abajo no se mete debajo */
+:root .nhd+p[style]{margin-top:4px!important}
+:root .apR{color:var(--ink)}
+:root .apR b{color:var(--ink)}
+:root .apR small{color:var(--mute);font-weight:400}
+html:root h2{font-size:22px;font-weight:700;letter-spacing:-.3px}
+html:root .card h2{font-size:20px}
+html:root .sheet h2{font-size:22px}
+:root .sq input{padding-left:42px!important}
+html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
+/* filas con botón de quitar: la columna mide lo mismo que el botón redondo de 44 */
+:root .zrow{grid-template-columns:minmax(0,1fr) 100px 44px}
+:root .zt{grid-template-columns:minmax(0,1fr) 44px}
+/* en hojas angostas, título y botones chicos bajan de renglón si no caben */
+:root #shC .between{flex-wrap:wrap;row-gap:8px}
+:root #shC .between>.row{flex-wrap:wrap}
+:root .svcrow[style*="112px 38px"]{grid-template-columns:minmax(0,1fr) 104px 44px!important}
+:root .svcrow .x{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+/* Nueva cita / editar cita: con la letra de 17 px «10:30 am · ocupado» no cabía al lado del día en celulares.
+   Día y Hora bajan cada uno a su renglón cuando no caben los dos con holgura (en la compu siguen lado a lado). */
+:root #shC .row:has(>div>#jH){flex-wrap:wrap;row-gap:0}
+:root #shC .row:has(>div>#jH)>div{flex:1 1 230px;min-width:0}
+
+/* =====================================================================
+   Ajustes en 6 grupos (etapa 2): portada con grupos, página por grupo que entra de la derecha y buscador.
+   Las filas son las mismas .set de siempre; aquí solo se ubican y se animan.
+   ===================================================================== */
+:root .ajSq{margin:0 0 14px}
+:root #ajRes{padding:0 0 0 16px}
+:root .ajNo{margin:0;padding:18px 16px 18px 0;font-size:15px;color:var(--mute)}
+#v-ajustes.ajSr>:not(.ajSq):not(.ajRes):not(.ajPg){display:none!important}
+:root .ajR{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px 10px 0;border:0;background:none;text-align:left;cursor:pointer;color:var(--mute);font-size:20px;line-height:1;font-family:inherit;transition:transform .16s var(--ios-e),opacity .16s ease-out}
+:root .ajR::after{content:"";position:absolute;left:44px;right:0;bottom:0;height:1px;background:var(--ios-sep)}
+:root .ajR:last-child::after{display:none}
+:root .ajR:active{transform:scale(.97)}
+:root .ajR .ic{width:32px;height:32px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:17px;flex:none}
+:root .ajR .m{flex:1;min-width:0;color:var(--ink);line-height:1.25}
+:root .ajR .m b{display:block;font-size:17px;font-weight:400;letter-spacing:-.2px}
+:root .ajR .m span{display:block;font-size:14px;color:var(--mute);margin-top:1px}
+:root .ajG{min-height:64px}
+:root .ajG .m b{font-weight:500}
+:root .ajDot{width:9px;height:9px;border-radius:50%;background:var(--acc2);flex:none;margin-right:2px}
+:root .ajDot[hidden]{display:none}
+/* la última fila VISIBLE del grupo no lleva separador (aunque detrás haya filas escondidas por plan) */
+:root .set:not(:has(~ .set:not([hidden])))::after{display:none}
+:root .ajOut{margin-top:4px}
+:root .ajNav{display:flex;align-items:center;min-height:44px;margin:0 0 2px -6px}
+:root .ajBk{min-height:44px;border:0;background:none;padding:0 10px 0 6px;color:var(--acc);font-size:17px;font-weight:400;cursor:pointer;border-radius:12px;font-family:inherit;transition:opacity .16s ease-out}
+:root .ajBk:active{opacity:.55}
+:root .ajT{font-size:34px;font-weight:700;letter-spacing:-.6px;line-height:1.12;margin:0 0 16px}
+:root .ajPg .card{margin-bottom:0}
+
+@media (max-width:1023px){
+  /* página del grupo: cubre la pantalla y entra de la derecha; la barra de abajo queda encima.
+     Cerrada queda fuera de la pantalla, sin toques y con «inert» (lo pone ajustes.js), pero no invisible: así el texto de las filas sigue
+     legible para quien lo lee (pruebas, lectores) igual que antes. */
+  :root .ajPg{position:fixed;inset:0;z-index:25;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg);
+    padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(130px + env(safe-area-inset-bottom,0px));
+    transform:translateX(100%);pointer-events:none;box-shadow:none;transition:transform .38s var(--ios-s),box-shadow .38s ease-out}
+  :root .ajPg.on{transform:none;pointer-events:auto;box-shadow:-24px 0 48px -24px color-mix(in srgb,#000 35%,transparent);transition:transform .5s var(--ios-s),box-shadow .5s ease-out}
+  :root .ajPg>*{max-width:528px;margin-left:auto;margin-right:auto}
+  :root .ajPg>.ajNav{margin-left:auto}
+  html.hasbg .ajPg{background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.2);backdrop-filter:blur(24px) saturate(1.2)}
+  html.tm-prem .ajPg{background:var(--bg)}
+  /* la portada de Ajustes se corre un poco y se apaga mientras entra el grupo */
+  #main .top,#main #trial,#v-ajustes>:not(.ajPg){transition:transform .38s var(--ios-s),opacity .38s ease-out}
+  #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transform:translateX(-30%);opacity:.55;transition:transform .5s var(--ios-s),opacity .5s ease-out}
+}
+@media (max-width:1023px) and (prefers-reduced-motion:reduce){
+  :root .ajPg{opacity:0;transition:opacity .2s ease-out,transform 0s linear .2s!important}
+  :root .ajPg.on{opacity:1;transition:opacity .2s ease-out,transform 0s!important}
+  #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transform:none!important;opacity:1!important}
+}
+/* compu: lista de grupos a la izquierda y el grupo abierto a la derecha */
+@media (min-width:1024px){
+  :root #v-ajustes{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;gap:0 28px;align-items:start}
+  :root #v-ajustes>*,:root #v-ajustes>.card:nth-child(n){grid-column:1;grid-row:auto}
+  :root #v-ajustes>.ajPg{grid-column:2;grid-row:1/-1;display:none}
+  :root #v-ajustes>.ajPg.on{display:block}
+  :root #v-ajustes.ajSr>.ajPg.on{display:block!important}
+  :root .ajNav{display:none}
+  :root .ajT{font-size:28px;margin:4px 0 14px}
+  :root .ajHub .ajG[aria-current]{background:var(--soft);border-radius:14px}
+  :root .ajHub .ajG[aria-current]::after{display:none}
+  :root .ajHub[style]{padding:4px 8px!important}
+  :root .ajPg .card[style]{padding:4px 14px!important}
+}
+
+/* =====================================================================
+   Repaso del 29 nov (videos del celular de Esteban). Solo formas y lugares; los colores salen de las variables del tema.
+   ===================================================================== */
+@media (max-width:1023px){
+  /* Barra de abajo: lo que pasa por debajo y por el hueco bajo la cápsula ya no se lee (antes «Ganancia del día ₡0» se leía
+     debajo de la barra y un «₡» asomaba entre la barra y el «+»). Un velo del color del fondo cubre la franja de abajo. */
+  #main::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(112px + env(safe-area-inset-bottom,0px));z-index:29;pointer-events:none;
+    background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 0%,transparent),color-mix(in srgb,var(--bg) 88%,transparent) 42%,var(--bg) 78%)}
+  html:not(.tm-prem) nav.tabs{background:color-mix(in srgb,var(--card) 88%,transparent)}
+  /* Ajustes: al volver a la pestaña con un grupo abierto, la animación de entrada de la vista (Laca/Perla) movía la vista y la
+     página del grupo (fixed) quedaba metida en ella: debajo del encabezado corrido y con la portada asomando a la izquierda.
+     Con un grupo abierto la vista no se anima, así la página del grupo siempre tapa toda la pantalla. */
+  #main.ajOn #v-ajustes,#main.ajOn #v-ajustes.view{animation:none!important;transform:none!important;filter:none!important}
+  /* Avisos («Guardado ✓»…) arriba, bajo la hora del celular: ya no tapan la fila que se está editando en una hoja */
+  :root .toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-16px);z-index:99}
+  :root .toast.on{transform:translate(-50%,0)}
+}
+/* Encabezado fijo de las hojas (Novedades, Mi apariencia): fondo propio y a lo ancho, para que la lista no se lea por
+   debajo del título ni del ✕ (en temas con vidrio, foto, Laca y Perla era transparente). */
+html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px;
+  background:linear-gradient(var(--card),var(--card)),var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:0 1px 0 var(--ios-sep)}
+@media (min-width:1024px){html:root .sheet .pn .nhd{margin-left:-26px;margin-right:-26px;padding-left:26px;padding-right:26px;top:-22px;padding-top:18px}}
+/* Tus atajos: cuadrícula pareja de dos (antes 7 renglones sueltos que empujaban todo hacia abajo) */
+:root #favBar .fbr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;overflow:visible;padding:2px 0 6px}
+:root #favBar .fch{width:100%;min-width:0;max-width:none;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.2;padding:6px 12px;overflow-wrap:break-word}
+:root #favBar .fch>span{flex:none}
+/* Días de la semana (zonas a domicilio y «Elegir con quién»): los 7 en UN renglón parejo; «Días:» arriba */
+:root .zd:has(>[data-d]){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:center}
+:root .zd:has(>[data-d])>span{grid-column:1/5}
+:root .zd:has(>[data-d])>.chip[data-d]{grid-row:2;min-width:0;width:100%;max-width:44px;justify-self:center;aspect-ratio:1;min-height:40px;padding:0}
+:root .zd:has(>[data-d])>.qp{grid-row:1;grid-column:5/-1;justify-self:end;margin:0}
+/* Tipos de vehículo: el nombre se lee entero; «₡ extra» y ✕ más angostos */
+:root .svcrow[style*="112px 38px"]{grid-template-columns:minmax(0,1fr) 92px 40px!important;gap:6px}
+:root #vh .svcrow input[data-k="n"]{padding-left:12px;padding-right:6px}
+:root #vh .svcrow input[data-k="x"]{padding-left:8px;padding-right:6px;-moz-appearance:textfield}
+:root #vh .svcrow .ib{width:40px;min-width:40px}
+:root .svcrow[style*="112px 38px"] input[data-k="x"]::-webkit-inner-spin-button,:root .svcrow[style*="112px 38px"] input[data-k="x"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* Zonas a domicilio: «Con costo extra» se lee entero; el monto va en una casilla fija */
+:root .zm:has(input){grid-template-columns:minmax(0,1fr) 96px}
+/* Mi apariencia → Claro u oscuro: control de tres partes parejas, la elegida resaltada */
+:root #mdC{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--ios-fill)}
+:root #mdC .chip{width:100%;min-width:0;min-height:44px;margin:0;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--ink);
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;padding:4px 0;font-size:13.5px;line-height:1.15;white-space:normal;text-align:center;letter-spacing:-.2px}
+:root #mdC .chip[aria-pressed=true]{background:var(--card);color:var(--acc);font-weight:700;box-shadow:0 2px 8px -3px color-mix(in srgb,var(--ink) 35%,transparent)}
+/* Cierre de caja: «₡3 600 000 por cobrar» se salía de la hoja en el celular (tres cuadritos con flex:1 sin min-width) */
+:root #shC .row>.card[style*="flex:1"]{min-width:0;padding-left:8px;padding-right:8px}
+:root #shC .row>.card[style*="flex:1"]:last-child{flex:1.6 1 0!important}
+:root #shC .row>.card[style*="flex:1"]>b[style*="font-size:22px"]{display:block;font-size:clamp(17px,5.2vw,22px)!important;overflow-wrap:anywhere}
+/* Horario: «08:00 AM» se cortaba en «08:00 A» a 360 px; el día un poco más angosto y menos relleno en las horas */
+:root #shC .hrow{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:6px}
+:root #shC .hrow .chip{width:56px}
+:root #shC .hrow input[type=time]{padding:8px 4px 8px 10px}
+@media (pointer:coarse){:root #shC .hrow input[type=time]::-webkit-calendar-picker-indicator{display:none}}
+/* Mi apariencia: las pestañas Temas / Fondos / Extras en un renglón parejo (en Perla «Extras» quedaba solo abajo) */
+:root .apTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible}
+:root .apTabs .chip{width:100%;min-width:0;margin:0;justify-content:center;text-align:center;padding-left:6px;padding-right:6px;white-space:nowrap}
+/* Toques cómodos: «✏️ Editar» de Tus atajos e «Iniciar» de Primeros pasos medían 36 px (mínimo 40) */
+@media (max-width:1023px){:root #favBar .fe,:root .onb .tk button{min-height:40px}}
+
+/* === rendimiento === (29 nov 2026)
+   Medido en celular emulado y en los videos del dueño: lo que hacía esperar eran las animaciones, no el código.
+   Mismo movimiento tipo iPhone, más corto. Solo se cambian DURACIONES y RETRASOS (y dos blur): los fundidos de
+   «reducir movimiento» (con !important, arriba) siguen mandando. Todo lo de rendimiento va en este bloque. */
+@media (max-width:1023px){
+  /* hojas: suben en .34 s y bajan en .24 s (index.html quita "off" a los 260 ms) */
+  :root .sheet .pn{animation-duration:.34s}
+  :root .sheet .bd{animation-duration:.24s}
+  :root .sheet.off .pn,:root .sheet.off .bd{animation-duration:.24s}
+  /* grupos de Ajustes: entran en .32 s y vuelven en .26 s; la portada acompaña con los mismos tiempos */
+  :root .ajPg{transition-duration:.26s}
+  :root .ajPg.on{transition-duration:.32s}
+  #main .top,#main #trial,#v-ajustes>:not(.ajPg){transition-duration:.26s}
+  #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transition-duration:.32s}
+  /* fondo de foto propia: el vidrio de la página del grupo cubre toda la pantalla; con 12 px casi no se nota la diferencia y cuesta menos */
+  html.hasbg .ajPg{-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2)}
+}
+/* avisos («Guardado ✓»): arriba en el celular, abajo en la compu */
+:root .toast{transition-duration:.3s,.25s}
+/* botones redondos de arriba en Laca y Perla (sobre la foto): vidrio de 12 px */
+html.tm-prem .ib{-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4)}
+/* lo que ya estaba en pantalla no vuelve a aparecer con fundido en cada dibujo: solo la primera vez
+   (index.html pone "ya" en <html> poco después de mostrar la agenda) */
+html.ya .jc.fade,html.ya .hero.fade,html.ya .onb.fade,html.ya .empty.fade{animation:none}
+/* Laca y Perla: cambio de pestaña y entrada en cascada más cortos (máximo .12 s de retraso) */
+html.tm-prem .view{animation-duration:.12s}
+html.tm-prem.p-in #main .top,html.tm-prem.p-in #main .view>*,html.tm-prem.p-in .agA>*,html.tm-prem.p-in .agB>*,html.tm-prem.p-in .agC>*{animation-duration:.36s}
+html.tm-prem.p-in #main .view>:nth-child(2),html.tm-prem.p-in .agA>:nth-child(2),html.tm-prem.p-in .agB>:nth-child(2){animation-delay:.03s}
+html.tm-prem.p-in #main .view>:nth-child(3),html.tm-prem.p-in .agA>:nth-child(3),html.tm-prem.p-in .agB>:nth-child(3){animation-delay:.06s}
+html.tm-prem.p-in #main .view>:nth-child(n+4),html.tm-prem.p-in .agB>:nth-child(n+4){animation-delay:.09s}
+html.tm-prem.p-in .agB>*{animation-delay:.06s}html.tm-prem.p-in .agB>:nth-child(n+3){animation-delay:.09s}html.tm-prem.p-in .agC>*{animation-delay:.12s}
+html.tm-prem.p-in nav.tabs,html.tm-prem.p-in .fab{animation-duration:.36s;animation-delay:.1s}
+html.tm-prem.p-in #hero .hero::after{animation-duration:.8s;animation-delay:.12s}

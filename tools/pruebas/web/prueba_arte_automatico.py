@@ -6,7 +6,7 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comun.base import Banco, negocio, ts
 
-TIPOS = ["barberia", "salon", "unas", "lavacar", "detailing", "pulido", "polarizado", "autos", "taller", "refri", "spa", "salud", "otro", "inventado",
+TIPOS = ["barberia", "salon", "unas", "lavacar", "detailing", "pulido", "polarizado", "autos", "taller", "refri", "spa", "salud", "tatuajes", "mascotas", "otro", "inventado",
          "__proto__", "constructor", "toString", "hasOwnProperty", "valueOf", ""]
 PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 CARGA = """async (srcs)=>{const r=[];for(const s of srcs){const i=new Image();i.src=s;try{await i.decode();r.push(i.naturalWidth)}catch(e){r.push(0)}}return r}"""
@@ -18,7 +18,7 @@ with Banco() as b:
     r = p.evaluate("""async (T)=>{const mal=[];for(const t of T){for(const [k,svg] of [["logo",C.art.logo("Taller <b>&\\"x' Ñandú",t,"#ea580c")],["portada",C.art.cover(t,"#ea580c")]]){
         const d=new DOMParser().parseFromString(svg,"image/svg+xml");if(d.querySelector("parsererror")){mal.push(t+" "+k+" mal formado");continue}
         const i=new Image();i.src=C.art.uri(svg);try{await i.decode()}catch(e){mal.push(t+" "+k+" no se pinta")}}}return mal}""", TIPOS)
-    b.ok("Los 13 rubros (y uno desconocido) dan logo y portada que el navegador puede pintar", r == [], r)
+    b.ok("Los 15 rubros (y uno desconocido) dan logo y portada que el navegador puede pintar", r == [], r)
     r = p.evaluate("""()=>["no-es-color","",null,"#fff","#000000","red"].map(c=>{try{return /^<svg/.test(C.art.cover("lavacar",c))&&/^<svg/.test(C.art.logo("X","lavacar",c))}catch(e){return false}})""")
     b.ok("Colores inválidos, blanco o negro no rompen el dibujo", all(r), r)
     r = p.evaluate("""()=>[C.art.ini("Fjmotors"),C.art.ini("Kenny's Detailing"),C.art.ini("GlassStudioCR"),C.art.ini("Lavacar y Detailing de Heredia"),C.art.ini("🚗"),C.art.ini(""),C.art.ini("<script>alert(1)</script>")]""")
