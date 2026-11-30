@@ -907,9 +907,10 @@ function daysLeft(){return SUB&&SUB.until?Math.ceil((SUB.until.toMillis()-Date.n
    La letra baja de 34 px hasta 22 px según el ancho que hay; si ni así cabe, termina en «…» (ios.css).
    El nombre completo queda en el texto (lectores de pantalla) y en title. Se vuelve a medir si cambia el ancho o llega la letra.
    Rendimiento: solo se mide si cambió el nombre, el ancho, el tema o la letra (BNK); medir obliga a recalcular toda la página.
+   La clave no lee nada que obligue a recalcular (ni innerWidth): el ancho viene del ResizeObserver (BNW).
    La búsqueda es por mitades (3-4 medidas) y da lo mismo que bajar de 1 px en 1 px: la letra más grande entre 22 y la estimada que cabe. */
 var BNW=-1,BNK="";
-function fitBn(force){var h=$("bn");if(!h)return;var R=document.documentElement,k=h.textContent+"|"+BNW+"|"+innerWidth+"|"+R.className+"|"+R.getAttribute("data-mode")+"|"+R.getAttribute("data-th");
+function fitBn(force){var h=$("bn");if(!h)return;var R=document.documentElement,k=h.textContent+"|"+BNW+"|"+R.className+"|"+R.getAttribute("data-mode")+"|"+R.getAttribute("data-th");
   if(force!==true&&k===BNK)return;
   h.style.fontSize="";var w=h.clientWidth;if(!w){BNK="";return}BNK=k;if(h.scrollWidth<=w)return;
   var fs=parseFloat(getComputedStyle(h).fontSize)||34,hi=Math.max(22,Math.floor(fs*w/h.scrollWidth)),lo=22;h.style.fontSize=hi+"px";
