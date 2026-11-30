@@ -193,14 +193,14 @@ function renderEnl(){var ck=ls(K.lnk,{}),mal=function(x){var c=ck[x.b.slug];retu
     +'<div class="a-bt"><button type="button" class="a-b pri" data-l="chk"'+(CHK?" disabled":"")+'>'+(CHK?"Revisando…":"Revisar links")+'</button><button type="button" class="a-b" data-l="all">Copiar todos</button></div>'
     +'<p class="a-use" id="enlRes">'+(seen?okn+" abren bien"+(bad?" · <b style=\"color:var(--bad)\">"+bad+" con problema</b>":"")+" (última revisión en este aparato)":"Todavía no se han revisado.")+(nos?" · "+nos+" sin link":"")+'</p>'
     /* Estado público (est/, seguridad del 30 nov): ver estado.js */
-    +'<div class="a-bt"><button type="button" class="a-b" data-l="est"'+(ESTB?" disabled":"")+'>Revisar estado público</button><button type="button" class="a-b" data-l="sync"'+(ESTB?" disabled":"")+'>'+(ESTB==="sync"?"Sincronizando…":"Sincronizar estado público")+'</button></div>'
+    +'<div class="a-bt"><button type="button" class="a-b" data-l="est"'+(ESTB?" disabled":"")+'>Revisar estado público</button><button type="button" class="a-b" data-l="sync"'+(ESTB?" disabled":"")+'>'+(ESTB==="sync"?"Sincronizando…":"Sincronizar estado público")+'</button><button type="button" class="a-b" data-l="plan"'+(ESTB?" disabled":"")+'>'+(ESTB==="plan"?"Revisando…":"Revisar planes de las páginas")+'</button></div>'
     +'<p class="a-use" id="estRes">'+(ESTR||"Estado público: lo que las páginas sin sesión leen para saber si el negocio está abierto. «Sincronizar» lo copia de la mensualidad (solo escribe ahí).")+'</p>'
     +'<div class="a-card">'+(rows||'<p class="mute small">No hay negocios con link.</p>')+'</div>'}
 var ESTR="",ESTB="";
 function estAct(k){if(ESTB)return;if(!loaded()){toast("Esperá a que carguen los negocios");return}
   if(k==="sync"&&!confirm("¿Copiar el estado (al día, pausado, vencido) de cada mensualidad a su página pública? Solo escribe en est/, nada más."))return;
   ESTB=k;renderEnl();
-  (k==="sync"?ESTP.sincronizar():ESTP.revisar()).then(function(r){ESTB="";ESTR=ESTP.texto(r,k==="sync");renderEnl();toast(k==="sync"?"Estado público sincronizado ✓":"Revisión lista")},
+  (k==="sync"?ESTP.sincronizar():k==="plan"?ESTP.planes():ESTP.revisar()).then(function(r){ESTB="";ESTR=k==="plan"?ESTP.textoPlanes(r):ESTP.texto(r,k==="sync");renderEnl();toast(k==="sync"?"Estado público sincronizado ✓":"Revisión lista")},
     function(e){ESTB="";ESTR='<b style="color:var(--bad)">No se pudo: '+esc(e&&e.code==="permission-denied"?"faltan las reglas nuevas en Firebase (paso 1)":(e&&e.message)||e)+'</b>';renderEnl()})}
 function checkLinks(){if(CHK)return;CHK=true;renderEnl();var L=rowsAll().filter(function(x){return x.b.slug}),ck={},i=0;
   function one(){if(i>=L.length)return Promise.resolve();var x=L[i++],s=x.b.slug;return db.doc("pub/"+s).get().then(function(d){ck[s]={s:!d.exists?"falta":(d.data()||{}).biz===x.id?"ok":"otro",at:Date.now()}},function(){ck[s]={s:"err",at:Date.now()}}).then(one)}
@@ -364,7 +364,7 @@ function boot(){
   $("hoyL").onclick=hoyClick;$("hoyN").onclick=hoyClick;
   $("vence").onclick=function(e){var x=e.target.closest("[data-v]");if(!x)return;var id=x.getAttribute("data-id");if(x.getAttribute("data-v")==="msg")AX.openMsgs(id);else if(guard())act("a","pay",id)};
   $("masEnl").onclick=function(e){var x=e.target.closest("[data-l]");if(!x)return;var k=x.getAttribute("data-l");
-    if(k==="chk")checkLinks();else if(k==="est"||k==="sync")estAct(k);else if(k==="cp")copy(resUrl(x.getAttribute("data-s")),"Link copiado ✓");
+    if(k==="chk")checkLinks();else if(k==="est"||k==="sync"||k==="plan")estAct(k);else if(k==="cp")copy(resUrl(x.getAttribute("data-s")),"Link copiado ✓");
     else if(k==="all")copy(rowsAll().filter(function(y){return y.b.slug}).map(function(y){return (y.b.name||"")+": "+resUrl(y.b.slug)}).join("\n"),"Links copiados ✓")};
   $("masDem").onclick=function(e){var x=e.target.closest("[data-d]");if(!x)return;if(x.getAttribute("data-d")==="new")nav("#negocio/nuevo");else if(guard())AX.delDemos()};
   $("aSrch").onclick=function(){nav("#negocios");setTimeout(function(){$("q").focus()},60)};

@@ -1632,7 +1632,14 @@ function confetti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)ret
   document.body.appendChild(w);setTimeout(function(){w.remove()},2200)}
 function appBeep(msg){try{var A=window.AudioContext||window.webkitAudioContext,c=new A(),t=c.currentTime;[880,1175,1480].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.0001,t+i*.16);g.gain.exponentialRampToValueAtTime(.25,t+i*.16+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.16+.15);o.start(t+i*.16);o.stop(t+i*.16+.16)})}catch(e){}try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}toast(msg);try{var n=(document.title.match(/^\((\d+)\)/)||[0,0])[1];document.title="("+(+n+1)+") "+document.title.replace(/^\(\d+\)\s*/,"")}catch(e){}}
 function saveBiz(p){var ok=p.hours?"hor":p.services?"svc":(p.logo!=null||p.color)?"look":null;if(ok&&!(B.onb&&B.onb[ok])){p.onb=Object.assign({},B.onb||{});p.onb[ok]=true;setTimeout(function(){cheer(ok)},500)}
-  Object.keys(p).forEach(function(k){B[k]=p[k]});var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit().catch(function(e){toast(errEs(e));throw e})}
+  Object.keys(p).forEach(function(k){B[k]=p[k]});
+  function lote(){var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit()}
+  /* Las reglas no dejan que pub muestre más de lo que da el plan (30 nov). Si el plan acaba de bajar y a la app todavía no le
+     llegó el cambio, ese guardado se rechaza: se lee subs otra vez y, si el plan cambió, se reintenta una vez con el plan nuevo. */
+  return lote().catch(function(e){var k0=tier()+"|"+lim("vid");
+    if(!(e&&e.code==="permission-denied"&&BID))throw e;
+    return db.doc("subs/"+BID).get().then(function(d){SUB=d.exists?d.data():null;if(tier()+"|"+lim("vid")===k0)throw e;return lote()},function(){throw e})})
+  .catch(function(e){toast(errEs(e));throw e})}
 Array.prototype.forEach.call(document.querySelectorAll("[data-s]"),function(b){b.onclick=function(){openSet(b.dataset.s)}});
 $("out").onclick=$("payOut").onclick=function(){if(confirm("¿Cerrar sesión?"))auth.signOut()};
 function openSet(s){

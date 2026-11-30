@@ -84,6 +84,42 @@ service cloud.firestore {
               && citaTs(d.date, d.time) > request.time + duration.value(2, 'h')));
     }
 
+    // ===== Plan que puede mostrar la página pública (30 nov) =====
+    // MISMO cálculo que tier() de la app (app/index.html): sin subs → arranque; status 'trial' → nitro (la prueba gratis prueba
+    // todo, aunque esté vencida); tier arranque/turbo/nitro → ese; plan 'mensual' sin tier → arranque; lo demás → nitro.
+    function tierDe(s) {
+      return s.get('status', null) == 'trial' ? 'nitro'
+        : (s.get('tier', null) in ['arranque', 'turbo', 'nitro'] ? s.get('tier', null)
+        : (s.get('plan', null) == 'mensual' ? 'arranque' : 'nitro'));
+    }
+    function rango(t) { return t == 'nitro' ? 2 : (t == 'turbo' ? 1 : 0); }
+    // Lo que el dueño o su equipo escribe en pub/{slug} no puede dar más de lo que paga (los topes de la app: LIMS, svcMax de cfg.js,
+    // EST_MIN y FEAT): plan, fotos (3/8/12) y videos (6/12/24; 6 en la prueba), servicios (10/40/200), reseñas y preguntas (3/8/12),
+    // estilos de Turbo y Nitro, cupos (1 en Arranque, hasta 10), personas de «Elegir con quién» (5 en Turbo, 10 en Nitro), y en
+    // Arranque nada de pasos, «por qué elegirnos», domicilio, zonas, adelanto ni «Elegir con quién».
+    // Es «no más de», no «igual»: la app escribe el plan de abajo mientras su copia de subs no llega (registro, al abrir, pagos).
+    // getAfter: en el registro subs se crea en el mismo lote; en lo demás es lo mismo que get.
+    function pubPlanOk(d) {
+      let sp = /databases/$(database)/documents/subs/$(d.biz);
+      let s = existsAfter(sp) ? getAfter(sp).data : null;
+      let r = s == null ? 0 : rango(tierDe(s));
+      let prueba = s != null && s.get('status', null) == 'trial';
+      let w = d.get('web', {});
+      let cap = d.get('cap', {});
+      let lim = r == 2 ? 12 : (r == 1 ? 8 : 3);
+      return d.get('tier', '') in ['arranque', 'turbo', 'nitro'] && rango(d.tier) <= r
+        && cap.get('fot', 0) is number && cap.get('fot', 0) >= 1 && cap.get('fot', 0) <= lim
+        && cap.get('vid', -1) is number && cap.get('vid', -1) >= 0 && cap.get('vid', -1) <= (prueba ? 6 : (r == 2 ? 24 : (r == 1 ? 12 : 6)))
+        && d.get('services', []).size() <= (r == 2 ? 200 : (r == 1 ? 40 : 10))
+        && w.get('reviews', []).size() <= lim && w.get('faqs', []).size() <= lim
+        && (r >= 2 || !(w.get('estilo', '') in ['atrevido', 'elegante']))
+        && (r >= 1 || !(w.get('estilo', '') in ['glass', 'fresco']))
+        && d.get('lanes', 1) is number && d.get('lanes', 1) <= (r >= 1 ? 10 : 1)
+        && d.get('pros', []).size() <= (r == 2 ? 10 : (r == 1 ? 5 : 0))
+        && (r >= 1 || (!('steps' in w) && !('why' in w) && d.get('home', false) == false && d.get('zones', []).size() == 0
+                       && d.get('dep', null) == null && d.get('quien', false) == false));
+    }
+
     // Perfil público de cada negocio (lo lee la página de reservas)
     match /pub/{slug} {
       allow read: if true;
@@ -93,9 +129,10 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/biz/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/biz/$(request.auth.uid)).data.slug == slug
         && !exists(/databases/$(database)/documents/biz/$(request.auth.uid))
+        && pubPlanOk(request.resource.data)
       ));
       allow update: if isAdmin()
-        || (isOwner(resource.data.biz) && request.resource.data.biz == resource.data.biz);
+        || (isOwner(resource.data.biz) && request.resource.data.biz == resource.data.biz && pubPlanOk(request.resource.data));
       allow delete: if isAdmin();
 
       // Fotos de la página web del negocio
