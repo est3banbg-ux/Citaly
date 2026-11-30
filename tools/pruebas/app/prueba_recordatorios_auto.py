@@ -9,6 +9,7 @@ Los manda el Worker; la app solo guarda biz.waAuto {on,conf,rem}, muestra el uso
   y guardar la cita no borra esos campos.
 - La app NUNCA escribe ninguna clave wa* (las escribe solo el Worker): ni al guardar la hoja, ni al cambiar el estado desde la tarjeta,
   ni al cobrar, ni al mover la cita. Si el Worker anotó algo que la app todavía no ve, no se pisa con la copia local.
+  Única excepción: «Deshacer» un borrado vuelve a escribir la cita tal como estaba, con sus marcas (si no, volvía sin ellas).
 - /wa/prueba: los códigos nuevos «limite_prueba» (3 muestras en total en la prueba gratis) y «ocupado» (tope del día de la plataforma) se explican.
 - Con la función apagada (el caso de todos hoy) la app no llama nunca a /wa/.
 - La hoja dice para qué citas sale (decisión del 30 nov): «Sale para las citas que tus clientes reservan en tu página.»"""
@@ -253,6 +254,22 @@ with Banco() as b:
     import re as _re
     wj = [x for x in b.escrituras(p, "biz/U1/jobs") if x[2] and any(_re.match(r"^wa[A-Z]", k) for k in x[2])]
     b.ok("[cita] la app nunca escribe ninguna clave wa* (guardar, cambiar el estado, cobrar, mover)", not wj and len(b.escrituras(p, "biz/U1/jobs")) >= 4, (wj[:2], len(b.escrituras(p, "biz/U1/jobs"))))
+    # «Deshacer» un borrado: la cita vuelve con sus mismas marcas
+    es_wa = lambda d: {k: v for k, v in (d or {}).items() if _re.match(r"^wa[A-Z]", k)}
+    antes712 = es_wa(p.evaluate("()=>window.__DB['biz/U1/jobs/712']"))
+    n0 = len(b.escrituras(p, "biz/U1/jobs"))
+    p.evaluate("d=>{closeSheet(true);SEL=d;go('agenda');renderAg()}", HOY); p.wait_for_timeout(300)  # (mover la 702 dejó la agenda en el otro día)
+    p.evaluate("()=>document.querySelector('#dayList [data-dl=\"712\"]').click()"); p.wait_for_timeout(700)
+    borrada = p.evaluate("()=>!window.__DB['biz/U1/jobs/712']")
+    deshizo = p.evaluate("()=>{var t=document.getElementById('toast'),bt=t&&t.querySelector('button.ub');if(bt){bt.click();return true}return false}"); p.wait_for_timeout(900)
+    despues712 = es_wa(p.evaluate("()=>window.__DB['biz/U1/jobs/712']"))
+    b.ok("[cita] borrar y «Deshacer»: la cita vuelve con las mismas marcas de WhatsApp (waR, waRd, waA, waAt, waAd)",
+         borrada and deshizo and antes712 and despues712 == antes712 and set(antes712) >= {"waR", "waRd", "waA", "waAt", "waAd"}, [borrada, deshizo, antes712, despues712])
+    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"712\"]');s.value='Confirmada';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(800)
+    nuevas = b.escrituras(p, "biz/U1/jobs")[n0:]
+    conwa = [x for x in nuevas if x[2] and any(_re.match(r"^wa[A-Z]", k) for k in x[2])]
+    b.ok("[cita] solo «Deshacer» escribe marcas; cambiar el estado después sigue sin escribirlas",
+         len(conwa) == 1 and conwa[0][1] == "biz/U1/jobs/712" and p.evaluate("()=>window.__DB['biz/U1/jobs/712'].st") == "Confirmada" and es_wa(p.evaluate("()=>window.__DB['biz/U1/jobs/712']")) == antes712, [x[1] for x in conwa])
     b.ok("[cita] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
     p.context.close()
 

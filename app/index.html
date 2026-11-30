@@ -1182,7 +1182,7 @@ function saveJob(forceSt){var c=$("jC").value.trim(),t=telN($("jT").value),d=$("
   var rp=$("jRp")&&$("jRp").value!==J.rp0?$("jRp").value:null;
   $("jSave").disabled=true;
   writeJob(data,old,$("jWho")?+$("jWho").value:null).then(function(){if(rp!=null)syncFijo(data,rp);closeSheet();SEL=d;if(VIEW!=="agenda")go("agenda");else renderAg();toast(st==="Lista"?"¡Cita atendida! "+crc(tot)+" 💸":J.nw?"Cita guardada ✓":"Cambios guardados ✓");if(st==="Lista"&&(!old||old.st!=="Lista"))setTimeout(function(){if(rp!=null)askRev(data);else askFijo(data,function(){whenFree(function(){askRev(data)})})},900)},function(e){$("jSave").disabled=false;$("jErr").textContent=errEs(e)})}
-function writeJob(data,old,want){old=old||{};var id=data.id,st=data.st,oldB=old._id&&active(old)?blocks(old.date,old.time,old.dur):[],newB=st==="Cancelada"||st==="No vino"?[]:blocks(data.date,data.time,data.dur);
+function writeJob(data,old,want,keepWa){old=old||{};var id=data.id,st=data.st,oldB=old._id&&active(old)?blocks(old.date,old.time,old.dur):[],newB=st==="Cancelada"||st==="No vino"?[]:blocks(data.date,data.time,data.dur);
   var ds=[];if(newB.length)ds.push(data.date);if(oldB.length&&ds.indexOf(old.date)<0)ds.push(old.date);
   return slotDocs(ds).then(function(d){return {docs:d}},function(){return null}).then(function(R){
   /* Sin poder leer (sin internet): se guarda como antes, en el primer cupo. Con «Elegir con quién» el primer cupo es de una persona:
@@ -1190,8 +1190,9 @@ function writeJob(data,old,want){old=old||{};var id=data.id,st=data.st,oldB=old.
   if(!R&&(prosOn().length||typeof old.wk==="number"||typeof data.wk==="number"))return Promise.reject({code:"citaly/sin-agenda"});
   var LA=R?proAssign(data,old,want,newB,R.docs)||C.laneAssign(newB,R.docs,id):{ids:newB,mine:oldB},mine=R?LA.mine:oldB;newB=LA.ids;
   /* Las marcas de WhatsApp (waC, waR, waA…) las escribe SOLO el Worker: no van en lo que guarda la app (con merge quedan como estén en el
-     servidor), así cambiar el estado, cobrar o mover la cita nunca pisa con la copia local lo que el Worker acaba de anotar. */
-  var wd={};Object.keys(data).forEach(function(k){if(!/^wa[A-Z]/.test(k))wd[k]=data[k]});
+     servidor), así cambiar el estado, cobrar o mover la cita nunca pisa con la copia local lo que el Worker acaba de anotar.
+     Única excepción, keepWa: «Deshacer» un borrado (restoreJob) vuelve a escribir la cita tal como estaba, con sus marcas. */
+  var wd={};Object.keys(data).forEach(function(k){if(keepWa||!/^wa[A-Z]/.test(k))wd[k]=data[k]});
   var bt=db.batch();bt.set(db.doc("biz/"+BID+"/jobs/"+id),wd,{merge:true});
   mine.forEach(function(b){if(newB.indexOf(b)<0)bt.delete(db.doc("biz/"+BID+"/slots/"+b))});
   newB.forEach(function(b){if(mine.indexOf(b)<0)bt.set(db.doc("biz/"+BID+"/slots/"+b),{date:data.date,t:b.split("_")[1],job:id,at:Date.now()})});
@@ -1228,7 +1229,7 @@ function syncMine(j,gone){var tk=j&&j.tk;if(!tk||String(tk).length<20||!j.date||
   try{db.doc("biz/"+BID+"/mine/"+tk).update({date:j.date,time:j.time,st:gone||j.st==="Cancelada"||j.st==="No vino"?"cancelada":"activa",upd:Date.now()}).catch(function(){})}catch(e){}}
 /* Slots (bloques ocupados) de ciertos días, con la cita a la que pertenecen */
 function slotDocs(days){return Promise.all(days.map(function(d){return db.collection("biz/"+BID+"/slots").where("date","==",d).get().then(function(sn){var r=[];sn.forEach(function(x){r.push({id:x.id,job:(x.data()||{}).job})});return r})})).then(function(a){return [].concat.apply([],a)})}
-function restoreJob(cp){var d=Object.assign({},cp);delete d._id;writeJob(d,{}).then(function(){toast("Cita recuperada ✓")},function(e){toast(errEs(e))})}
+function restoreJob(cp){var d=Object.assign({},cp);delete d._id;writeJob(d,{},undefined,true).then(function(){toast("Cita recuperada ✓")},function(e){toast(errEs(e))})}
 function delJob(j){return slotDocs(j.date?[j.date]:[]).then(function(d){return d},function(){return null}).then(function(docs){if(!docs&&(prosOn().length||typeof j.wk==="number"))return Promise.reject({code:"citaly/sin-agenda"});var bt=db.batch();bt.delete(db.doc("biz/"+BID+"/jobs/"+j._id));var mine=docs?docs.filter(function(d){return String(d.job)===String(j._id)}).map(function(d){return d.id}):(active(j)?blocks(j.date,j.time,j.dur):[]);mine.forEach(function(b){bt.delete(db.doc("biz/"+BID+"/slots/"+b))});if(j.tel)bt.delete(db.doc("biz/"+BID+"/holds/"+j.tel));return bt.commit().then(function(){syncMine(j,true)})})}
 function undoToast(msg,fn){var e=$("toast");e.innerHTML=esc(msg)+' <button class="ub">Deshacer</button>';e.classList.add("on","act");clearTimeout(toast.t);
   e.querySelector(".ub").onclick=function(){e.classList.remove("on","act");clearTimeout(toast.t);fn()};toast.t=setTimeout(function(){e.classList.remove("on","act")},6000)}

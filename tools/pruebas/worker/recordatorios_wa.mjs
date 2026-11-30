@@ -693,6 +693,10 @@ limpio(); negocio("b1"); await metaE(boton("wamid.PR1", "ok.prueba", "Confirmo",
 ok(META.wa.length === 1 && /Así se ve cuando tu cliente confirma/.test(resp()) && META.push.length === 0, "en la muestra que se manda el dueño, «Confirmo» le explica qué va a pasar");
 await metaE(boton("wamid.PR2", "no.prueba", "No puedo ir", "wamid.x", "50661506610"));
 ok(META.wa.length === 2 && /Así se ve cuando tu cliente avisa que no puede llegar/.test(resp(1)), "y «No puedo ir» también");
+igual(doc("waTo/50661506610").exp, AHORA + 30 * 864e5, "el waTo del número del propio negocio (tocó los botones de la muestra) también queda con exp, para la política TTL");
+limpio(); negocio("b1"); r = await (await post("/wa/prueba", { idToken: await idToken("b1", "dueno@prueba.com") })).json();
+await metaE(boton("wamid.PR3", "ok.prueba", "Confirmo", "wamid.x", "50661506610"));
+ok(r.ok && !!doc("waTo/50661506610") && doc("waTo/50661506610").exp === AHORA + 30 * 864e5, "«Enviarme una prueba» y después «Confirmo» (lo que reprodujo el revisor): waTo con exp");
 B = await recordar({ tel: "5512345678" }, { country: "MX", wa: "5587654321" });
 igual(doc("waTo/525512345678").job, "j1", "(negocio de México: el recordatorio salió al 52 + 10 dígitos)");
 await metaE(boton("wamid.MX1", B.ok, "Confirmo", B.wid, "5215512345678"));
@@ -776,6 +780,45 @@ ok(!!(doc("wa/b1_prueba") || {}).full && J_("b1", "j1").waE === "tope", "los avi
 limpio(); negocio("b1"); cita("b1", "j1"); await post("/push", { ev: "new", biz: "b1", job: "j1" });
 ok(!!doc("waTo/50688887777") && !!doc("waTo/50688887777").exp, "y waTo/{número} se sigue creando");
 
+titulo("Aviso al dueño (/push): pushN y pushC tampoco crean citas borradas");
+AHORA = cr("2026-12-03T09:15:00"); limpio(); negocio("b1"); cita("b1", "j1");
+r = await (await post("/push", { ev: "new", biz: "b1", job: "j1" })).json();
+ok(r.ok && r.w === 1 && META.push.length === 1 && !!J_("b1", "j1").pushN && !!J_("b1", "j1").waC && LOG.some((l) => l.m === "PATCH" && l.url.includes("fieldPaths=pushN&currentDocument.exists=true")), "reserva normal: el aviso al dueño sale, la cita queda con pushN (con la condición de que exista) y la confirmación sale y se marca igual");
+limpio(); negocio("b1"); cita("b1", "j1"); META.romper = (url, m) => { if (m === "PATCH" && url.includes("fieldPaths=pushN")) DB.delete("biz/b1/jobs/j1"); return false; };
+r = await (await post("/push", { ev: "new", biz: "b1", job: "j1" })).json(); META.romper = null;
+ok(!fantasma("b1", "j1") && r.ok === false && META.push.length === 0 && META.wa.length === 0 && usados("b1") === 0, "si la reserva se borra justo al anotar pushN: no se vuelve a crear, no se avisa ni se manda WhatsApp");
+limpio(); negocio("b1"); cita("b1", "j1", { chg: "cancelada", chgAt: new Date(AHORA - 60e3), st: "Cancelada" });
+META.romper = (url, m) => { if (m === "PATCH" && url.includes("fieldPaths=pushC")) DB.delete("biz/b1/jobs/j1"); return false; };
+r = await (await post("/push", { ev: "chg", biz: "b1", job: "j1" })).json(); META.romper = null;
+ok(!fantasma("b1", "j1") && r.ok === false && META.push.length === 0, "lo mismo con pushC (cambio o cancelación desde «Mi cita»)");
+limpio(); negocio("b1"); cita("b1", "j1", { chg: "movida", chgAt: new Date(AHORA - 60e3) });
+r = await (await post("/push", { ev: "chg", biz: "b1", job: "j1" })).json();
+ok(r.ok && META.push.length === 1 && /la pasó para el/.test(META.push[0].body) && !!J_("b1", "j1").pushC, "un cambio normal desde «Mi cita» se sigue avisando y anotando");
+
+titulo("Salida por etapas: WA_SOLO (solo esos negocios mandan)");
+const SOLO = (v) => ({ ...ENV0, WA_SOLO: v });
+const dosNitro = () => { limpio(); negocio("b1"); negocio("b2", { slug: "otro-negocio", wa: "61506611" }); };
+for (const v of ["b1", " b1 , otro ", "otro,b1"]) {
+  AHORA = cr("2026-12-03T09:15:00"); dosNitro(); cita("b1", "j1"); cita("b2", "j1", { tel: "88880002" });
+  const r1 = await (await post("/push", { ev: "new", biz: "b1", job: "j1" }, SOLO(v))).json(), r2 = await (await post("/push", { ev: "new", biz: "b2", job: "j1" }, SOLO(v))).json();
+  ok(r1.w === 1 && r2.w === 0 && META.wa.length === 1 && META.wa[0].to === "50688887777" && usados("b2") === 0 && marcas(J_("b2", "j1")).length === 0 && META.push.length === 2,
+    `WA_SOLO=«${v}»: b1 recibe la confirmación; b2 (Nitro y encendido) no manda, no gasta y su cita no queda con ninguna marca; los avisos al dueño salen para los dos`);
+}
+AHORA = cr("2026-12-03T17:00:00"); dosNitro(); cita("b1", "j1", { at: 1, waC: 1 }); cita("b2", "j1", { at: 1, waC: 1, tel: "88880002" });
+await cron(SOLO("b1"));
+ok(META.wa.length === 1 && META.wa[0].to === "50688887777" && marcas(J_("b2", "j1")).every((k) => k === "waC") && usados("b2") === 0 && doc("biz/b2").waDay !== "2026-12-04", "recordatorio: con WA_SOLO=b1 sale el de b1 y el de b2 no (ni gasta ni queda marcado)");
+AHORA = cr("2026-12-03T11:00:00"); dosNitro();
+const t1 = await idToken("b1", "dueno@prueba.com"), t2 = await idToken("b2", "otro@prueba.com");
+igual([(await (await post("/wa/uso", { idToken: t1 }, SOLO("b1"))).json()).live, (await (await post("/wa/uso", { idToken: t2 }, SOLO("b1"))).json()).live], [true, false], "/wa/uso: live:true para b1 y live:false para b2 (la app le muestra «Muy pronto»)");
+r = await post("/wa/prueba", { idToken: t2 }, SOLO("b1"));
+ok(r.status === 503 && (await r.json()).error === "no_config" && META.wa.length === 0 && usados("b2") === 0, "/wa/prueba de b2: no manda nada (no_config: «Todavía estamos conectando WhatsApp»)");
+igual((await (await post("/wa/prueba", { idToken: t1 }, SOLO("b1"))).json()).ok, true, "/wa/prueba de b1 sí sale");
+for (const v of [undefined, "", "  ", " , "]) {
+  AHORA = cr("2026-12-03T09:15:00"); dosNitro(); cita("b1", "j1"); cita("b2", "j1", { tel: "88880002" });
+  const a = (await (await post("/push", { ev: "new", biz: "b1", job: "j1" }, SOLO(v))).json()).w, z = (await (await post("/push", { ev: "new", biz: "b2", job: "j1" }, SOLO(v))).json()).w;
+  ok(a === 1 && z === 1 && (await (await post("/wa/uso", { idToken: await idToken("b2", "otro@prueba.com") }, SOLO(v))).json()).live === true, `WA_SOLO ${JSON.stringify(v)}: abierto para todos, igual que antes`);
+}
+
 titulo("Fin de mes y de año");
 AHORA = cr("2026-12-31T17:00:00"); limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1, date: "2027-01-01", time: "08:00" });
 await cron(); igual(META.wa[0] && META.wa[0].template.components[0].parameters[2].text, "mañana viernes 1 de enero a las 8:00 am", "el 31 de diciembre recuerda la cita del 1 de enero");
@@ -794,7 +837,7 @@ try {
 if (!W0) console.log("  ⏭️  (sin versión anterior para comparar: se salta la comparación con main)");
 else {
   const SIN = { ...ENV0, WA_TOKEN: "", WA_PHONE_ID: "", RESEND_KEY: "re" };
-  const huella = () => LOG.map((l) => l.m + " " + l.url + " " + l.body.replace(/"assertion=[^"]*|assertion=\S*/g, "")).join("\n");
+  const huella = () => LOG.map((l) => l.m + " " + l.url.replace("&currentDocument.exists=true", "") + " " + l.body.replace(/"assertion=[^"]*|assertion=\S*/g, "")).join("\n"); // la condición de que la cita exista (pushN/pushC) es el único cambio a propósito
   const mundo = () => { limpio(); for (let b = 0; b < 5; b++) { negocio("m" + b, { slug: "correo-" + b, email: "d" + b + "@prueba.com", mailTo: "d" + b + "@prueba.com" }, { ...PRUEBA, start: AHORA - 3600e3, until: new Date(AHORA + 6 * 864e5) }); cita("m" + b, "j1"); } };
   const corre = async (w, f) => { mundo(); LOG = []; await f(w); return huella(); };
   AHORA = cr("2026-12-03T17:00:00");
@@ -802,6 +845,7 @@ else {
   ok((await corre(W0, cronDe)) === (await corre(W, cronDe)) && LOG.length > 5, "cron con correos: mismas llamadas que la versión publicada");
   const pushDe = async (w) => { const r = await w.fetch(new Request("https://w.prueba/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ev: "new", biz: "m0", job: "j1" }) }), SIN); await r.text(); };
   ok((await corre(W0, pushDe)) === (await corre(W, pushDe)) && LOG.length > 5, "reserva nueva (/push): mismas llamadas que la versión publicada");
+  ok(LOG.some((l) => l.m === "PATCH" && l.url.includes("/biz/m0/jobs/j1?updateMask.fieldPaths=pushN&currentDocument.exists=true")), "(y la marca pushN ahora va con la condición de que la cita exista)");
   const vivo = async (w) => { const x = await w.fetch(new Request("https://w.prueba/wa/uso", { method: "POST", headers: { origin: "https://citalyapp.com", "content-type": "application/json" }, body: "{}" }), ENV0); return x.status + " " + (await x.text()); };
   ok((await vivo(W)) === '401 {"error":"sesion"}' && (await vivo(W0)) === "401 firma inválida", 'paso 3 del LEEME: POST /wa/uso con {} distingue el código nuevo ({"error":"sesion"}) del publicado («firma inválida»)');
 }

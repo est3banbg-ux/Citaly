@@ -249,13 +249,13 @@ async function push(req, env) {
   if (ev === "new") {
     if (!(j.web || {}).booleanValue || F("pushN") || Math.abs(now - +F("at")) > 15 * 60e3) return jr(req, { ok: false });
     title = "📅 Nueva reserva"; body = `${who} · ${cuando(F("date"), F("time"))}${what ? " · " + what : ""}`;
-    await patch(env, tk, path, { pushN: V(now) });
+    if ((await patch(env, tk, path, { pushN: V(now) }, true)).status === 404) return jr(req, { ok: false }); // la cita se borró justo ahora: no se crea de nuevo ni se avisa
   } else {
     const ca = Date.parse(F("chgAt")) || 0, chg = F("chg");
     if (!ca || now - ca > 15 * 60e3 || F("pushC") === F("chgAt")) return jr(req, { ok: false });
     title = chg === "cancelada" ? "❌ Cita cancelada" : "🔄 Cita cambiada";
     body = chg === "cancelada" ? `${who} canceló su cita del ${cuando(F("date"), F("time"))}` : `${who} la pasó para el ${cuando(F("date"), F("time"))}`;
-    await patch(env, tk, path, { pushC: V(F("chgAt")) });
+    if ((await patch(env, tk, path, { pushC: V(F("chgAt")) }, true)).status === 404) return jr(req, { ok: false });
   }
   const [n, m] = await Promise.all([sendPush(env, bid, title, body, "/app/?cita=" + jid), sendMail(env, tk, bid, title, body, "/app/?cita=" + jid)]);
   let w = 0; // confirmación automática por WhatsApp al cliente (si el negocio la tiene encendida); nunca debe tumbar el aviso al dueño
@@ -508,6 +508,11 @@ const waLoc = (now, country) => new Date(now + (country in WA_UTC ? WA_UTC[count
 const DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const waLive = (env) => !!(env.WA_TOKEN && env.WA_PHONE_ID);
+/* Salida por etapas: WA_SOLO (Texto, opcional) = ids de negocio separados por coma. Si tiene algo, SOLO esos negocios están «live»:
+   a los demás /wa/uso les dice live:false (la app muestra «Muy pronto»), /wa/prueba no manda y la confirmación y el recordatorio no
+   salen (sin gastar mensajes ni dejar waE). Vacía o sin poner = abierto para todos. */
+const waSoloIds = (env) => String(env.WA_SOLO == null ? "" : env.WA_SOLO).split(",").map((x) => x.trim()).filter(Boolean);
+const waLiveBiz = (env, bid) => { if (!waLive(env)) return false; const l = waSoloIds(env); return !l.length || l.includes(String(bid)); };
 const waYm = (ms) => crDay(ms).slice(0, 7);
 /* Los textos de una plantilla no aceptan saltos de línea ni varios espacios seguidos */
 const waTxt = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, n);
@@ -673,7 +678,7 @@ async function waJob(env, tk, o) {
 }
 /* Confirmación al reservar: la llama /push cuando entra una reserva nueva de la página */
 async function waConfirm(env, tk, bid, jid, jf) {
-  if (!waLive(env)) return 0;
+  if (!waLiveBiz(env, bid)) return 0;
   const b = dec(await get(env, tk, "biz/" + bid)), w = b.waAuto || {};
   if (w.on !== true || w.conf === false) return 0;
   const now = Date.now(), pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now);
@@ -697,7 +702,7 @@ async function waCiclo(env, max) {
   for (const d of negocios) {
     if (sub + 7 > max) break;
     const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, man = waLoc(now + 864e5, b.country).toISOString().slice(0, 10); // «mañana» en el país del negocio
-    if (w.on !== true || w.rem === false || b.waDay === man || !enHora(b.country)) continue;
+    if (w.on !== true || w.rem === false || b.waDay === man || !enHora(b.country) || !waLiveBiz(env, bid)) continue;
     try {
       const pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now); sub++;
       if (!pl.max) continue;
@@ -736,7 +741,7 @@ async function waUso(req, env) {
   const tk = await token(env), bid = await waBiz(env, tk, u); if (!bid) return jr(req, { error: "negocio" }, 404);
   const now = Date.now(), pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now), bz = dec(await get(env, tk, "biz/" + bid));
   const n = pl.max ? +((((await get(env, tk, "wa/" + waMes(bid, pl, now))) || {}).n || {}).integerValue || 0) : 0;
-  return jr(req, { ok: true, live: waLive(env), plan: pl.plan, max: pl.max, n: Math.max(0, Math.min(n, pl.max)), on: !!(bz.waAuto && bz.waAuto.on === true) });
+  return jr(req, { ok: true, live: waLiveBiz(env, bid), plan: pl.plan, max: pl.max, n: Math.max(0, Math.min(n, pl.max)), on: !!(bz.waAuto && bz.waAuto.on === true) });
 }
 /* POST /wa/prueba → le manda al WhatsApp del negocio un recordatorio de muestra. Cuenta como mensaje del plan. biz.wa lo cambia el dueño cuando
    quiera, así que el freno no puede depender solo del número: cada negocio manda 3 muestras al día (planes pagos) o 3 en total (prueba gratis),
@@ -746,6 +751,7 @@ async function waPrueba(req, env) {
   let b; try { b = await req.json(); } catch (e) { return jr(req, { error: "datos" }, 400); }
   const u = await fbUser(clip(b.idToken, 4000), env); if (!u) return jr(req, { error: "sesion" }, 401);
   const tk = await token(env), bid = await waBiz(env, tk, u); if (!bid) return jr(req, { error: "negocio" }, 404);
+  if (!waLiveBiz(env, bid)) return jr(req, { error: "no_config" }, 503); // WA_SOLO: este negocio todavía no está en la prueba real
   const now = Date.now(), pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now);
   if (!pl.max) return jr(req, { error: "plan" }, 403);
   const bz = dec(await get(env, tk, "biz/" + bid)), to = waTo(bz.wa, bz.country);
@@ -800,6 +806,7 @@ async function waEntra(env, tk, m, now) {
     if (rn >= WA_FRENO.resp || !(await waResp(env, tk, from, body, now, conCita))) return false;
     rn++; up.rd = V(hoy); up.rn = V(rn); return true;
   };
+  if (!w.exp) up.exp = T(now + 30 * 864e5); // todo waTo lleva exp (TTL), también el del número del propio negocio que toca los botones de la muestra y el de quien escribe sin tener cita
   if (tipo === "button") { // tocó «Confirmo» o «No puedo ir» en el recordatorio
     const r = await waBoton(env, tk, m, w, from, now, hora, responder);
     if (r) { await patch(env, tk, "waTo/" + from, Object.assign(up, r)); return; }
@@ -813,7 +820,6 @@ async function waEntra(env, tk, m, now) {
       up.fh = V(hora); up.fn = V(ya + 1);
     }
   }
-  if (!w.exp) up.exp = T(now + 30 * 864e5); // los números que escriben sin tener cita también se borran solos (TTL de waTo)
   if (!reac && (!w.auto || now - w.auto > 12 * 3600e3)) {
     const t = deCita ? `Hola 👋 Este número solo envía avisos automáticos de citas y aquí nadie lee los mensajes. Ya le avisamos a *${waNom(w.name, 60) || "el negocio"}* que escribiste.${w.bwa ? " Si es urgente, escríbeles directo: https://wa.me/" + w.bwa : ""}`
       : "Hola 👋 Este número solo envía avisos automáticos de citas de negocios que usan Citaly y aquí nadie lee los mensajes. Para hablar con el negocio, escríbele a su WhatsApp de siempre.";
