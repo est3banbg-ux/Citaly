@@ -74,6 +74,20 @@ window.__NEGADO=[];
  function afterState(ops){var A=Object.assign({},D());ops.forEach(function(o){var p=o[1];
    if(o[0]==="delete")delete A[p];else if(o[0]==="set")A[p]=o[3]&&o[3].merge?Object.assign({},A[p]||{},o[2]):Object.assign({},o[2]);
    else A[p]=Object.assign({},A[p]||{},o[2])});return A}
+ /* = citaWebOk(jid, d) de firestore.rules (30 nov): solo las claves que escribe la página, con tipo y tamaño */
+ var J_CLAVES=["id","cli","tel","items","lines","date","time","dur","sub","disc","fee","total","veh","ubic","addr","zone","zask","how","note","st","web","src","at","who","wk","tk"];
+ function opcStr(d,k,n){return !(k in d)||str(d[k],n)}
+ function opcNum(d,k,lo,hi){return !(k in d)||(typeof d[k]==="number"&&d[k]>=lo&&d[k]<=hi)}
+ function citaWeb(id,d){var mas=Object.keys(d).filter(function(k){return J_CLAVES.indexOf(k)<0});if(mas.length)return "jobs: claves que la página no escribe "+mas;
+   if(("id" in d)&&d.id!==id)return "jobs: id distinto del documento";
+   if(("lines" in d)&&!(Array.isArray(d.lines)&&d.lines.length<=10))return "jobs: lines";
+   var N=[["dur",0,14400],["sub",-9999999,9999999],["disc",-9999999,9999999],["fee",-9999999,9999999],["at",0,1e14],["wk",-1,9]];
+   for(var i=0;i<N.length;i++)if(!opcNum(d,N[i][0],N[i][1],N[i][2]))return "jobs: "+N[i][0]+" "+JSON.stringify(d[N[i][0]]);
+   var S=[["veh",200],["ubic",60],["addr",300],["zone",100],["how",60],["src",20],["who",60]];
+   for(i=0;i<S.length;i++)if(!opcStr(d,S[i][0],S[i][1]))return "jobs: "+S[i][0]+" muy largo o no es texto";
+   if(("zask" in d)&&typeof d.zask!=="boolean")return "jobs: zask";
+   if(("tk" in d)&&!(typeof d.tk==="string"&&d.tk.length>=20&&d.tk.length<=40))return "jobs: tk";
+   return ""}
  function selfJob(A,jid){var a=A["biz/"+BID+"/jobs/"+jid];return typeof jid==="string"&&!!a&&srvNow(a.chgAt)&&a.key===a.tk}
  function selfEdit(o,d){var now=Date.now();
    if(!(o.web===true&&("tk" in o)&&d.key===o.tk))return "selfEdit: falta tk o key distinta";
@@ -101,7 +115,7 @@ window.__NEGADO=[];
      if(!(typeof d.time==="string"&&/^[0-9]{2}:[0-9]{2}$/.test(d.time)))return "jobs: time";
      var h=A["biz/"+BID+"/holds/"+d.tel];if(!h||h.job!==id)return "jobs: falta el hold de ese teléfono";
      var wa=WA_MARCAS.filter(function(k){return k in d});if(wa.length)return "jobs: marcas de WhatsApp "+wa;
-     return ""}
+     return citaWeb(id,d)}
    if(col==="slots"){
      if(op[0]==="delete"){if(o==null)return "";return selfJob(A,o.job)?"":"slots: borrar cupo de otra cita "+id}
      if(o!=null)return "slots: el cupo "+id+" ya está ocupado (update solo del dueño)";

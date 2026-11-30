@@ -28,6 +28,29 @@ service cloud.firestore {
       return s.status != 'suspended' && s.until > request.time;
     }
     function str(v, max) { return v is string && v.size() <= max; }
+    // Campos opcionales: si vienen, con su tipo y tamaño
+    function opcStr(d, k, max) { return !(k in d) || str(d[k], max); }
+    function opcNum(d, k, lo, hi) { return !(k in d) || (d[k] is number && d[k] >= lo && d[k] <= hi); }
+    // Cita que crea un cliente SIN sesión desde la página de reservas (r/index.html, submit → mk): SOLO estas claves (30 nov).
+    // Siempre: id, cli, tel, items, lines, date, time, dur, sub, disc, fee, total, veh, ubic, addr, zone, zask, how, note,
+    // st, web, src, at. Con «Elegir con quién»: who (nombre) y wk (cupo 0–9). En el primer intento (link de «Mi cita»): tk.
+    // cli, tel, note, total, items, date, time, st y web se revisan en el create de jobs (como antes).
+    function citaWebOk(jid, d) {
+      return d.keys().hasOnly(['id', 'cli', 'tel', 'items', 'lines', 'date', 'time', 'dur', 'sub', 'disc', 'fee', 'total',
+            'veh', 'ubic', 'addr', 'zone', 'zask', 'how', 'note', 'st', 'web', 'src', 'at', 'who', 'wk', 'tk'])
+        && (!('id' in d) || d.id == jid)
+        && (!('lines' in d) || (d.lines is list && d.lines.size() <= 10))
+        && opcNum(d, 'dur', 0, 14400)
+        && opcNum(d, 'sub', -9999999, 9999999)
+        && opcNum(d, 'disc', -9999999, 9999999)
+        && opcNum(d, 'fee', -9999999, 9999999)
+        && opcNum(d, 'at', 0, 100000000000000)
+        && opcNum(d, 'wk', -1, 9)
+        && opcStr(d, 'veh', 200) && opcStr(d, 'ubic', 60) && opcStr(d, 'addr', 300) && opcStr(d, 'zone', 100)
+        && opcStr(d, 'how', 60) && opcStr(d, 'src', 20) && opcStr(d, 'who', 60)
+        && (!('zask' in d) || d.zask is bool)
+        && (!('tk' in d) || (d.tk is string && d.tk.size() >= 20 && d.tk.size() <= 40));
+    }
     // Cupos: slots/{dia_HHMM} es el cupo 1; {dia_HHMM_k} los siguientes. k debe ser menor que los cupos del negocio.
     function laneOk(bid, sid) {
       return sid.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}(_[1-9])?$')
@@ -197,6 +220,8 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/biz/$(bid)/holds/$(request.resource.data.tel)).data.job == jid
           // las marcas de los WhatsApp automáticos solo las escribe el Worker
           && !request.resource.data.keys().hasAny(['waA', 'waAt', 'waAd', 'waC', 'waR', 'waRd', 'waE', 'waRt', 'waRn'])
+          // solo lo que escribe la página de reservas, con tipos y tamaños sanos (30 nov)
+          && citaWebOk(jid, request.resource.data)
         );
       }
 
