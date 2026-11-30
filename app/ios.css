@@ -528,3 +528,35 @@ html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
   :root .toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-16px);z-index:99}
   :root .toast.on{transform:translate(-50%,0)}
 }
+/* Encabezado fijo de las hojas (Novedades, Mi apariencia): fondo propio y a lo ancho, para que la lista no se lea por
+   debajo del título ni del ✕ (en temas con vidrio, foto, Laca y Perla era transparente). */
+html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px;
+  background:linear-gradient(var(--card),var(--card)),var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:0 1px 0 var(--ios-sep)}
+@media (min-width:1024px){html:root .sheet .pn .nhd{margin-left:-26px;margin-right:-26px;padding-left:26px;padding-right:26px;top:-22px;padding-top:18px}}
+/* Tus atajos: cuadrícula pareja de dos (antes 7 renglones sueltos que empujaban todo hacia abajo) */
+:root #favBar .fbr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;overflow:visible;padding:2px 0 6px}
+:root #favBar .fch{width:100%;min-width:0;max-width:none;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.2;padding:6px 12px;overflow-wrap:break-word}
+:root #favBar .fch>span{flex:none}
+/* Días de la semana (zonas a domicilio y «Elegir con quién»): los 7 en UN renglón parejo; «Días:» arriba */
+:root .zd:has(>[data-d]){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:center}
+:root .zd:has(>[data-d])>span{grid-column:1/5}
+:root .zd:has(>[data-d])>.chip[data-d]{grid-row:2;min-width:0;width:100%;max-width:44px;justify-self:center;aspect-ratio:1;min-height:40px;padding:0}
+:root .zd:has(>[data-d])>.qp{grid-row:1;grid-column:5/-1;justify-self:end;margin:0}
+/* Tipos de vehículo: el nombre se lee entero; «₡ extra» y ✕ más angostos */
+:root .svcrow[style*="112px 38px"]{grid-template-columns:minmax(0,1fr) 92px 40px!important;gap:6px}
+:root #vh .svcrow input[data-k="n"]{padding-left:12px;padding-right:6px}
+:root #vh .svcrow input[data-k="x"]{padding-left:8px;padding-right:6px;-moz-appearance:textfield}
+:root #vh .svcrow .ib{width:40px;min-width:40px}
+:root .svcrow[style*="112px 38px"] input[data-k="x"]::-webkit-inner-spin-button,:root .svcrow[style*="112px 38px"] input[data-k="x"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* Zonas a domicilio: «Con costo extra» se lee entero; el monto va en una casilla fija */
+:root .zm:has(input){grid-template-columns:minmax(0,1fr) 96px}
+/* Mi apariencia → Claro u oscuro: control de tres partes parejas, la elegida resaltada */
+:root #mdC{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--ios-fill)}
+:root #mdC .chip{width:100%;min-width:0;min-height:52px;margin:0;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;font-size:14px;line-height:1.15;white-space:normal;text-align:center}
+:root #mdC .chip[aria-pressed=true]{background:var(--card);color:var(--acc);font-weight:700;box-shadow:0 2px 8px -3px color-mix(in srgb,var(--ink) 35%,transparent)}
+/* Cierre de caja: «₡3 600 000 por cobrar» se salía de la hoja en el celular (tres cuadritos con flex:1 sin min-width) */
+:root #shC .row>.card[style*="flex:1"]{min-width:0;padding-left:8px;padding-right:8px}
+:root #shC .row>.card[style*="flex:1"]:last-child{flex:1.6 1 0!important}
+:root #shC .row>.card[style*="flex:1"]>b[style*="font-size:22px"]{display:block;font-size:clamp(17px,5.2vw,22px)!important;overflow-wrap:anywhere}
