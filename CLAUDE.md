@@ -53,7 +53,7 @@ En la app, `tier()` devuelve `nitro` durante la prueba; `lim("vid")` devuelve 6 
 | `tools/` | Generadores y pruebas (ver abajo). `seo-slugs.json`, `seo-lastmod.json`, `seo-noindex.json`, `og-hash.json`, `para-lastmod.json` |
 | `cfg.js` | Config compartida (`CITALY`): Firebase, planes, addons, `mods`, tipos de negocio, plantillas, portadas, íconos, `fz`, paletas |
 | `firestore.rules` | Reglas de Firestore. **Se pegan a mano en Firebase** (las publica Esteban) |
-| `docs/` | `OPERACION.md` (uptime, respaldos, Blaze), `GOOGLE-BUSINESS.md` (enlace de citas en GBP) |
+| `docs/` | `OPERACION.md` (uptime, respaldos, Blaze), `GOOGLE-BUSINESS.md` (enlace de citas en GBP), `SEGURIDAD-30nov.md` (pasos para Esteban: código → reglas paso 1 → sincronizar → `seo.yml` → Worker → sincronizar otra vez → reglas finales) y `reglas-paso-1.rules` (reglas de antes + `est/`, no cierra nada) |
 | `demo/`, `img/` | Demo GlassStudioCR; capturas, `img/ic/` (íconos de servicio en PNG), `img/planes/`, `og-citaly.png` |
 
 ### `cfg.js` en corto
