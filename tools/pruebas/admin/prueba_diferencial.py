@@ -89,6 +89,16 @@ CASOS += [
     ("pausar · plan pago", boton("b_paga", '#list [data-a="off"][data-id="b_paga"]', '#ed [data-u="off"]')),
     ("reactivar · pausado", boton("b_pausa", '#list [data-a="on"][data-id="b_pausa"]', '#ed [data-u="on"]')),
     ("plan y fecha · completo", boton("b_full", '#list [data-x="pf"][data-id="b_full"]', '#ed [data-u="pf"]', pq=["3", "2026-12-31"])),
+    # Extra de recordatorios por WhatsApp (subs.waauto, rama recordatorios-wa): mismo botón del clásico, en la ficha del nuevo
+    ("extra WhatsApp: activar y quitar · completo", {
+        "viejo": [S("__click('#list [data-x=\"waa\"][data-id=\"b_full\"]')"), ("w", 1000),
+                  S("if(!/quitar/.test(document.querySelector('#list [data-x=\"waa\"][data-id=\"b_full\"]').textContent))throw new Error('el botón del clásico no cambió a quitar')"),
+                  S("__click('#list [data-x=\"waa\"][data-id=\"b_full\"]')"), ("w", 1000)],
+        "nuevo": abrir_ficha("b_full")["nuevo"] + [S("if(!/no lo tiene/.test(document.getElementById('fWaa').textContent))throw new Error('la ficha no dice que no lo tiene')"),
+                  S("__click('#ed [data-u=\"waa\"]')"), ("w", 1200),
+                  S("if(!/activo/.test(document.getElementById('fWaa').textContent)||!/Quitar/.test(document.querySelector('#ed [data-u=\"waa\"]').textContent))throw new Error('la ficha no dice activo')"),
+                  S("__click('#ed [data-u=\"waa\"]')"), ("w", 1200)]}),
+    ("extra WhatsApp: Cancelar no escribe · plan pago", boton("b_paga", '#list [data-x="waa"][data-id="b_paga"]', '#ed [data-u="waa"]', cq=[False])),
     ("promos por correo · completo", boton("b_full", '#list [data-a="promo"][data-id="b_full"]', '#ed [data-u="promo"]')),
     ("nota · completo", boton("b_full", '#list [data-x="note"][data-id="b_full"]', '#ed [data-u="note"]', pq=["Llamar el lunes"])),
     ("etiquetas · viejo", boton("b_viejo", '#list [data-x="tag"][data-id="b_viejo"]', '#ed [data-u="tag"]', pq=["Moroso, VIP ,lavacar"])),
@@ -196,6 +206,11 @@ with Banco() as b:
         b.ok("[%s] mismas escrituras (%d)" % (nombre, len(wv)), a == c, primera_dif(a, c))
         b.ok("[%s] mismos avisos y preguntas" % nombre, xv["err"] == xn["err"] and xv["prompts"] == xn["prompts"], (xv["err"], xn["err"], xv["prompts"], xn["prompts"]))
         b.ok("[%s] el nuevo sin errores de JS" % nombre, not errores(pn), (errores(pn)[:2], pilas(pn)[:1]))
+        if nombre.startswith("extra WhatsApp: activar"):
+            esp = [["set", "subs/b_full", {"waauto": True}, {"merge": True}], ["set", "subs/b_full", {"waauto": False}, {"merge": True}]]
+            b.ok("[%s] solo escribe subs.waauto (true y después false) con merge" % nombre, [list(x) for x in wn] == esp, wn)
+        if nombre.startswith("extra WhatsApp: Cancelar"):
+            b.ok("[%s] no escribe nada en ninguno de los dos" % nombre, not wv and not wn, (wv, wn))
         if nombre.startswith("guardar sin cambios · b_full") or nombre.startswith("servicios"):
             sv = [x for x in wv if x[1] == "biz/b_full"][0][2]["services"]
             sn = [x for x in wn if x[1] == "biz/b_full"][0][2]["services"]

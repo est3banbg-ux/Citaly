@@ -172,6 +172,8 @@ service cloud.firestore {
           && jid.matches('^[0-9]{6,20}$')
           && request.resource.data.time is string && request.resource.data.time.matches('^[0-9]{2}:[0-9]{2}$')
           && getAfter(/databases/$(database)/documents/biz/$(bid)/holds/$(request.resource.data.tel)).data.job == jid
+          // las marcas de los WhatsApp automáticos solo las escribe el Worker
+          && !request.resource.data.keys().hasAny(['waA', 'waAt', 'waAd', 'waC', 'waR', 'waRd', 'waE', 'waRt', 'waRn'])
         );
       }
 

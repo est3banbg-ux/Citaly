@@ -3,13 +3,15 @@ salían en una fila que había que deslizar de lado (Laca y Perla) o sueltos y d
 
 Revisa, en 360, 384, 390, 393, 412 y 430 px y en claro, oscuro, claro con foto de fondo, Laca y Perla (o solo el tema de TEMA=), con citas en TODOS los
 estados (por confirmar desde el link, confirmada, lista pagada, lista debiendo, adelanto, por cotizar en ₡0, sin
-teléfono, a domicilio con mapa, con «¿Quién atiende?», no vino, cancelada):
+teléfono, a domicilio con mapa, con «¿Quién atiende?», no vino, cancelada; algunas con las marcas de los WhatsApp automáticos):
 - tarjetas del día (.ja), tarjeta «Próxima» (#hero .hrow), aviso de por confirmar (#pend), hoja de la cita (.qa)
   y hoja del cliente (.qa);
 - ninguna fila necesita deslizarse de lado (scrollWidth <= clientWidth) ni la página se ensancha;
 - cada botón queda entero dentro de la pantalla y de su fila, ninguno se monta en otro, ninguno corta su texto
   (en el estado se mide el texto con la letra real);
-- en las tarjetas y en «Próxima»: cuadrícula pareja (mismo ancho, 44 px o más de alto) y Confirmar/Recordar primero.
+- en las tarjetas y en «Próxima»: cuadrícula pareja (mismo ancho, 44 px o más de alto) y Confirmar/Recordar primero;
+- las marcas de los recordatorios automáticos («✅ Confirmó que llega», «⚠️ Avisó que no puede llegar», enviados / no salió)
+  se ven junto a «👤 …» de «Elegir con quién», enteras y dentro de su tarjeta; en la hoja de la cita salen #jWa y #jWho juntos.
 """
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -33,12 +35,12 @@ def citas():
         J["biz/U1/jobs/" + i] = x
     j("PC", cli="María Fernanda de los Ángeles Rodríguez Solano", st="Por confirmar", web=True, time="07:00", ubic="9.99,-84.11",
       addr="Barrio Los Ángeles, 200 m norte de la iglesia", note="Trae el carro con barro, ojo con los focos")
-    j("CF", cli="Carlos Mora", time="08:00", who="Luis", wk=1, ubic="9.98,-84.10")
+    j("CF", cli="Carlos Mora", time="08:00", who="Luis", wk=1, ubic="9.98,-84.10", waC=1, waR=1, waRd=HOY, waA="si", waAt=1, waAd=HOY + " 08:00")
     j("LP", cli="Ana Pagada", st="Lista", time="09:00", pays=[{"m": "SINPE", "a": 8000, "at": 1}])
     j("LD", cli="Pedro Debe", st="Lista", time="10:00", total=1250000, pays=[{"m": "Efectivo", "a": 20000, "at": 1}])
-    j("ST", cli="Sin Teléfono", tel="", time="11:00")
+    j("ST", cli="Sin Teléfono", tel="", time="11:00", waE="tel")
     j("CO", cli="Por Cotizar", time="12:00", total=0, sub=0, items=["Refrigeración (por cotizar)"])
-    j("AD", cli="Adelanto", time="13:00", total=1250000, pays=[{"m": "SINPE", "a": 300000, "at": 1}])
+    j("AD", cli="Adelanto", time="13:00", total=1250000, pays=[{"m": "SINPE", "a": 300000, "at": 1}], waR=1, waRd=HOY, waA="no", waAt=1, waAd=HOY + " 13:00")
     j("NV", cli="No Vino", st="No vino", time="14:00")
     j("CA", cli="Cancelada", st="Cancelada", time="15:00")
     j("NX", cli="Próximo Cliente", time=prox, ubic="9.97,-84.12")
@@ -63,6 +65,15 @@ def tema_js(t):
         return "try{localStorage.setItem('citaly_ap',JSON.stringify({pack:%s}))}catch(e){};" % json.dumps(t)
     return "try{localStorage.setItem('citaly_mode',%s)}catch(e){};" % json.dumps("dark" if t == "oscuro" else "light")
 
+
+# Marcas de los WhatsApp automáticos en las tarjetas: texto, «👤 …» al lado y que quepan enteras en su tarjeta.
+MARCAS = r"""()=>{var W=innerWidth,o={};['CF','AD','ST'].forEach(function(id){var c=document.querySelector('.job[data-id="'+id+'"]');if(!c){o[id]=null;return}
+  var cr=c.getBoundingClientRect(),who=c.querySelector('.jwho');
+  o[id]={who:who?who.textContent.trim():'',wa:[].map.call(c.querySelectorAll('.wamk'),function(x){var r=x.getBoundingClientRect();
+    return [x.textContent.trim(),r.width>0&&r.height>0&&r.left>=cr.left-0.5&&r.right<=cr.right+0.5&&r.right<=W+0.5&&x.scrollWidth<=x.clientWidth+1]})}});return o}"""
+MARCAS_OK = {"CF": {"who": "👤 Luis", "wa": [["✅ Confirmó que llega", True]]},
+             "AD": {"who": "👤 Sin asignar", "wa": [["⚠️ Avisó que no puede llegar", True]]},
+             "ST": {"who": "👤 Sin asignar", "wa": [["No salió el WhatsApp automático", True]]}}
 
 # Revisa las filas de botones que se ven. tipo: "grid" = además cuadrícula pareja (tarjetas y «Próxima»).
 REVISA = r"""(sel)=>{
@@ -106,12 +117,18 @@ with Banco() as b:
             r = p.evaluate(REVISA, "#dayList .ja, #hero .hrow, #pend .pbtns")
             b.ok("[%s · %d px] Agenda: tarjetas del día, «Próxima» y por confirmar ordenadas, sin deslizar de lado (%d filas)" % (t, ancho, r["n"]),
                  r["n"] >= 10 and not r["mal"], r["mal"][:6])
+            m = p.evaluate(MARCAS)
+            b.ok("[%s · %d px] Agenda: marcas de WhatsApp automático junto a «¿Quién atiende?», enteras y dentro de su tarjeta" % (t, ancho), m == MARCAS_OK, m)
             malos = []
             for jid in ("PC", "CF", "LP", "LD", "ST", "CO", "AD", "NV"):
                 p.evaluate("id=>{closeSheet(true);openJob(JOBS.filter(x=>x._id===id)[0])}", jid)
                 p.wait_for_timeout(450)
                 r = p.evaluate(REVISA, "#shC .qa")
                 malos += ["%s: %s" % (jid, m) for m in r["mal"]] + ([] if r["n"] or jid == "ST" else ["%s: no salió la fila de acciones" % jid])
+            p.evaluate("()=>{closeSheet(true);openJob(JOBS.filter(x=>x._id==='CF')[0])}"); p.wait_for_timeout(450)
+            hj = p.evaluate("()=>{var a=document.getElementById('jWa'),w=document.getElementById('jWho');return [a?a.innerText.trim():'',w?w.options[w.selectedIndex].text:'']}")
+            b.ok("[%s · %d px] Hoja de la cita: «El cliente confirmó que llega» (#jWa) y «¿Quién atiende?» = Luis (#jWho), juntos" % (t, ancho),
+                 hj[0].startswith("✅ El cliente confirmó que llega") and hj[1].startswith("Luis"), hj)
             p.evaluate("()=>closeSheet(true)")
             b.ok("[%s · %d px] Hoja de cada cita: botones enteros, sin montarse ni deslizar" % (t, ancho), not malos, malos[:6])
             p.evaluate("()=>{go('clientes')}"); p.wait_for_timeout(400)

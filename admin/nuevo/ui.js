@@ -208,8 +208,10 @@ function notasHtml(id){var a=(typeof ADM!=="undefined"&&ADM[id])||{};
 function planCard(id,b,s){var st=state(s),tot=totalOf(s),paid=paidOf(id),due=Math.max(0,tot-paid),h='<div class="a-card" id="fPlan"><p class="a-t">Plan y cobros</p>';
   h+='<div class="a-ln"><b>'+esc(planTxt(b,s))+'</b><span>'+(monthly(s)&&st!=="suspended"?(st==="trial"?"prueba hasta el ":"pagado hasta el ")+fdC(untilMs(s)):st==="suspended"?"pausado":st==="demo"?"no se cobra":"")+'</span></div>';
   if(st!=="demo"&&st!=="none"&&!monthly(s))h+='<div class="a-ln"><span style="text-align:left">Pagó '+crc(paid)+' de '+crc(tot)+'</span><span>'+(due?'<b style="color:var(--bad)">debe '+crc(due)+'</b>':"completo")+'</span></div>';
+  /* Extra de recordatorios automáticos por WhatsApp (subs.waauto, ₡2.900/mes): lo escribe extra.js (data-x="waa"), igual que el clásico */
+  if(s&&!s.demo)h+='<div class="a-ln" id="fWaa"><span style="text-align:left">Extra WhatsApp (recordatorios automáticos)</span><span>'+(s.waauto===true?'<b>activo</b>':"no lo tiene")+'</span></div>';
   h+='<div class="a-bt">'+(st==="none"?'<button type="button" class="a-b pri" data-u="mensNone">Poner en prueba gratis</button><button type="button" class="a-b" data-u="pay">Cobrar un extra</button>':(s&&s.demo)||st!=="demo"?'<button type="button" class="a-b pri" data-u="pay">'+(monthly(s)||(s&&s.demo)?"Registrar mensualidad":"Registrar pago")+'</button>':"")
-    +(s&&!s.demo?'<button type="button" class="a-b" data-u="pf">Cambiar plan o fecha</button>':"")+(b.wa?'<button type="button" class="a-b" data-u="msg">Mensajes</button>':"")+'</div>';
+    +(s&&!s.demo?'<button type="button" class="a-b" data-u="pf">Cambiar plan o fecha</button><button type="button" class="a-b" data-u="waa">'+(s.waauto===true?"Quitar extra WhatsApp":"Activar extra WhatsApp")+'</button>':"")+(b.wa?'<button type="button" class="a-b" data-u="msg">Mensajes</button>':"")+'</div>';
   return h+'<p class="a-use" id="fUse"></p></div>'}
 /* Planes del modelo viejo (promo/standard/pers, con instalación): no se ofrecen para negocios nuevos ni a quien no
    los tiene; si el negocio ya está en uno, se muestra solo ese para que Guardar escriba lo mismo que el clásico. */
@@ -307,6 +309,7 @@ function fichaAct(k,id){if(!id)return;var b=BIZ[id]||{};
   if(!guard())return;
   if(k==="pay"){act("a","pay",id);return}
   if(k==="pf"){act("x","pf",id);return}
+  if(k==="waa"){act("x","waa",id);return}
   if(k==="off"){act("a","off",id);return}
   if(k==="on"){if(confirm("¿Reactivar a "+(b.name||"este negocio")+"? Su página vuelve a recibir reservas."))act("a","on",id);return}
   if(k==="del"){act("x","del",id)}}

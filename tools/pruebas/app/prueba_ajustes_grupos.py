@@ -10,13 +10,13 @@ GRUPOS = {
     "neg": ["neg", "svc", "hor", "teamRow", "quien", "unit", "dom", "veh", "insRow"],
     "res": ["res", "dep", "ref"],
     "web": ["look", "web", "est", "stp", "why", "fot", "rev", "faq", "ia"],
-    "avi": ["ntf", "gcal"],
+    "avi": ["ntf", "waa", "gcal"],   # waa = Recordatorios automáticos por WhatsApp (rama recordatorios-wa)
     "app": ["mode", "inst"],
     "pln": ["plan", "nov", "help"],
 }
 SEL = lambda k: "#" + k if k.endswith("Row") else '#v-ajustes .set[data-s="%s"]' % k
 # Hoja que abre cada fila y una palabra que tiene que salir en ella.
-HOJA = {"neg": "WhatsApp", "svc": "Servicios", "res": "Reglas", "ntf": "Avisos", "mode": "Mi apariencia", "plan": "plan", "help": "Ayuda"}
+HOJA = {"neg": "WhatsApp", "svc": "Servicios", "res": "Reglas", "ntf": "Avisos", "waa": "Recordatorios automáticos", "mode": "Mi apariencia", "plan": "plan", "help": "Ayuda"}
 
 with Banco() as b:
     datos, usuario = negocio(type="barberia")
@@ -32,7 +32,7 @@ with Banco() as b:
                 malas.append((k, n))
     b.ok("Cada ajuste de antes existe una sola vez y está en su grupo", not malas, malas)
     total = p.evaluate("()=>document.querySelectorAll('#v-ajustes .ajPg .set').length")
-    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28)", total == 28, total)
+    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28, más «Recordatorios automáticos» = 29)", total == 29, total)
     b.ok("«Cerrar sesión» sigue en la portada de Ajustes", p.evaluate("()=>!!document.querySelector('#v-ajustes .ajOut #out')"))
     b.ok("La portada tiene el link, la búsqueda y 6 grupos", p.evaluate("()=>!!document.getElementById('lnk')&&!!document.getElementById('ajQ')&&document.querySelectorAll('#ajHub [data-g]').length===6"))
 
@@ -43,7 +43,7 @@ with Banco() as b:
     p.evaluate("()=>closeSheet()"); p.wait_for_timeout(200)
 
     # se llega tocando: grupo → fila → hoja (con clics de verdad, así se comprueba que se ven)
-    for g, k in (("neg", "neg"), ("neg", "svc"), ("res", "res"), ("avi", "ntf"), ("app", "mode"), ("pln", "plan"), ("pln", "help")):
+    for g, k in (("neg", "neg"), ("neg", "svc"), ("res", "res"), ("avi", "ntf"), ("avi", "waa"), ("app", "mode"), ("pln", "plan"), ("pln", "help")):
         p.click("#ajHub [data-g=%s]" % g); p.wait_for_timeout(650)
         vis = p.evaluate("g=>{var x=document.getElementById('ajPg-'+g),r=x.getBoundingClientRect();return x.classList.contains('on')&&getComputedStyle(x).visibility==='visible'&&r.left<5&&r.width>300}", g)
         b.ok("Grupo %s: la página entra y se ve" % g, vis)
@@ -64,9 +64,9 @@ with Banco() as b:
     p.evaluate("()=>{closeSheet();}"); p.wait_for_timeout(200); p.evaluate("()=>AJ.close()"); p.wait_for_timeout(500)
 
     # grupo sin filas visibles = no se ofrece
-    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=true;document.querySelector('[data-s=gcal]').hidden=true}"); p.wait_for_timeout(100)
+    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=true;document.querySelector('[data-s=waa]').hidden=true;document.querySelector('[data-s=gcal]').hidden=true}"); p.wait_for_timeout(100)
     b.ok("Un grupo con todas sus filas escondidas no aparece", p.evaluate("()=>document.querySelector('#ajHub [data-g=avi]').hidden"))
-    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=false;document.querySelector('[data-s=gcal]').hidden=false}"); p.wait_for_timeout(100)
+    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=false;document.querySelector('[data-s=waa]').hidden=false;document.querySelector('[data-s=gcal]').hidden=false}"); p.wait_for_timeout(100)
     b.ok("…y vuelve cuando alguna se muestra", p.evaluate("()=>!document.querySelector('#ajHub [data-g=avi]').hidden"))
 
     # puntito de Novedades en «Plan y ayuda»
@@ -89,6 +89,10 @@ with Banco() as b:
     b.ok("Buscar «notificaciones» (sinónimo) encuentra «Avisos de reservas nuevas»", "Avisos de reservas nuevas" in r[:2], r)
     r = buscar("tarifas")
     b.ok("Buscar «tarifas» (sinónimo) encuentra «Servicios y precios»", "Servicios y precios" in r[:2], r)
+    r = buscar("recordatorio whatsap")
+    b.ok("Buscar «recordatorio whatsap» (mal escrito) encuentra «Recordatorios automáticos»", "Recordatorios automáticos" in r[:2], r)
+    r = buscar("confirmacion")
+    b.ok("Buscar «confirmacion» encuentra «Recordatorios automáticos»", "Recordatorios automáticos" in r[:3], r)
     r = buscar("calendario")
     b.ok("Buscar «calendario» encuentra Google Calendar", "Google Calendar" in r[:2], r)
     buscar("zzqqxx")
@@ -103,7 +107,7 @@ with Banco() as b:
     p.evaluate("()=>{go('agenda');openSet('svc')}"); p.wait_for_timeout(300)
     b.ok("openSet('svc') desde otra pestaña abre Servicios", abierta(p) and "Servicios" in texto_hoja(p))
     p.evaluate("()=>closeSheet()"); p.wait_for_timeout(200)
-    b.ok("Atajos: la lista de ajustes para elegir sigue completa (26 con data-s + copiar link)", p.evaluate("()=>favAll().length") == 26 + 1, p.evaluate("()=>favAll().length"))
+    b.ok("Atajos: la lista de ajustes para elegir sigue completa (26 con data-s + «Recordatorios automáticos» + copiar link)", p.evaluate("()=>favAll().length") == 27 + 1, p.evaluate("()=>favAll().length"))
     b.ok("Sin errores de JS ni HTML roto", not p.errs and not html_mal(p), (p.errs, html_mal(p)))
 
     # (b) lo que el plan o el módulo esconde sigue escondido (y no sale en la búsqueda ni deja grupos vacíos)

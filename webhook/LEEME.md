@@ -47,3 +47,83 @@ En el panel /admin, al editar o crear un negocio, el cuadro "✨ Llenar con los 
 Cuando un dueño o el admin pega un link corto de TikTok (vm.tiktok.com…) o de Facebook (fb.watch), esta ruta lo convierte en el link completo para poder incrustar el video. Solo funciona con sesión iniciada y solo abre esos sitios.
 
 1. Vuelve a pegar el `worker.js` nuevo en Cloudflare → Implementar. No necesita variables nuevas.
+
+
+## Recordatorios automáticos por WhatsApp (rutas /wa/… y el cron del mismo Worker)
+Citaly le escribe solo al cliente final desde **un número de Citaly** (API oficial de WhatsApp de Meta): confirmación cuando reserva y recordatorio el día antes (entre 4 y 8 p. m., hora del país del negocio: la última tanda sale a las 7:50 p. m.), solo para las citas que el cliente reservó en la página del negocio (ver «Decisiones»). Cada dueño lo enciende en Ajustes → Avisos y conexiones → Recordatorios automáticos. Lo tienen Nitro (150 mensajes al mes), la prueba gratis (20 en total) y quien tenga el extra (`subs/{negocio}.waauto = true`, 150). **Sin `WA_TOKEN` el Worker no manda nada y todo lo demás funciona igual.**
+
+### 1. En Meta (una sola vez)
+1. Un número nuevo que no tenga WhatsApp activo (chip prepago).
+2. developers.facebook.com → la app de Citaly → agregar el producto **WhatsApp** → registrar el número (llega un código por SMS o llamada) y ponerle de nombre «Citaly».
+3. En la cuenta de WhatsApp Business: agregar la **tarjeta** para el cobro de mensajes (≈ US$0,0113 por mensaje a Costa Rica).
+4. Configuración del negocio → Usuarios del sistema → crear uno con permiso `whatsapp_business_messaging` sobre la cuenta de WhatsApp → **Generar token** que no venza.
+5. WhatsApp Manager → Plantillas de mensajes → crear estas 2, categoría **Utilidad**, idioma **Español (es)**. Los nombres y el orden de los botones deben quedar exactos:
+
+| Nombre | Texto del cuerpo | Botón |
+|---|---|---|
+| `reserva_recibida` | `Hola {{1}} 👋 Recibimos tu reserva en *{{2}}* para el {{3}}. Para ver los detalles, cambiarla o cancelarla, toca el botón. Este es un mensaje automático.` | «Ir al sitio web», texto `Ver mi cita`, URL **dinámica** `https://citalyapp.com/r/?wa={{1}}` |
+| `cita_recordatorio` | `Hola {{1}}, te recordamos tu cita en *{{2}}*: {{3}}. Toca *Confirmo* si vas a llegar o *No puedo ir* si no puedes. Este es un mensaje automático.` | Dos botones de **«Respuesta rápida»**, en este orden: 1.º `Confirmo` · 2.º `No puedo ir` |
+
+   El recordatorio lleva solo botones de respuesta, sin botón de link, a propósito: Meta no muestra en WhatsApp de computadora las plantillas que mezclan un botón de respuesta con otro tipo de botón. Si se cambia el texto de un botón hay que cambiar `WA_BTN` en `worker.js`.
+
+   Si la cita no trae nombre, `{{1}}` va como `cliente` (Meta no acepta parámetros vacíos): «Hola cliente 👋 Recibimos tu reserva…» y «Hola cliente, te recordamos tu cita…». Los textos de arriba ya están enviados a Meta: no se cambian (las pruebas del Worker los leen de esta tabla).
+
+   Ejemplos que pide Meta: `{{1}}` = Ana · `{{2}}` = Car Keyss Detailing · `{{3}}` = mañana viernes 4 de diciembre a las 10:00 am · botón de `reserva_recibida` = `https://citalyapp.com/r/?wa=car-keyss.abcdefghijkmnpqrstuvwxyz` (si el formulario pide solo la parte variable: `car-keyss.abcdefghijkmnpqrstuvwxyz`). Sin promociones ni precios en el texto: si Meta lo clasifica como «marketing» cuesta unas 6 veces más.
+
+### 2. En Cloudflare, EN ESTE ORDEN (Workers → `bitter-brook-9ee2`)
+El cron aparte de los recordatorios (`*/10 * * * *`) se agrega desde el primer día, para que no compitan con los correos por el límite de llamadas de Cloudflare. El orden importa: el código que hoy está publicado no conoce ese disparador y, si le llega, manda los correos automáticos en cada disparo (cada 10 minutos, y repetidos a la hora en punto). El código nuevo nunca corre los correos con `*/10 * * * *`, aunque falte `WA_CRON` o tenga espacios de más.
+1. Pegar el `worker.js` nuevo → **Implementar**. (Sin `WA_TOKEN` todavía no manda ningún WhatsApp; todo lo demás sigue igual.)
+2. Configuración → Variables y secretos → agregar `WA_CRON` (Texto) = `*/10 * * * *` → **Implementar**.
+3. Comprobar que el código nuevo ya está vivo. En la compu, en la ventana de comandos (cmd o PowerShell):
+   `curl.exe -s -X POST https://bitter-brook-9ee2.citalyapp-cr.workers.dev/wa/uso -H "content-type: application/json" -d "{}"`
+   Tiene que responder `{"error":"sesion"}`. Si responde `firma inválida`, todavía está el código viejo: **no seguir**; volver al paso 1.
+4. **Esperar 15 minutos** (Cloudflare tarda en pasar el código nuevo a todos sus servidores) y recién ahí: Configuración → Disparadores → agregar un cron `*/10 * * * *`.
+5. Variables y secretos → agregar las de WhatsApp y **Implementar**:
+   - **Primero** `WA_SOLO` (Texto) = el id de tu negocio (ver «Salida por etapas» abajo), para que mientras probás solo tu negocio mande mensajes reales.
+   - `WA_TOKEN` (Secreto) = el token del paso 4 de Meta.
+   - `WA_PHONE_ID` (Texto) = el «Identificador de número de teléfono» (WhatsApp → Configuración de la API). No es el número.
+   - `WA_APP_SECRET` (Secreto) = la «Clave secreta de la app» (Configuración de la app → Básica).
+   - `WA_VERIFY` (Secreto) = cualquier palabra larga inventada (se repite en el paso 3 de abajo).
+   - Opcionales: `WA_LANG` (si las plantillas quedaron en otro español, por ejemplo `es_MX`), `WA_API` (versión de la API, por defecto `v25.0`), `WA_DIA_MAX` (máximo de mensajes al día en toda la plataforma, por defecto 300), `WA_CONF_DIA` (cuántos de esos pueden ser confirmaciones al reservar, por defecto el 60 % de `WA_DIA_MAX`: 180), `WA_PRUEBA_DIA` (máximo al día entre todas las pruebas gratis, por defecto 60), `WA_MUESTRA_DIA` (muestras de «Enviarme una prueba» al día en toda la plataforma, por defecto 20), `WA_RESP_GRATIS` (respuestas de texto que Meta regala al mes, por defecto 1000) y `WA_RESP_DIA` (máximo de respuestas de texto ya cobradas al día, por defecto 100).
+
+**Para volver atrás** (al código anterior): 1) quitar PRIMERO el disparador `*/10 * * * *`; 2) esperar 15 minutos; 3) recién ahí pegar el código viejo → Implementar. Al revés (código viejo con el disparador puesto) salen correos repetidos.
+
+### Salida por etapas (`WA_SOLO`)
+Mientras `WA_SOLO` tenga algo, **solo** esos negocios mandan WhatsApp automáticos. Va el id del negocio; si son varios, separados por coma (`id1,id2`; los espacios no importan). A todos los demás: la app les muestra «🚧 Muy pronto: estamos terminando de conectar WhatsApp» (no pueden encenderlo ni usar «Enviarme una prueba»; si ya lo tenían encendido, sí lo pueden apagar), «Enviarme una prueba» no manda nada y ni la confirmación ni el recordatorio salen aunque lo tuvieran encendido (no gastan mensajes ni dejan marcas en las citas).
+- **Cómo saber el id de tu negocio:** en el admin (`citalyapp.com/admin/`) → Negocios → tocar tu negocio. La dirección queda `citalyapp.com/admin/nuevo/#negocio/…`: lo que va después de `#negocio/` es el id. Copialo tal cual.
+- **Para abrirlo a todos** (cuando ya lo probaste con mensajes reales): Variables y secretos → borrar `WA_SOLO` (o dejarla vacía) → **Implementar**. Desde ese momento lo tiene cualquier negocio Nitro, en prueba gratis o con el extra que lo encienda.
+
+### 3. Conectar el webhook (obligatorio: sin esto los botones «Confirmo» y «No puedo ir» no hacen nada)
+Al número de avisos no lo lee nadie. Para que funcionen los botones del recordatorio (se anota en la cita, se le avisa al dueño y al cliente se le contesta), para que lo demás que conteste el cliente le llegue al dueño (aviso al celular y correo, máximo 3 por hora por cliente), el cliente reciba una respuesta automática, y para saber cuándo un mensaje no se pudo entregar (se le quita el ✓ a la cita y se devuelve a la cuenta): en la app de Meta → WhatsApp → Configuración → **Webhook**: URL `https://bitter-brook-9ee2.citalyapp-cr.workers.dev/wa/meta`, token de verificación = el valor de `WA_VERIFY`, y suscribirse al campo **messages**.
+
+### 4. Limpieza automática (obligatoria)
+En Firebase → Firestore → **TTL**: crear una política para la colección `wa` y otra para `waTo`, las dos con el campo `exp`. Sin esto los candados, las cuentas por día y los números de los clientes (también los de quien escribe sin tener cita) se quedan guardados para siempre. Con la política se borran solos (a los 45 y 30 días).
+
+### 5. Probar
+Con `WA_SOLO` = el id de tu negocio. En la app, con un negocio Nitro o en prueba: Ajustes → Avisos y conexiones → Recordatorios automáticos → «Enviarme una prueba» y tocar los dos botones del mensaje (cada uno contesta qué va a pasar con una cita real). Después hacer una reserva real en la página del negocio con tu propio número y, cuando llegue el recordatorio, tocar «Confirmo»: tiene que aparecer «✅ Confirmó que llega» en la cita y llegar el aviso al celular. **Ojo en la primera prueba:** si al tocar un botón de la muestra llega «Este número solo envía avisos automáticos…» en vez de «Así se ve cuando tu cliente confirma», es que Meta está devolviendo solo el texto del botón y no el dato que le pusimos. No es grave (el Worker reconoce el toque por el mensaje al que responde), pero entonces cada número solo puede contestar su último recordatorio; avisarle a Claude para dejarlo anotado.
+
+### Decisiones (Esteban, 30 nov 2026)
+- **Solo citas reservadas en la página.** La confirmación y el recordatorio salen solo para las citas que el cliente reservó en la página del negocio (`web: true`). Las citas que el dueño mete a mano en la app no reciben ningún WhatsApp automático: no salen, no gastan mensajes del plan y no quedan con ninguna marca. El dueño les puede recordar con el botón de WhatsApp de cada cita, como siempre. En la app (Ajustes → Avisos y conexiones → Recordatorios automáticos) dice: «Sale para las citas que tus clientes reservan en tu página.»
+- **Línea de permiso en la página de reservas** (último paso, debajo del resumen): «Al confirmar aceptas que te escriban por WhatsApp sobre tu cita (el negocio o Citaly en su nombre).»
+
+### Frenos contra abuso (para cuidar la plata y que Meta no bloquee el número)
+- Solo se le escribe a números **del país del negocio**.
+- Un mismo número recibe como mucho **3 mensajes al día** entre todos los negocios.
+- Un negocio manda como mucho **50 al día**; toda la plataforma, **300 al día** (`WA_DIA_MAX`); todas las pruebas gratis juntas, **60 al día** (`WA_PRUEBA_DIA`). Si se llega al de la plataforma, al de las confirmaciones o al de las pruebas, llega un correo al admin.
+- **Las confirmaciones al reservar no se pueden comer el día**: la página de reservas no pide sesión, así que alguien podría hacer muchas reservas falsas. Las confirmaciones usan como mucho **180 al día** (`WA_CONF_DIA`, por defecto el 60 % de `WA_DIA_MAX`); los recordatorios pueden usar todo lo que quede de los 300.
+- **Muestras («Enviarme una prueba»)**: van al WhatsApp del negocio, que el dueño puede cambiar cuando quiera, así que el freno es por negocio: **3 al día** en los planes pagos y **3 en total** en la prueba gratis; y toda la plataforma, **20 al día** (`WA_MUESTRA_DIA`). Las muestras tienen su propia cuenta: no gastan el freno de las pruebas gratis ni el de la plataforma. Cada muestra sí cuenta como mensaje del plan.
+- La prueba gratis tiene 20 mensajes **en total** (no se renuevan al cambiar de mes). Las cuentas demo no mandan.
+- A los nombres del cliente y del negocio se les quitan links y teléfonos antes de mandarlos.
+- Cada mensaje tiene un candado: aunque la página avise dos veces o algo falle a medio camino, no sale repetido.
+- **Las respuestas al cliente también se cuidan.** Lo que Citaly le contesta al cliente (cuando toca «Confirmo» o «No puedo ir», o cuando le escribe al número de avisos) es un texto normal, no una plantilla, y no gasta mensajes del plan del negocio. Desde el 1 de octubre de 2026 Meta cobra esos textos: regala **1.000 al mes por número** y cobra los demás como un mensaje más. Por eso se cuentan todos en `wa/_resp_{AAAA-MM}`; al pasar de 1.000 llega un correo al admin y de ahí al día 1 las respuestas tienen su propio tope de **100 al día** (`WA_RESP_DIA`), aparte del de los recordatorios, que no se afectan (si ese tope se llena, la cita se anota y al dueño se le avisa igual, pero al cliente no se le contesta). A quien le escribe al número sin tener cita solo se le contesta con las primeras 500 del mes. Además: un mismo número recibe como mucho **4 respuestas al día**, y por cada número se avisa y se contesta como mucho **3 toques de botón por hora**; el cuarto ya no avisa ni contesta, pero igual queda anotado en la cita: lo que ve el dueño es siempre lo último que tocó el cliente.
+
+### Datos que guarda
+- En la cita: `waC` (confirmación enviada), `waR` + `waRd` (recordatorio enviado y para qué fecha), `waE` (por qué no salió: `tope`, `tel`, `error`, `freno`), `waRt` y `waRn` (internos: último intento y cuántos van), y lo que contestó el cliente con los botones: `waA` (`si` = confirmó, `no` = avisó que no puede llegar), `waAt` (cuándo) y `waAd` (para qué fecha y hora). Tocar un botón **no cambia el estado de la cita ni la cancela**.
+- Colección `wa/` (solo la escribe el Worker; desde la app no se puede leer, no hace falta tocar las reglas de Firebase): `{negocio}_{AAAA-MM}` o `{negocio}_prueba` = mensajes del plan; `c_…`, `r_…`, `p_…` = candado de cada mensaje; `b_…` = candado de cada toque de botón; `t_{número}_{día}`, `d_{negocio}_{día}`, `_dia_{día}`, `_diac_{día}` (confirmaciones), `_diap_{día}` (pruebas gratis), `m_{negocio}_{día}` o `m_{negocio}_prueba` y `_mdia_{día}` (muestras) = cuentas de los frenos; `_resp_{AAAA-MM}` = respuestas de texto del mes en toda la plataforma; `_rdia_{día}` = respuestas ya cobradas de ese día.
+- `waTo/{número}`: a qué negocio y cita pertenece el último aviso a ese número, con el primer nombre del cliente (para pasarle las respuestas al dueño). También se guarda (con `exp`, 30 días) el de quien le escribe al número sin tener cita, para no contestarle más de una vez cada 12 horas.
+- Las marcas en la cita se escriben solo si la cita todavía existe: si el dueño la borró, el Worker no la vuelve a crear.
+- `biz/{negocio}.waDay`: día para el que ya salieron todos los recordatorios (para no volver a leer sus citas).
+- Limpieza: ver el paso 4 (TTL de `wa` y `waTo`, obligatorio).
+
+### Límite de Cloudflare y volumen
+El plan gratis de Workers permite unas 50 llamadas por corrida y cada recordatorio usa 4. Con el cron aparte de cada 10 minutos salen unos 10 por corrida (24 corridas entre las 4:00 y las 7:50 p. m.: unos 240 por tarde). Sin el cron aparte, los recordatorios usan lo que dejen libre los correos de esa hora. Para más volumen, pasar a Workers de pago. Si una corrida se queda sin llamadas no pasa nada: la siguiente continúa donde quedó y nunca repite un mensaje.
