@@ -78,7 +78,7 @@ var PREM=(function(){
   };
   /* emoji de la interfaz → ícono ("" = se esconde). Lo que no está aquí se deja tal cual. */
   var EMO={"🔍":"search","✨":"spark","🚀":"rocket","↗":"share","🎁":"gift","📌":"pin","🎯":"target","⭐":"star","📈":"trend","📅":"cal","🗓":"cal","📆":"cal",
-    "🔁":"repeat","💤":"moon","📥":"inbox","📤":"upload","🧾":"receipt","🕘":"clock","⏰":"clock","📸":"camera","📷":"camera","🔔":"bell","🔗":"link",
+    "🔁":"repeat","💤":"moon","🌙":"moon","📥":"inbox","📤":"upload","🧾":"receipt","🕘":"clock","⏰":"clock","📸":"camera","📷":"camera","🔔":"bell","🔗":"link",
     "✏️":"pencil","✏":"pencil","📝":"pencil","👥":"users","👋":"","🚗":"car","🚙":"car","☀️":"sun","☀":"sun","🎨":"palette","💰":"coin","💵":"coin",
     "💡":"bulb","💬":"chat","📱":"phone","✅":"check","📞":"tel","🗑️":"trash","🗑":"trash","📍":"map","💎":"gem","🔒":"lock","🖼️":"image","🖼":"image","⚙️":"gear","⚙":"gear",
     "🧭":"compass","🛡️":"shield","🛡":"shield","🚪":"door","📲":"install","📦":"box","👤":"user","🏪":"store","🌓":"contrast","🌗":"contrast","🌐":"globe",

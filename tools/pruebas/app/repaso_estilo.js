@@ -1,7 +1,7 @@
 /* Revisor de estilo para prueba_repaso_estilo.py. Define window.REV = {vista(raíz), hoja(), grupo()}.
    Cada uno devuelve {mal:{tipo:[...]}, toque:[...], contraste:[...]}; "toque" y "contraste" son solo informe. */
 (function(){
-  var PERM=".cvL, .apTabs, .tl, .mapc, pre, textarea";
+  var PERM=".cvL, .tl, .mapc, pre, textarea";
   var TOC="button, a[href], a.btn, input:not([type=hidden]), select, textarea, [role=button], .set, .chip";
   function cs(e){return getComputedStyle(e)}
   function vis(e){if(!e.getClientRects().length)return false;if(e.closest("details:not([open])")&&!e.closest("summary"))return false;var c=cs(e);if(c.visibility==="hidden"||+c.opacity===0)return false;var r=e.getBoundingClientRect();if(!(r.width>0&&r.height>0))return false;
@@ -39,10 +39,15 @@
       if(e.matches("input[type=text],input[type=number],input[type=tel],input[type=email],input:not([type])")){var t=e.value||e.placeholder||"";
         if(t&&t.length<=24){CANV.font=c.fontWeight+" "+c.fontSize+" "+c.fontFamily;var w=CANV.measureText(t).width,lib=e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-(e.type==="number"?0:0);
           if(w>lib+1)m(R,"entrada",nom(e)+" «"+t+"» ("+Math.round(w)+" > "+Math.round(lib)+")")}}
+      /* hora (input time): «08:00 AM» entero. El reloj de Chrome (~22 px) solo se cuenta con mouse: en el celular se esconde en Horario */
+      if(e.matches("input[type=time]")&&e.value){CANV.font=c.fontWeight+" "+c.fontSize+" "+c.fontFamily;
+        var w3=CANV.measureText("08:00 AM").width+4,ind=(matchMedia("(pointer:coarse)").matches&&e.closest(".hrow"))?0:24,lib3=e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-ind;
+        if(w3>lib3+1)m(R,"entrada",nom(e)+" la hora no cabe ("+Math.round(w3)+" > "+Math.round(lib3)+")")}
       if(e.matches("select")&&e.selectedIndex>=0){var o=e.options[e.selectedIndex];CANV.font=c.fontWeight+" "+c.fontSize+" "+c.fontFamily;var w2=CANV.measureText(o.text).width,lib2=e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-18;
         if(o.text.length<=24&&w2>lib2+1)m(R,"entrada",nom(e)+" «"+o.text+"» ("+Math.round(w2)+" > "+Math.round(lib2)+")")}
       /* tocables pequeños (informe) */
       if(e.matches(TOC)&&!e.matches("input[type=checkbox],input[type=radio],input[type=range],.set *")&&!e.closest("nav.tabs .side")){var r=e.getBoundingClientRect();
+        if(r.height<39.5&&innerWidth<1024&&e.matches("#favBar .fe, .onb .tk button, .ja .btn, .ja select, #hero .hrow a, .qa .btn, .zd .chip, #mdC .chip, .apTabs .chip"))m(R,"toque",nom(e)+" mide "+Math.round(r.height)+" px de alto (mínimo 40)");
         if(r.height<39.5)R.toque.push(nom(e).replace(/«.*»/,"«"+txt(e).slice(0,18)+"»")+" "+Math.round(r.height)+" px")}
       /* contraste (informe) */
       if(propio(e)&&!e.closest("[aria-hidden=true],.pi,svg,.tl")&&!e.matches("option,input,select,textarea,.pi")){var q=ratio(e);if(q){var fs=parseFloat(c.fontSize),big=fs>=24||(fs>=18.6&&+c.fontWeight>=700);
@@ -61,6 +66,8 @@
     var fch=[].filter.call(raiz.querySelectorAll("#favBar .fch"),vis);if(fch.length>2){var ws=fch.map(function(x){return Math.round(x.getBoundingClientRect().width)});
       if(Math.max.apply(null,ws)-Math.min.apply(null,ws)>1)m(R,"atajos","los atajos no van parejos (anchos "+Math.min.apply(null,ws)+"–"+Math.max.apply(null,ws)+" px)")}
     /* Claro / Oscuro / Automático en un renglón parejo */
+    var tb=[].filter.call(raiz.querySelectorAll(".apTabs [data-tab]"),vis);if(tb.length===3){var t2=tb.map(function(x){return Math.round(x.getBoundingClientRect().top)});
+      if(Math.max.apply(null,t2)-Math.min.apply(null,t2)>1)m(R,"modo","Temas / Fondos / Extras no van en un renglón")}
     var md=[].filter.call(raiz.querySelectorAll("#mdC [data-md]"),vis);if(md.length===3){var tp=md.map(function(x){return Math.round(x.getBoundingClientRect().top)}),ww=md.map(function(x){return Math.round(x.getBoundingClientRect().width)});
       if(Math.max.apply(null,tp)-Math.min.apply(null,tp)>1||Math.max.apply(null,ww)-Math.min.apply(null,ww)>1)m(R,"modo","Automático / Claro / Oscuro no van en un renglón parejo")}
     /* avisos («Guardado ✓…») arriba en el celular, no en medio de lo que se edita */

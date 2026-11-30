@@ -34,7 +34,7 @@ EXTRAS = [("equipo", "()=>document.getElementById('teamRow').click()"), ("insumo
           ("cobrar", "()=>{var j=JOBS.filter(j=>j.st==='Lista')[0]||JOBS[0];if(j)paySheet(j)}"), ("nuevo gasto", "()=>document.getElementById('addExp').click()"),
           ("atajos", "()=>favSheet()"), ("plan", "()=>planSheet()"), ("cliente", "()=>{go('clientes');var c=document.querySelector('#cList .cl');c&&c.click()}"),
           ("apariencia: fondos", "()=>APA.sheet('f')"), ("apariencia: extras", "()=>APA.sheet('e')")]
-PERMITIDO_DESLIZAR = ".cvL, .apTabs, .tl, .mapc, pre, textarea"
+PERMITIDO_DESLIZAR = ".cvL, .tl, .mapc, pre, textarea"  # carrusel de portadas, mapa y textos largos
 
 
 def mucho():

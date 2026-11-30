@@ -553,10 +553,20 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 :root .zm:has(input){grid-template-columns:minmax(0,1fr) 96px}
 /* Mi apariencia → Claro u oscuro: control de tres partes parejas, la elegida resaltada */
 :root #mdC{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--ios-fill)}
-:root #mdC .chip{width:100%;min-width:0;min-height:52px;margin:0;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--ink);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;font-size:14px;line-height:1.15;white-space:normal;text-align:center}
+:root #mdC .chip{width:100%;min-width:0;min-height:44px;margin:0;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--ink);
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;padding:4px 0;font-size:13.5px;line-height:1.15;white-space:normal;text-align:center;letter-spacing:-.2px}
 :root #mdC .chip[aria-pressed=true]{background:var(--card);color:var(--acc);font-weight:700;box-shadow:0 2px 8px -3px color-mix(in srgb,var(--ink) 35%,transparent)}
 /* Cierre de caja: «₡3 600 000 por cobrar» se salía de la hoja en el celular (tres cuadritos con flex:1 sin min-width) */
 :root #shC .row>.card[style*="flex:1"]{min-width:0;padding-left:8px;padding-right:8px}
 :root #shC .row>.card[style*="flex:1"]:last-child{flex:1.6 1 0!important}
 :root #shC .row>.card[style*="flex:1"]>b[style*="font-size:22px"]{display:block;font-size:clamp(17px,5.2vw,22px)!important;overflow-wrap:anywhere}
+/* Horario: «08:00 AM» se cortaba en «08:00 A» a 360 px; el día un poco más angosto y menos relleno en las horas */
+:root #shC .hrow{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:6px}
+:root #shC .hrow .chip{width:56px}
+:root #shC .hrow input[type=time]{padding:8px 4px 8px 10px}
+@media (pointer:coarse){:root #shC .hrow input[type=time]::-webkit-calendar-picker-indicator{display:none}}
+/* Mi apariencia: las pestañas Temas / Fondos / Extras en un renglón parejo (en Perla «Extras» quedaba solo abajo) */
+:root .apTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible}
+:root .apTabs .chip{width:100%;min-width:0;margin:0;justify-content:center;text-align:center;padding-left:6px;padding-right:6px;white-space:nowrap}
+/* Toques cómodos: «✏️ Editar» de Tus atajos e «Iniciar» de Primeros pasos medían 36 px (mínimo 40) */
+@media (max-width:1023px){:root #favBar .fe,:root .onb .tk button{min-height:40px}}
