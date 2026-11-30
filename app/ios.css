@@ -588,7 +588,7 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
   /* fondo de foto propia: el vidrio de la página del grupo cubre toda la pantalla; con 12 px casi no se nota la diferencia y cuesta menos */
   html.hasbg .ajPg{-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2)}
 }
-/* aviso de abajo */
+/* avisos («Guardado ✓»): arriba en el celular, abajo en la compu */
 :root .toast{transition-duration:.3s,.25s}
 /* botones redondos de arriba en Laca y Perla (sobre la foto): vidrio de 12 px */
 html.tm-prem .ib{-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4)}
