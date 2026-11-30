@@ -157,6 +157,13 @@ html.glass .card{border:0}
 :root .hbar{height:8px;margin:14px 0 8px}
 :root .hrow a,:root .hnote{min-height:44px;display:inline-flex;align-items:center;border-radius:14px;padding:0 14px;font-size:15px;font-weight:600}
 :root .hnote{display:flex;justify-content:center}
+/* Tarjeta «Próxima» (29 nov): Cómo llegar / Voy en camino / Ruta… dos por renglón y del mismo ancho (antes uno debajo
+   del otro, cada uno de su tamaño). En Laca y Perla la tarjeta es clara/vidrio: los botones toman los colores del tema
+   (en Perla eran texto blanco sobre blanco: no se veían). */
+:root #hero .hrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+:root #hero .hrow a{justify-content:center;text-align:center;line-height:1.2;padding:6px 10px;gap:6px;min-width:0;overflow-wrap:break-word}
+:root #hero .hrow a:last-child:nth-child(odd){grid-column:1/-1}
+.tm-prem #hero .hrow a,.tm-prem #hero .hnote{background:var(--ios-fill);border-color:transparent;color:var(--ink)}
 :root .hfree{padding:20px}
 :root .hpill{font-size:13px;font-weight:600}
 :root .hbadge{border-radius:14px}
@@ -206,6 +213,22 @@ html.glass:not(.tm-prem) .week{background:color-mix(in srgb,var(--card) 80%,tran
 :root .jc .ja{gap:8px;padding:0 16px 14px}
 :root .jc .ja .btn,:root .jc .ja select{min-height:44px;border-radius:22px;padding:0 14px;font-size:15px;font-weight:600}
 .jc .ja select{border:0;background:var(--ios-fill)}
+/* Acciones de la cita (29 nov): cuadrícula ordenada en TODOS los temas, nunca una fila que hay que deslizar de lado
+   (Laca y Perla la hacían deslizable y los demás temas dejaban botones sueltos de distinto ancho). En el celular van
+   dos por renglón, del mismo ancho y 44 px de alto; primero Confirmar/Recordar (a lo ancho) y el estado; el texto largo
+   baja de renglón en vez de cortarse. En la compu caben más por renglón. */
+:root .jc .ja{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible;-webkit-mask-image:none;mask-image:none}
+:root .jc .ja::after{content:none}
+:root .jc .ja .btn,:root .jc .ja select{width:100%;min-width:0;margin:0}
+:root .jc .ja .btn{white-space:normal;text-align:center;line-height:1.2;padding:6px 12px;overflow-wrap:break-word}
+:root .jc .ja .btn.wa{order:-2}
+:root .jc .ja select{order:-1;text-overflow:ellipsis;padding:0 6px 0 14px}
+@media (max-width:699px){
+  :root .jc .ja{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root .jc .ja .btn.wa{grid-column:1/-1}
+  /* «Borrar» (siempre el último) ocupa el renglón entero si quedaría solo */
+  :root .jc .ja:has(>.wa)>[data-dl]:nth-child(even),:root .jc .ja:not(:has(>.wa))>[data-dl]:nth-child(odd){grid-column:1/-1}
+}
 /* por confirmar: se marca con un aro (ya no hay borde) */
 html:not(.tm-prem) .jc.st-Por\ confirmar{box-shadow:inset 0 0 0 2px var(--bad)}
 html:not(.tm-prem) .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2px var(--acc2)}
