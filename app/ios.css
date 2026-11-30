@@ -221,7 +221,8 @@ html.glass:not(.tm-prem) .week{background:color-mix(in srgb,var(--card) 80%,tran
 :root .jc .ja::after{content:none}
 :root .jc .ja .btn,:root .jc .ja select{width:100%;min-width:0;margin:0}
 :root .jc .ja .btn{white-space:normal;text-align:center;line-height:1.2;padding:6px 12px;overflow-wrap:break-word}
-:root .jc .ja .btn.wa{order:-2}
+:root .jc .ja .btn.wa{order:-3}:root .jc .ja .btn.rej{order:-2}
+:root .jc>.mapc{margin:0 16px 12px}
 :root .jc .ja select{order:-1;text-overflow:ellipsis;padding:0 6px 0 14px}
 @media (max-width:699px){
   :root .jc .ja{grid-template-columns:repeat(2,minmax(0,1fr))}

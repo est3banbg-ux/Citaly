@@ -218,6 +218,7 @@ html[data-th=atrevido] .svc[aria-pressed=true],html[data-th=elegante] .svc[aria-
 .sumc .li{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--hair);gap:12px}
 .sumc .li>span:first-child{min-width:0;overflow-wrap:anywhere}
 .sumc .li:nth-last-child(2){border-bottom:0}
+.sumc .li .cu .hr{display:block;margin-top:4px;font-weight:800;white-space:nowrap}.sumc .li .tn{white-space:nowrap;font-variant-numeric:tabular-nums}.hr{white-space:nowrap}
 .sumc .li:last-child{border-bottom:0;border-top:1.5px dashed var(--line);padding:15px 0 12px;align-items:baseline}
 .sumc .li:last-child b:last-child{font:800 22px/1.1 "Bricolage Grotesque",sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .sumc .li:only-child{border-top:0}
@@ -372,7 +373,7 @@ html[data-th=atrevido] .svc[aria-pressed=true],html[data-th=elegante] .svc[aria-
     <div class="card" style="text-align:left" id="okS"></div>
     <div class="card" id="okDep" hidden style="text-align:left;margin-bottom:12px"></div>
     <a class="btn wa big" id="okWa" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-wa"/></svg>Avisar por WhatsApp</a>
-    <p class="mute small" style="margin:10px 0 16px">Toca el botón y manda el mensaje que ya va escrito. Así nos llega el aviso al instante y te confirmamos por ahí mismo.</p>
+    <p class="mute small" id="okWaT" style="margin:10px 0 16px">Toca el botón y manda el mensaje que ya va escrito. Así nos llega el aviso al instante y te confirmamos por ahí mismo.</p>
     <div class="mylink" id="mylink" hidden><b>🔁 ¿Necesitas cambiar o cancelar?</b><small>Guarda este link: ahí puedes cambiar el día u hora, o cancelar, hasta 12 horas antes.</small><div class="ml"><input id="mlv" readonly aria-label="Link de tu cita"><button id="mlc">Copiar</button></div></div>
     <a class="btn alt" id="okCal" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Agregar a mi calendario</a>
     <button class="btn ghost" id="again" style="margin-top:8px">Reservar otra cita</button>
@@ -405,6 +406,10 @@ function fh(s){var m=tm(s),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?":"+
 function crq(n){return +n>0?crc(n):"Por cotizar"}
 function crc(n){return "₡"+Math.round(n||0).toLocaleString("es-CR")}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fhL(s){var m=tm(s),h=Math.floor(m/60);return (h%12||12)+":"+pad(m%60)+" "+(h<12?"am":"pm")} // 9:00 am (siempre con minutos)
+function fhR(t,d){return fhL(t)+" a "+fhL(hm(tm(t)+(+d||60)))} // 9:00 am a 11:00 am
+function Cap(x){return String(x).replace(/^./,function(c){return c.toUpperCase()})}
+function telF(v){var n=telN(v);return n.length===8?n.slice(0,4)+" "+n.slice(4):String(v||"")} // 6320 4942: así un dedazo se nota
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return (h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":"")}
 function niceDay(s){var t=ymd(new Date()),m=ymd(new Date(Date.now()+864e5));return (s===t?"hoy, ":s===m?"mañana, ":"")+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
 function telN(v){var n=String(v||"").replace(/\D/g,"");if(n.length===11&&n.indexOf("506")===0)n=n.slice(3);return n}
@@ -715,10 +720,10 @@ function renderSum(){var z=S.zone>=0?P.zones[S.zone]:null,A=carsAll(),multi=A.le
     return (vehOn()||multi||(un()&&c.mod)?'<div class="li"><span>'+(un()?un().ic+" "+esc(carLbl(c,k)):'🚙 '+(multi?"Carro "+(k+1)+" · ":"")+esc(carFull(c,k)))+'</span><span></span></div>':"")+rows}).join("");
   $("sum").innerHTML=svc
   +(P.home?'<div class="li"><span>'+(un()?"🏠":"🚗")+' Domicilio'+(z?" · "+esc(z.n):"")+'</span><span>'+(fee()?crc(fee()):"Gratis")+'</span></div>':"")
-  +'<div class="li"><span>📅 '+niceDay(S.day)+'</span><b>'+fh(S.t)+'</b></div><div class="li"><span>⏱️ Duración</span><span>'+durTxt(durReal())+'</span></div>'
+  +'<div class="li"><span class="cu">📅 '+Cap(niceDay(S.day))+'<b class="hr">'+fhR(S.t,durReal())+'</b></span></div><div class="li"><span>⏱️ Duración</span><span>'+durTxt(durReal())+'</span></div>'
   +(pros().length?'<div class="li" id="sumWho"><span>🙋 Te atiende</span><span>'+esc(S.who>=0&&proOf(S.who)?proOf(S.who).n:"Quien esté libre")+'</span></div>':"")
   +(P.home?'<div class="li"><span>📍 '+(S.ll?"Ubicación enviada":"Dirección")+'</span><span style="text-align:right;max-width:60%">'+esc($("ad").value.trim()||"✓")+(z?'<br><small style="color:var(--ok)">'+esc(z.n)+" · "+(z.ask?"traslado por confirmar":z.fee?"+"+crc(z.fee):"domicilio gratis")+'</small>':"")+'</span></div>':"")
-  +'<div class="li"><span>👤 '+esc($("cli").value.trim())+'</span><span>'+esc(telN($("tel").value))+'</span></div><div class="li"><b>Total</b><b>'+crq(total())+'</b></div>'}
+  +'<div class="li"><span>👤 '+esc($("cli").value.trim())+'</span><span class="tn">'+esc(telF($("tel").value))+'</span></div><div class="li"><b>Total</b><b>'+crq(total())+'</b></div>'}
 function blocks(){var r=[],s=tm(S.t);for(var k=0;k<dur();k+=30)r.push(S.day+"_"+hm(s+k).replace(":",""));return r}
 function submit(){var b=$("nx");if(b.disabled)return;err("");if(!S.day||S.t==null){show(STEPS.indexOf("when"));err("Elige el día y la hora.");return}
   if($("website").value){done();return}
@@ -756,7 +761,8 @@ function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
 function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
   $("okT").textContent=P.name+" recibió tu reserva.";
-  $("okS").innerHTML='<b>'+niceDay(S.day).replace(/^./,function(c){return c.toUpperCase()})+', '+fh(S.t)+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>'+(S.pw?'<br><span class="mute" id="okWho">Te atiende '+esc(S.pw.n)+'</span>':"");
+  if(P.waC===true){$("okWaT").textContent="En un momento te llega un WhatsApp con los datos de tu cita. Si no te llega, toca el botón y avísanos.";$("okWa").classList.remove("big","wa");$("okWa").classList.add("alt")}
+  $("okS").innerHTML='<b>'+Cap(niceDay(S.day))+'</b><br><b class="hr">'+fhR(S.t,durReal())+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>'+(S.pw?'<br><span class="mute" id="okWho">Te atiende '+esc(S.pw.n)+'</span>':"");
   $("okWa").href=waUrl(P.wa,waText());
   var f=function(m){return S.day.replace(/-/g,"")+"T"+hm(m).replace(":","")+"00"};
   $("okCal").href="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("Cita en "+P.name)+"&dates="+f(tm(S.t))+"/"+f(tm(S.t)+dur())+"&details="+encodeURIComponent(picked().map(function(s){return s.n}).join(" + ")+" · "+crq(total()))+"&location="+encodeURIComponent(P.home?($("ad").value.trim()||S.ll):(P.addr||""));
@@ -781,7 +787,7 @@ function openMine(){setTimeout(function(){Array.prototype.forEach.call(document.
 function mcWho(){MC._p=null;MC._pn="";if(!C.prosAll||!P.quien||!(+MC.at>=+P.quienAt))return;
   db.collection("biz/"+BID+"/slots").where("job","==",String(MC.job)).get().then(function(sn){var ks={};sn.forEach(function(d){if(String((d.data()||{}).job)===String(MC.job))ks[C.proLane(d.id)]=1});var a=Object.keys(ks);if(a.length!==1)return;
     var p=C.prosAll(P).filter(function(x){return x.k===+a[0]})[0];if(!p||!(+MC.at>=+p.at))return;MC._pn=p.n;MC._p=proOf(p.k);var g=$("mGo");if($("mdays")){if(!g||g.textContent==="Confirmar el cambio")renderMDays()}else if(!$("cY")&&!$("mOk")&&$("mcb").querySelector(".sumc"))renderMine()},function(){})}
-function mcSum(){return '<div class="card sumc" style="text-align:left;margin:14px 0"><div class="li"><span>📅 '+niceDay(MC.date).replace(/^./,function(c){return c.toUpperCase()})+'</span><b>'+fh(MC.time)+'</b></div>'
+function mcSum(){return '<div class="card sumc" style="text-align:left;margin:14px 0"><div class="li"><span class="cu">📅 '+Cap(niceDay(MC.date))+'<b class="hr">'+fhR(MC.time,MC.dur)+'</b></span></div>'
   +'<div class="li"><span>✨ '+esc((MC.items||[]).join(" + ")||"Tu cita")+'</span><span>'+durTxt(+MC.dur||60)+'</span></div>'+(MC.zone?'<div class="li"><span>🗺️ '+esc(MC.zone)+'</span></div>':'')+(MC._pn?'<div class="li" id="mcWho"><span>🙋 Te atiende</span><span>'+esc(MC._pn)+'</span></div>':'')
   +'<div class="li"><b>Total</b><b>'+crc(MC.total)+'</b></div></div>'}
 function renderMine(){var left=atMs(MC.date,MC.time)-Date.now(),can=MC.st==="activa"&&left>12*36e5,hi='<p class="mute" style="margin:2px 0 0">Hola '+esc(String(MC.cli).split(" ")[0])+' 👋</p>';
