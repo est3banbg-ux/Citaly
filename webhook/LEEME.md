@@ -17,7 +17,7 @@ El plan se detecta por el nombre del producto en Polar (debe contener Arranque, 
 
 ---
 ## Asistente con IA (ruta /ia del mismo Worker)
-Lo usan los clientes en la app (Ajustes → Asistente con IA). Límite por día: Turbo 5, Nitro 30, prueba gratis 10; Arranque no.
+Lo usan los clientes en la app (Ajustes → Asistente con IA). Pedidos por día (hora de Costa Rica): prueba gratis 40, Arranque 5, Turbo 40, Nitro 150; la ayuda para usar la app, 20 aparte. Lo de antes (mejorar portada, preguntas frecuentes, respuestas) y el chat de abajo gastan del mismo contador.
 
 1. Vuelve a pegar el `worker.js` nuevo en Cloudflare → Implementar.
 2. En el Worker → Variables y secretos agrega:
@@ -28,6 +28,27 @@ Lo usan los clientes en la app (Ajustes → Asistente con IA). Límite por día:
 4. Prueba: entra a la app con un negocio Turbo/Nitro → Ajustes → Asistente con IA → "Mejorar mi portada".
 
 Cada uso queda contado en la colección `ia` de Firestore (negocio + día). Si se pasa del gasto, baja los límites en `IA_LIM` del worker.
+
+### Asistente con IA (chat)
+El dueño le escribe al asistente («¿qué tengo mañana?», «agendá a Ana el viernes a las 9») y el asistente contesta o le propone el cambio en una ficha con botón **Confirmar**. **La IA propone y la app ejecuta:** el Worker solo habla con Claude; no lee ni cambia citas, clientes ni ajustes. Nada cambia sin que el dueño toque Confirmar, y los teléfonos de los clientes nunca salen del teléfono del dueño. Detalle técnico: `docs/ASISTENTE-IA.md`.
+
+- Un mensaje del dueño = 1 pedido (aunque el asistente use varias herramientas: hasta 5 vueltas por mensaje).
+- **Freno del mes:** el Worker suma el costo estimado de todo el asistente en `ia/_mes_AAAA-MM`. Al 70 % del tope te llega **un** correo; al llegar al tope, el asistente (y lo de antes) dice que está en pausa hasta el día 1. La ayuda para usar la app sigue funcionando.
+
+Variables nuevas (Texto, **las dos opcionales**):
+- `IA_CHAT_MODEL` = modelo del chat. Sin ponerla: `claude-haiku-5-5` (el barato).
+- `IA_MES_USD` = tope de gasto del mes en dólares. Sin ponerla: `90`.
+
+Usa `ANTHROPIC_API_KEY` y la cuenta de servicio que ya están. El correo del 70 % usa `RESEND_KEY` y va a `ADMIN_EMAIL`.
+
+**Publicar (en este orden: primero el Worker, después la app).** La app nueva sabe usar el Worker viejo (muestra el asistente de antes), pero el Worker viejo no conoce el chat.
+1. Cloudflare → Workers → `bitter-brook-9ee2` → Editar código → borrar todo → pegar el `webhook/worker.js` nuevo → **Implementar**.
+2. Comprobar que quedó. En la compu, abrir **Símbolo del sistema** (cmd) y pegar esto en una sola línea:
+   `curl.exe -s -X POST https://bitter-brook-9ee2.citalyapp-cr.workers.dev/ia -H "content-type: application/json" -d "{\"mode\":\"chat\",\"idToken\":\"x\",\"turn\":\"comprobar-worker-nuevo\",\"messages\":[{\"role\":\"user\",\"content\":\"hola\"}]}"`
+   Tiene que responder `{"error":"sesion"}`. Si responde `{"error":"vacio"}`, todavía está el código viejo: esperar un par de minutos y volver a probar (o repetir el paso 1).
+3. Recién ahí se publica la app.
+
+**Volver atrás:** pegar el `worker.js` anterior en Cloudflare → Implementar. La app nueva sigue funcionando con el asistente de antes. (Ojo: el Worker anterior no tiene el freno del mes ni los topes nuevos: Arranque vuelve a no tener asistente.)
 
 ## Aviso por correo (respaldo)
 1. Crea cuenta gratis en resend.com → API Keys → Create (permiso "Sending access") y copia la llave.

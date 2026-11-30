@@ -27,6 +27,8 @@ Pedido de la app:
 }
 ```
 - `messages`: máximo 24, el primero y el último de `role: "user"`. Bloques permitidos: `{type:"text",text}`, `{type:"tool_use",id,name,input}` (solo en `assistant`, con `name` de la lista de abajo) y `{type:"tool_result",tool_use_id,content}` (solo en `user`, `content` texto). Todo lo demás se rechaza con `datos`. Tamaño total: 24.000 caracteres.
+- Reglas finas que exige el Worker: cada `tool_use` lleva su `tool_result` (mismo id) en el mensaje `user` siguiente, y no hay `tool_result` sin su `tool_use` justo antes; dentro de un mensaje `user` los `tool_result` van antes del texto; los ids no se repiten; máximo 16 bloques por mensaje y 4.000 caracteres por entrada de herramienta. Al recortar el historial no se corta entre un `tool_use` y su `tool_result`.
+- El pedido de chat **no lleva `text`**. `ctx.hoy` (`AAAA-MM-DD`) y `ctx.hora` (`HH:MM`) bien escritos o sin mandar (el Worker usa la hora de Costa Rica); el día de la semana lo saca el Worker de `hoy`.
 - `ctx.ficha`: texto de hasta 3.000 caracteres que arma la app (servicios con precio y minutos, horario, reglas de reserva, plan, si atiende a domicilio, personas de «Elegir con quién»). `ctx.notas`: hasta 10 renglones de 140 caracteres («lo que tu asistente recuerda»).
 - El texto del sistema y la lista de herramientas los pone **el Worker**. Nada de lo que mande la app puede cambiarlos; `ficha`, `notas` y los resultados de herramientas van marcados como datos.
 
@@ -75,4 +77,4 @@ Plan y cobros de Citaly, borrar clientes o citas, equipo y permisos, marcar una 
 - App: preferencias en `localStorage["citaly_ia"]` y `biz.iaUi` (`modo`: `mano` | `busca`, `avisos`, `voz`); notas en `biz.iaNotas`; lo que hizo el asistente esta semana (para la pantalla de subir de plan) en `localStorage`.
 
 ## Publicar (solo Esteban)
-Pegar `webhook/worker.js` en Cloudflare. Variables nuevas, todas opcionales: `IA_CHAT_MODEL`, `IA_MES_USD`. Sin el Worker nuevo, la app nueva muestra el asistente de antes (el Worker viejo responde `ok` sin `content`: la app lo detecta).
+Pegar `webhook/worker.js` en Cloudflare. Variables nuevas, todas opcionales: `IA_CHAT_MODEL`, `IA_MES_USD`. **Orden: primero el Worker, después la app.** Si la app nueva se topa con el Worker viejo (responde `{"error":"vacio"}` a un chat), muestra el asistente de antes.
