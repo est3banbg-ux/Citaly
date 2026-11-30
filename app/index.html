@@ -890,10 +890,13 @@ function pubOf(b){return {biz:BID,tier:tier(),cap:{fot:lim("fot"),vid:lim("vid")
 var PAGO_OK=/[?&]pago=ok/.test(location.search);
 function pagoOk(){if(!PAGO_OK)return;PAGO_OK=false;try{window.fbq&&fbq("track","Purchase",{value:4900,currency:"CRC"})}catch(e){}try{history.replaceState(null,"",location.pathname)}catch(e){}
   setTimeout(function(){sheet('<div style="text-align:center"><div style="font-size:52px">🎉</div><h2>¡Gracias por tu pago!</h2><p class="mute">Recibimos tu suscripción. En unos minutos activamos tu plan y te avisamos por WhatsApp.</p></div><a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,"¡Hola! Acabo de pagar Citaly con tarjeta 💳\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||""))+'">Avisar a Citaly por WhatsApp</a>')},900)}
+/* Lo que llega de Firestore (negocio, plan y citas suelen llegar juntos al abrir) se dibuja UNA vez por cuadro, no una vez por aviso.
+   render() directo (al tocar algo) sigue siendo inmediato y cancela el pendiente. */
+var RQ=0;function renderSoon(){if(!RQ)RQ=requestAnimationFrame(function(){RQ=0;render()})}
 function start(fresh){var uid=BID,first=true;
-  UNS.push(db.doc("biz/"+uid).onSnapshot(function(d){B=d.data()||B;syncPub();if(first){first=false;setTimeout(pushRefresh,2500);show(subValid()?"main":"pay");if(fresh){setTimeout(function(){openSet("welcome")},600)}else setTimeout(function(){if(typeof newsAuto==="function")newsAuto()},1800)}render()},dbErr));
-  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();if(B)show(subValid()?"main":"pay");render()},dbErr));
-  UNS.push(db.collection("biz/"+uid+"/jobs").onSnapshot(function(s){var seen0=window.__jobsSeen;if(seen0){s.docChanges().forEach(function(c){var x=c.doc.data();if(c.type==="added"&&x.web&&!seen0[c.doc.id]&&Math.abs(Date.now()-(+x.at||0))<10*60e3)appBeep("📅 Nueva reserva: "+(x.cli||"un cliente"))})}window.__jobsSeen=window.__jobsSeen||{};s.docs.forEach(function(d){window.__jobsSeen[d.id]=1});JOBS=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});render();
+  UNS.push(db.doc("biz/"+uid).onSnapshot(function(d){B=d.data()||B;syncPub();if(first){first=false;setTimeout(pushRefresh,2500);show(subValid()?"main":"pay");if(fresh){setTimeout(function(){openSet("welcome")},600)}else setTimeout(function(){if(typeof newsAuto==="function")newsAuto()},1800)}renderSoon()},dbErr));
+  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();if(B)show(subValid()?"main":"pay");renderSoon()},dbErr));
+  UNS.push(db.collection("biz/"+uid+"/jobs").onSnapshot(function(s){var seen0=window.__jobsSeen;if(seen0){s.docChanges().forEach(function(c){var x=c.doc.data();if(c.type==="added"&&x.web&&!seen0[c.doc.id]&&Math.abs(Date.now()-(+x.at||0))<10*60e3)appBeep("📅 Nueva reserva: "+(x.cli||"un cliente"))})}window.__jobsSeen=window.__jobsSeen||{};s.docs.forEach(function(d){window.__jobsSeen[d.id]=1});JOBS=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});renderSoon();
     var cq=(location.search.match(/[?&]cita=([\w-]+)/)||[])[1];if(cq){var cj=JOBS.filter(function(x){return x._id===cq})[0];if(cj){try{history.replaceState(null,"",location.pathname)}catch(e){}setTimeout(function(){openJob(cj)},300)}}},dbErr));
   UNS.push(db.collection("biz/"+uid+"/exp").onSnapshot(function(s){EXP=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});if(VIEW==="numeros")renderNum();else if(VIEW==="agenda")renderDaySum()},dbErr))}
 function dbErr(e){console.error(e);toast(e.code==="permission-denied"?"Sin permiso para leer los datos":"Sin conexión. Reintentando…")}
@@ -918,7 +921,7 @@ function fitBn(force){var h=$("bn");if(!h)return;var R=document.documentElement,
   try{document.fonts&&document.fonts.ready.then(function(){fitBn(true)})}catch(e){}})();
 
 /* ---------- RENDER GENERAL ---------- */
-function render(){if(!B)return;renderOnb();instNote();renderInstBar();if(typeof renderFrase==="function"&&!$("qd").firstChild)renderFrase();pagoOk();
+function render(){if(RQ){cancelAnimationFrame(RQ);RQ=0}if(!B)return;renderOnb();instNote();renderInstBar();if(typeof renderFrase==="function"&&!$("qd").firstChild)renderFrase();pagoOk();
   Array.prototype.forEach.call(document.querySelectorAll(".set[data-s]"),function(b){var f=b.dataset.s,lk=b.querySelector(".lk");if(FEAT[f]&&!can(f)){if(!lk)b.querySelector("b").insertAdjacentHTML("beforeend",' <span class="lk">'+C.plans[FEAT[f]].n+'</span>')}else if(lk)lk.remove()});
   if($("planN"))$("planN").textContent=SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n;
   if(B.uiTh&&!localStorage.getItem("citaly_theme")){try{localStorage.setItem("citaly_theme",B.uiTh)}catch(e){}}applyTheme();if(typeof APA!=="undefined"){APA.fromBiz();}renderFavs();
@@ -1295,7 +1298,8 @@ function clients(){var M={},t=ymd(new Date());JOBS.forEach(function(j){var k=tel
     if(c.d&&+c.d.cada>0){var lv=c.lastDone>(c.lastAct||"")?c.lastDone:(c.lastAct||""),b=lv?addCada(lv,c.d.cada):"";if(c.d.prox&&c.d.prox>b)b=c.d.prox;c.rnext=b;c.od=0;c.due=null;
       if(b&&!c.next){var dl=Math.round((pd(t).getTime()-pd(b).getTime())/864e5);if(dl>=-2)c.rdue=dl}}
     return c}).sort(function(a,b){return b.last.localeCompare(a.last)})}
-$("cq").oninput=renderCli;
+/* buscador de clientes: con 300 clientes rehacer la lista por cada letra pesa; se espera 120 ms a que deje de escribir (misma búsqueda de siempre) */
+var CQT=0;$("cq").oninput=function(){clearTimeout(CQT);CQT=setTimeout(function(){CQT=0;renderCli()},120)};
 $("cAdd").onclick=function(){cliForm(null)};
 $("cBulk").onclick=cliBulk;
 $("cF").onclick=function(e){var b=e.target.closest("button");if(!b)return;CF=b.dataset.f;renderCli()};

@@ -15,6 +15,7 @@ def lista(p):
 
 def buscar(p, q):
     p.evaluate("q=>{var e=document.getElementById('cq');e.value=q;e.dispatchEvent(new Event('input'))}", q)
+    p.wait_for_timeout(200)  # el buscador espera 120 ms a que se deje de escribir (rendimiento, 29 nov)
     return lista(p)
 
 
