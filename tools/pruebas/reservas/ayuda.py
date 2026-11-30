@@ -60,6 +60,7 @@ REGLAS_JS = r"""
 window.__NEGADO=[];
 (function(){
  var db=window.db,orig=db.batch.bind(db),BID="U1";
+ var WA_MARCAS=["waA","waAt","waAd","waC","waR","waRd","waE","waRt","waRn"]; // = hasAny([...]) del create de jobs en firestore.rules
  function D(){return window.__DB}
  function ms(v){if(v==null)return null;if(typeof v.toMillis==="function")return v.toMillis();if(v.__fv==="ts")return Date.now();return +v}
  function isTs(v){return !!v&&(typeof v.toMillis==="function"||v.__fv==="ts")}
@@ -99,6 +100,7 @@ window.__NEGADO=[];
      if(!/^[0-9]{6,20}$/.test(id))return "jobs: id "+id;
      if(!(typeof d.time==="string"&&/^[0-9]{2}:[0-9]{2}$/.test(d.time)))return "jobs: time";
      var h=A["biz/"+BID+"/holds/"+d.tel];if(!h||h.job!==id)return "jobs: falta el hold de ese teléfono";
+     var wa=WA_MARCAS.filter(function(k){return k in d});if(wa.length)return "jobs: marcas de WhatsApp "+wa;
      return ""}
    if(col==="slots"){
      if(op[0]==="delete"){if(o==null)return "";return selfJob(A,o.job)?"":"slots: borrar cupo de otra cita "+id}

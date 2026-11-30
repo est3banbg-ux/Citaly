@@ -4,8 +4,9 @@
 <meta name="robots" content="noindex,follow">
 <meta charset="utf-8">
 <script>try{var __m=localStorage.getItem("citaly_mode");if(__m==="light"||__m==="dark")document.documentElement.setAttribute("data-mode",__m)}catch(e){}</script>
-<script>/* Colores del negocio guardados de la visita anterior (o de su página web): se ponen antes de pintar, para que no parpadee */
-try{(function(){var n=(new URLSearchParams(location.search).get("n")||"").toLowerCase().replace(/[^a-z0-9-]/g,""),s=JSON.parse(localStorage.getItem("citaly_sk:"+n)||"null"),d=document.documentElement,m=typeof __m==="string"&&(__m==="light"||__m==="dark")?__m:"",k,pm,pl;
+<script>/* Colores del negocio guardados de la visita anterior (o de su página web): se ponen antes de pintar, para que no parpadee.
+   El negocio sale de ?n=<slug> o, en el link corto de los WhatsApp automáticos, de ?wa=<slug>.<código> (la parte antes del punto) */
+try{(function(){var q=new URLSearchParams(location.search),w=(q.get("wa")||"").toLowerCase().split(".")[0],n=(q.get("n")||(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(w)?w:"")).toLowerCase().replace(/[^a-z0-9-]/g,""),s=JSON.parse(localStorage.getItem("citaly_sk:"+n)||"null"),d=document.documentElement,m=typeof __m==="string"&&(__m==="light"||__m==="dark")?__m:"",k,pm,pl;
 if(!s||typeof s!=="object"||(s.m||"")!==m)return;pm=s.pm==="light"||s.pm==="dark"?s.pm:"";pl=s.th==="clara"||s.th==="pro";if(pl&&!pm)return;
 if(/^(clara|pro|glass|atrevido|elegante|fresco)$/.test(s.th||""))d.setAttribute("data-th",s.th);
 if(pl)d.setAttribute("data-pm",pm);else if(pm&&!m)d.setAttribute("data-mode",pm);
@@ -351,7 +352,7 @@ html[data-th=atrevido] .svc[aria-pressed=true],html[data-th=elegante] .svc[aria-
     <div class="step" id="s-sum"><h2>Revisa tu cita</h2>
       <div class="card sumc" id="sum"></div>
       <p class="mute small" style="text-align:center;margin:14px 0 0">Al confirmar, apartamos tu hora y te confirmamos por WhatsApp.</p>
-      <p class="mute small waok" id="waOk">Al confirmar aceptas recibir por WhatsApp la confirmación y el recordatorio de tu cita, del negocio o de Citaly en su nombre.</p>
+      <p class="mute small waok" id="waOk">Al confirmar aceptas que te escriban por WhatsApp sobre tu cita (el negocio o Citaly en su nombre).</p>
     </div>
     <p class="err" id="er"></p>
     <a class="idea" id="idea" target="_blank" rel="noopener" hidden>💡 ¿Ideas para mejorar esta página? <b>Escríbenos</b></a>

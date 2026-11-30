@@ -2,15 +2,17 @@
 - /r/?wa=<slug>.<tk> abre «Mi cita» igual que /r/?n=<slug>&cita=<tk> (mover y cancelar funcionan igual, con las reglas reales).
 - /r/?wa=<slug> abre la página de reservas normal de ese negocio.
 - ?n= / ?cita= siguen funcionando y mandan si vienen los dos formatos.
-- En el último paso, junto a «Confirmar cita», se ve la línea «Al confirmar aceptas recibir por WhatsApp la confirmación y el recordatorio
-  de tu cita por WhatsApp.» sin tapar nada ni mover el botón, también a 320 px."""
+- El primer pintado de ?wa=<slug>.<tk> ya usa los colores guardados de la web del negocio (sin parpadeo), igual que ?n=<slug>
+  (revisión del 30 nov: el guion de arriba solo leía ?n=).
+- En el último paso, junto a «Confirmar cita», se ve la línea «Al confirmar aceptas que te escriban por WhatsApp sobre tu cita
+  (el negocio o Citaly en su nombre).» (texto decidido por Esteban el 30 nov) sin tapar nada ni mover el botón, también a 320 px."""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import *
 from comun.base import Banco
 
 D1, D2, D3 = dia(1), dia(2), dia(3)
-PERMISO = "Al confirmar aceptas recibir por WhatsApp la confirmación y el recordatorio de tu cita, del negocio o de Citaly en su nombre."
+PERMISO = "Al confirmar aceptas que te escriban por WhatsApp sobre tu cita (el negocio o Citaly en su nombre)."
 
 
 def abrir(b, ruta, datos, **kw):
@@ -75,3 +77,18 @@ with Banco() as b:
         confirmar(p)
         b.ok("%d px · la reserva se completa igual" % ancho, p.locator("#ok").is_visible() and len(jobs(p)) == 1 and not negado(p), negado(p))
         b.ok("%d px · sin errores de JS" % ancho, not p.errs, p.errs[:2])
+
+    # Primer pintado: el guion de arriba (antes de leer Firestore) pone los colores guardados de la web del negocio también con ?wa=.
+    # Sin pub/prueba la página nunca llega a skin(): lo que queda en <html> es solo lo que puso ese guion. Los colores se guardan en la
+    # primera carga (el `antes` del banco corre después del <head>) y se mira la segunda, como cuando el cliente vuelve a entrar.
+    GUARDADO = "try{localStorage.setItem('citaly_sk:prueba',JSON.stringify({th:'glass',pm:'',m:'',v:{'--acc':'#ff0000'}}));localStorage.setItem('citaly_sk:otro',JSON.stringify({th:'elegante',pm:'',m:'',v:{'--acc':'#00ff00'}}))}catch(e){};"
+    for ruta, th, acc in (("/r/?n=prueba", "glass", "#ff0000"), ("/r/?wa=prueba." + TK, "glass", "#ff0000"), ("/r/?wa=PRUEBA." + TK.upper(), "glass", "#ff0000"),
+                          ("/r/?wa=prueba", "glass", "#ff0000"), ("/r/?n=prueba&wa=otro." + TK, "glass", "#ff0000"), ("/r/?wa=-mal_slug." + TK, None, "")):
+        datos, _ = negocio_cr()
+        datos.pop("pub/prueba", None)
+        p = b.abrir(ruta, datos, antes=reloj() + GUARDADO, espera=500)
+        p.goto(b.base + ruta); p.wait_for_timeout(700)
+        p0 = p.evaluate("()=>({th:document.documentElement.getAttribute('data-th'),acc:document.documentElement.style.getPropertyValue('--acc')})")
+        b.ok("primer pintado con %s: %s" % (ruta, "colores guardados (%s, %s)" % (th, acc) if th else "sin colores (slug no válido) y sin errores"),
+             p0.get("th") == th and p0.get("acc") == acc and not p.errs, [p0, p.errs[:1]])
+        p.context.close()

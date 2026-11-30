@@ -45,8 +45,8 @@ async function find(env, tk, email) {
   return f && f.biz && f.biz.stringValue;
 }
 async function get(env, tk, path) { const r = await fetch(`${fs(env)}/${path}`, { headers: { authorization: "Bearer " + tk } }); return r.ok ? (await r.json()).fields || {} : null; }
-async function patch(env, tk, path, fields) {
-  const mask = Object.keys(fields).map((k) => "updateMask.fieldPaths=" + k).join("&");
+async function patch(env, tk, path, fields, existe) {
+  const mask = Object.keys(fields).map((k) => "updateMask.fieldPaths=" + k).join("&") + (existe ? "&currentDocument.exists=true" : "");
   return fetch(`${fs(env)}/${path}?${mask}`, { method: "PATCH", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ fields }) });
 }
 function addMonth(ms) { const d = new Date(ms); d.setMonth(d.getMonth() + 1); return d.getTime(); }
@@ -64,7 +64,7 @@ Dónde está cada cosa (la app tiene 4 pestañas abajo: Agenda, Clientes, Númer
 - Cobros y abonos: botón «💰 Cobrar» en cada cita; al marcar «Lista» pregunta cómo te pagó (SINPE, Efectivo, Tarjeta, Transferencia); se puede abonar una parte. Cierre de caja y quién te debe: en Agenda, tarjeta «Cierre del día» → «Cierre de caja» (planes Turbo y Nitro).
 - Link de reservas y página web: Ajustes arriba (Copiar/Compartir). Servicios y precios, Horario, Logo y color, Portada (frase, promo y foto de portada), Estilo de tu página, Fotos (varias a la vez y «Antes y después»), Reseñas, Preguntas frecuentes, Reglas de reserva (anticipación, días hacia adelante), Cerrar un día (en la agenda, botón de cerrar día), Servicio a domicilio con zonas, Adelanto por SINPE.
 - Avisos al celular de reservas nuevas, canceladas o cambiadas: Ajustes → Avisos de reservas → Activar (en iPhone primero agregar la app a la pantalla de inicio desde Safari).
-- Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar y recordatorio el día antes con los botones «Confirmo» y «No puedo ir»; lo que el cliente toque se ve en la cita y llega como aviso; plan Nitro, prueba gratis o como extra): Ajustes → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
+- Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar y recordatorio el día antes con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; plan Nitro, prueba gratis o como extra): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
 - Google Calendar: Ajustes → Google Calendar → Conectar. Apariencia claro/oscuro: Ajustes → Apariencia.
 - Asistente con IA (textos y respuestas): Ajustes → Asistente con IA. Equipo: Ajustes → Equipo. Clientes: pestaña Clientes (historial, para reactivar, recordatorios). Números: ingresos, gastos, metas.
 - Planes: Arranque ₡4.900, Turbo ₡9.900, Nitro ₡19.900 al mes; se paga con tarjeta (Polar) o SINPE en Ajustes → Mi plan.
@@ -489,9 +489,18 @@ async function baja(env, bid, tok) {
 const WA_LIM = { nitro: 150, extra: 150, prueba: 20 };
 const WA_TPL = { conf: "reserva_recibida", rem: "cita_recordatorio" };
 const WA_BTN = { ok: "confirmo", no: "no puedo ir" }; // texto de los dos botones del recordatorio, en minúscula (por si Meta devuelve solo el texto)
-const WA_FRENO = { num: 3, neg: 50, dia: 300, pdia: 60, resp: 4, rdia: 100 }; // por día: a un mismo número (entre todos los negocios), por negocio, toda la plataforma y todas las pruebas gratis juntas; resp = respuestas de texto a un mismo número; rdia = respuestas de texto ya cobradas, en toda la plataforma
+const WA_FRENO = { num: 3, neg: 50, dia: 300, pdia: 60, resp: 4, rdia: 100, conf: 0.6, mneg: 3, mdia: 20 }; // por día: a un mismo número (entre todos los negocios), por negocio, toda la plataforma y todas las pruebas gratis juntas; resp = respuestas de texto a un mismo número; rdia = respuestas de texto ya cobradas, en toda la plataforma;
+// conf = parte del máximo de la plataforma que pueden usar las confirmaciones al reservar (WA_CONF_DIA; el resto queda para los recordatorios);
+// mneg = muestras (/wa/prueba) por negocio: 3 al día en los planes pagos, 3 EN TOTAL en la prueba gratis; mdia = muestras al día en toda la plataforma (WA_MUESTRA_DIA), aparte de los mensajes a clientes
 const WA_RESP_GRATIS = 1000; // respuestas de texto (no plantillas) que Meta regala cada mes por número de Citaly; desde el 1 oct 2026 las demás se cobran como un mensaje más
-const WA_H0 = 16, WA_H1 = 20; // el recordatorio del día antes sale entre las 4 y las 8 p. m., hora del país del negocio
+const WA_H0 = 16, WA_H1 = 20; // el recordatorio del día antes sale entre las 4 y las 8 p. m. (de 4:00 a 7:59), hora del país del negocio
+const WA_ESPERA = 5 * 3600e3; // a quien acaba de recibir la confirmación no se le manda el recordatorio hasta que pasen 5 horas (con la última corrida a las 7:50 p. m., alcanza para las reservas hechas hasta las 2:50 p. m.)
+const WA_SIN_NOMBRE = "cliente"; // {{1}} de las plantillas cuando la cita no trae nombre (Meta no acepta parámetros vacíos): «Hola cliente 👋 Recibimos…» / «Hola cliente, te recordamos…»
+// El disparador aparte de los recordatorios es «*/10 * * * *»: ese NUNCA corre los correos, aunque falte WA_CRON o esté mal escrita.
+// WA_CRON se compara sin espacios de más (Cloudflare guarda el texto tal cual).
+const WA_CRON0 = "*/10 * * * *";
+const waCronTxt = (x) => String(x == null ? "" : x).trim().replace(/\s+/g, " ");
+const waSoloCron = (cron, env) => { const c = waCronTxt(cron); return c === WA_CRON0 || (!!waCronTxt(env.WA_CRON) && c === waCronTxt(env.WA_CRON)); };
 const WA_CC = { CR: ["506", 8], PA: ["507", 8], NI: ["505", 8], HN: ["504", 8], SV: ["503", 8], GT: ["502", 8], MX: ["52", 10], CO: ["57", 10], PE: ["51", 9], CL: ["56", 9], EC: ["593", 9], DO: ["1", 10], PR: ["1", 10],
   AR: ["54", 10], UY: ["598", 8], PY: ["595", 9], BO: ["591", 8], VE: ["58", 10], US: ["1", 10], ES: ["34", 9] }; // igual que C.countries en cfg.js
 const WA_UTC = { CR: -6, PA: -5, NI: -6, HN: -6, SV: -6, GT: -6, MX: -6, CO: -5, PE: -5, CL: -4, EC: -5, DO: -4, PR: -4, AR: -3, UY: -3, PY: -3, BO: -4, VE: -4, US: -5, ES: 1 }; // horas respecto a UTC (aproximado donde hay horario de verano)
@@ -531,12 +540,19 @@ function waPlan(s, now) {
   if (tier === "nitro") return { plan: "nitro", max: WA_LIM.nitro };
   return s.waauto === true ? { plan: "extra", max: WA_LIM.extra } : { plan: "", max: 0 };
 }
-/* Las cuentas que suma cada mensaje. La primera es la del plan: por mes, o una sola para toda la prueba gratis. */
+/* Las cuentas que suma cada mensaje, con su tope y lo que se responde si se pasa. La primera es la del plan: por mes, o una sola para toda la prueba gratis.
+   kind: "conf" (confirmación al reservar: la página de reservas no pide sesión, por eso tiene su propio tope dentro del de la plataforma),
+   "rem" (recordatorio: puede usar todo lo que quede del día) o "muestra" (/wa/prueba: su propio tope de plataforma y por negocio; no suma en _dia_ ni en _diap_). */
 const waMes = (bid, pl, now) => (pl.plan === "prueba" ? `${bid}_prueba` : `${bid}_${waYm(now)}`);
-function waIds(bid, to, pl, now) {
-  const day = crDay(now), ids = [waMes(bid, pl, now), `t_${to}_${day}`, `d_${bid}_${day}`, `_dia_${day}`];
-  if (pl.plan === "prueba") ids.push(`_diap_${day}`);
-  return ids;
+function waCuentas(env, bid, to, pl, now, kind) {
+  const day = crDay(now), diaMax = +env.WA_DIA_MAX || WA_FRENO.dia, c = [[waMes(bid, pl, now), pl.max, "tope"], [`t_${to}_${day}`, WA_FRENO.num, "num"], [`d_${bid}_${day}`, WA_FRENO.neg, "neg"]];
+  if (kind === "muestra") c.push([pl.plan === "prueba" ? `m_${bid}_prueba` : `m_${bid}_${day}`, WA_FRENO.mneg, "mneg"], [`_mdia_${day}`, +env.WA_MUESTRA_DIA || WA_FRENO.mdia, "mdia"]);
+  else {
+    c.push([`_dia_${day}`, diaMax, "dia"]);
+    if (kind === "conf") c.push([`_diac_${day}`, +env.WA_CONF_DIA || Math.round(diaMax * WA_FRENO.conf), "cdia"]);
+    if (pl.plan === "prueba") c.push([`_diap_${day}`, +env.WA_PRUEBA_DIA || WA_FRENO.pdia, "pdia"]);
+  }
+  return { ids: c.map((x) => x[0]), max: c.map((x) => x[1]), why: c.map((x) => x[2]) };
 }
 const waDoc = (env, id) => `projects/${env.FB_PROJECT}/databases/(default)/documents/wa/${id}`;
 async function waCommit(env, tk, writes) {
@@ -550,16 +566,17 @@ const waSuma = (env, id, by, now, exp) => ({ update: { name: waDoc(env, id), fie
 async function waInc(env, tk, id, by) { const r = await waCommit(env, tk, [waSuma(env, id, by, Date.now())]); return r.ok ? r.n[0] : -1; }
 /* Aparta un envío: crea el candado del mensaje y suma en todas las cuentas, todo o nada.
    Devuelve "ok"; "dup" si ese mensaje ya salió (o está saliendo en otra llamada); por qué no se puede ("tope" del plan,
-   "num" = ya recibió 3 hoy, "neg" = el negocio mandó demasiados hoy, "dia"/"pdia" = freno de gasto de la plataforma); o "" si Firestore falló. */
+   "num" = ya recibió 3 hoy, "neg" = el negocio mandó demasiados hoy, "dia"/"cdia"/"pdia" = freno de gasto de la plataforma (todo, confirmaciones,
+   pruebas gratis), "mneg"/"mdia" = muestras del negocio / de la plataforma); o "" si Firestore falló. o.ids/o.max/o.why salen de waCuentas(). */
 async function waApartar(env, tk, o) {
-  const { lock, ids, pl, now } = o, exp = T(now + 45 * 864e5), writes = [{ update: { name: waDoc(env, lock), fields: { at: V(now), exp } }, currentDocument: { exists: false } }].concat(ids.map((id, i) => waSuma(env, id, 1, now, i ? exp : null)));
+  const { lock, ids, now } = o, exp = T(now + 45 * 864e5), writes = [{ update: { name: waDoc(env, lock), fields: { at: V(now), exp } }, currentDocument: { exists: false } }].concat(ids.map((id, i) => waSuma(env, id, 1, now, i ? exp : null)));
   let r = await waCommit(env, tk, writes);
   if (!r.ok && !r.dup) r = await waCommit(env, tk, writes); // choque pasajero entre dos escrituras a la misma cuenta: un segundo intento
   if (!r.ok) return r.dup ? "dup" : "";
-  const max = [pl.max, WA_FRENO.num, WA_FRENO.neg, +env.WA_DIA_MAX || WA_FRENO.dia, +env.WA_PRUEBA_DIA || WA_FRENO.pdia], over = ids.findIndex((id, i) => r.n[i + 1] > max[i]);
+  const over = ids.findIndex((id, i) => r.n[i + 1] > o.max[i]);
   if (over < 0) return "ok";
   await waSoltar(env, tk, o);
-  return ["tope", "num", "neg", "dia", "pdia"][over];
+  return o.why[over];
 }
 /* Deshace lo apartado (se pasó de un freno, o Meta no aceptó el mensaje) */
 async function waSoltar(env, tk, o) { return (await waCommit(env, tk, [{ delete: waDoc(env, o.lock) }].concat(o.ids.map((id) => waSuma(env, id, -1, o.now))))).ok; }
@@ -609,45 +626,49 @@ async function waFull(env, tk, bid, id, pl) {
 }
 /* Freno de gasto de la plataforma: le avisa al admin por correo, una vez al día */
 async function waAlerta(env, tk, now, why) {
-  const id = (why === "pdia" ? "_diap_" : "_dia_") + crDay(now), d = await get(env, tk, "wa/" + id);
+  const F = { dia: ["_dia_", "de toda la plataforma", "WA_DIA_MAX", "Citaly dejó de mandar por hoy"], pdia: ["_diap_", "de las pruebas gratis", "WA_PRUEBA_DIA", "las pruebas gratis dejaron de mandar por hoy"],
+    cdia: ["_diac_", "de las confirmaciones al reservar", "WA_CONF_DIA", "las confirmaciones dejaron de salir por hoy (los recordatorios siguen saliendo con lo que queda)"] }[why];
+  if (!F) return;
+  const id = F[0] + crDay(now), d = await get(env, tk, "wa/" + id);
   if (d && d.full) return;
   await patch(env, tk, "wa/" + id, { full: V(now) });
-  await mandar(env, env.ADMIN_EMAIL || ADMIN_MAIL, "⚠️ Citaly: se activó el freno de WhatsApp", `<p>Hoy se llegó al máximo de mensajes automáticos de WhatsApp ${why === "pdia" ? "de las pruebas gratis" : "de toda la plataforma"} y Citaly dejó de mandar por hoy. Si es uso normal, subí <b>${why === "pdia" ? "WA_PRUEBA_DIA" : "WA_DIA_MAX"}</b> en las variables del Worker. Si no lo es, revisá qué negocio está mandando tanto.</p>`);
+  await mandar(env, env.ADMIN_EMAIL || ADMIN_MAIL, "⚠️ Citaly: se activó el freno de WhatsApp", `<p>Hoy se llegó al máximo de mensajes automáticos de WhatsApp ${F[1]} y ${F[3]}. Si es uso normal, subí <b>${F[2]}</b> en las variables del Worker. Si no lo es, revisá qué negocio está mandando tanto.</p>`);
 }
 /* Manda UN mensaje de una cita (confirmación o recordatorio) y deja la marca en la cita.
    Devuelve "ok" (salió), "ok0" (ya había salido y solo faltaba anotarlo), "dup" (otra llamada lo está mandando), "tel" (número inválido),
-   "error" (WhatsApp no lo aceptó), "tope"/"num"/"neg"/"dia"/"pdia" (ver waApartar) o "" (no aplica o falló Firestore). */
+   "error" (WhatsApp no lo aceptó), "tope"/"num"/"neg"/"dia"/"cdia"/"pdia" (ver waApartar) o "" (no aplica o falló Firestore).
+   Las marcas se escriben con currentDocument.exists=true: si el dueño borró la cita entretanto, no se vuelve a crear (no quedan citas fantasma). */
 async function waJob(env, tk, o) {
   const { bid, jid, b, j, pl, now, kind } = o, path = `biz/${bid}/jobs/${jid}`, rem = kind === "rem", date = String(j.date || ""), cuando = waCuando(date, j.time, rem ? "mañana " : "");
   if (!cuando) return ""; // fecha u hora rara (cita vieja o mal escrita): no se manda nada
-  const fail = async (why) => { const f = { waE: V(why) }; if (rem) { f.waRt = V(date); f.waRn = V((j.waRt === date ? +j.waRn || 0 : 0) + 1); } await patch(env, tk, path, f); };
+  const fail = async (why) => { const f = { waE: V(why) }; if (rem) { f.waRt = V(date); f.waRn = V((j.waRt === date ? +j.waRn || 0 : 0) + 1); } await patch(env, tk, path, f, true); };
   const to = waTo(j.tel, b.country);
   if (!to) { await fail("tel"); return "tel"; }
   let btn = b.slug && j.tk ? `${b.slug}.${j.tk}` : "";
   if (!/^[a-z0-9-]{3,40}\.[a-z0-9]{20,60}$/.test(btn)) btn = "";
   if (!rem && !btn) return ""; // la confirmación lleva el botón «Ver mi cita»: sin link no se manda
-  const ap = { lock: rem ? `r_${bid}_${jid}_${date}` : `c_${bid}_${jid}`, ids: waIds(bid, to, pl, now), pl, now }, st = await waApartar(env, tk, ap);
+  const ap = { lock: rem ? `r_${bid}_${jid}_${date}` : `c_${bid}_${jid}`, ...waCuentas(env, bid, to, pl, now, kind), pl, now }, st = await waApartar(env, tk, ap);
   if (st === "dup") {
     if (!rem) return "dup";
     const l = dec(await get(env, tk, "wa/" + ap.lock));
     if (!(+l.at > 0)) return ""; // no se pudo leer el candado: no se da por enviado, se revisa en la próxima corrida
     if (now - l.at < 180e3) return "dup"; // otra corrida lo está mandando en este momento
-    await patch(env, tk, path, { waR: V(l.at), waRd: V(date), waRt: V(date), waE: V("") }); // ya había salido y no quedó anotado
+    await patch(env, tk, path, { waR: V(l.at), waRd: V(date), waRt: V(date), waE: V("") }, true); // ya había salido y no quedó anotado
     return "ok0";
   }
   if (st !== "ok") {
     if (!st) return "";
     await fail(st === "tope" ? "tope" : "freno");
     if (st === "tope") { try { await waFull(env, tk, bid, ap.ids[0], pl); } catch (e) {} }
-    else if (st === "dia" || st === "pdia") { try { await waAlerta(env, tk, now, st); } catch (e) {} }
+    else if (st === "dia" || st === "pdia" || st === "cdia") { try { await waAlerta(env, tk, now, st); } catch (e) {} }
     return st;
   }
-  const quien = waNom(String(j.cli || "").trim().split(/\s+/)[0], 30) || "👋", neg = waNom(b.name, 60) || "el negocio";
+  const nom = waNom(String(j.cli || "").trim().split(/\s+/)[0], 30), quien = nom || WA_SIN_NOMBRE, neg = waNom(b.name, 60) || "el negocio";
   const cual = /^[\w-]{1,60}$/.test(bid) && /^[\w-]{1,60}$/.test(jid) ? `.${bid}.${jid}.${date.replace(/-/g, "")}${waHm(j.time)}` : ""; // de qué cita y para qué día y hora es el botón
   const r = rem ? await waSend(env, to, WA_TPL.rem, [quien, neg, cuando], "", ["ok" + cual, "no" + cual]) : await waSend(env, to, WA_TPL.conf, [quien, neg, cuando], btn);
   if (!r.ok) { await waSoltar(env, tk, ap); await fail("error"); return "error"; }
-  await patch(env, tk, path, rem ? { waR: V(now), waRd: V(date), waRt: V(date), waE: V("") } : { waC: V(now), waE: V("") });
-  try { await patch(env, tk, "waTo/" + to, { biz: V(bid), job: V(jid), cli: V(quien), name: V(neg), bwa: V(waTo(b.wa, b.country)), at: V(now), exp: T(now + 30 * 864e5), wid: V(r.id), k: V(kind), d: V(date), h: V(waHm(j.time)), m: V(ap.ids[0]) }); } catch (e) {}
+  await patch(env, tk, path, rem ? { waR: V(now), waRd: V(date), waRt: V(date), waE: V("") } : { waC: V(now), waE: V("") }, true);
+  try { await patch(env, tk, "waTo/" + to, { biz: V(bid), job: V(jid), cli: V(nom), name: V(neg), bwa: V(waTo(b.wa, b.country)), at: V(now), exp: T(now + 30 * 864e5), wid: V(r.id), k: V(kind), d: V(date), h: V(waHm(j.time)), m: V(ap.ids[0]) }); } catch (e) {}
   return "ok";
 }
 /* Confirmación al reservar: la llama /push cuando entra una reserva nueva de la página */
@@ -661,12 +682,12 @@ async function waConfirm(env, tk, bid, jid, jf) {
   if (j.waC) return 0;
   return (await waJob(env, tk, { bid, jid, b, j, pl, now, kind: "conf" })) === "ok" ? 1 : 0;
 }
-/* Recordatorio del día antes: corre con el cron, entre 4 y 8 p. m. del país de cada negocio. Solo lee los negocios que lo tienen encendido y sus citas de mañana.
+/* Recordatorio del día antes: corre con el cron, entre 4 y 8 p. m. (de 4:00 a 7:59) del país de cada negocio. Solo para citas reservadas en la página (web: true). Solo lee los negocios que lo tienen encendido y sus citas de mañana.
    max = cuántas llamadas puede hacer esta corrida (Cloudflare gratis permite unas 50); lo que no alcance sale en la siguiente.
    Si algo falla a medio camino no hay dobles: el candado de waApartar hace que la corrida siguiente solo termine de anotar. */
 async function waCiclo(env, max) {
   if (!waLive(env) || max < 12) return 0;
-  const now = Date.now(), enHora = (c) => { const h = waLoc(now, c).getUTCHours(); return h >= WA_H0 && h <= WA_H1; };
+  const now = Date.now(), enHora = (c) => { const h = waLoc(now, c).getUTCHours(); return h >= WA_H0 && h < WA_H1; };
   if (!Object.keys(WA_UTC).some(enHora)) return 0; // a esta hora no le toca a ningún país: ni una llamada
   const tk = await token(env), H = { authorization: "Bearer " + tk, "content-type": "application/json" }, sel = (a) => ({ fields: a.map((f) => ({ fieldPath: f })) });
   const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waDay"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.on" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 300 } }) });
@@ -680,15 +701,16 @@ async function waCiclo(env, max) {
     try {
       const pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now); sub++;
       if (!pl.max) continue;
-      const r = await fetch(`${fs(env)}/biz/${bid}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["cli", "tel", "date", "time", "st", "tk", "waC", "waRd", "waRt", "waRn", "waE"]), from: [{ collectionId: "jobs" }], where: { fieldFilter: { field: { fieldPath: "date" }, op: "EQUAL", value: { stringValue: man } } }, limit: 200 } }) }); sub++;
+      const r = await fetch(`${fs(env)}/biz/${bid}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["cli", "tel", "date", "time", "st", "tk", "web", "waC", "waRd", "waRt", "waRn", "waE"]), from: [{ collectionId: "jobs" }], where: { fieldFilter: { field: { fieldPath: "date" }, op: "EQUAL", value: { stringValue: man } } }, limit: 200 } }) }); sub++;
       if (!r.ok) continue;
       const rows = (await r.json()).filter((x) => x.document).map((x) => ({ jid: x.document.name.split("/").pop(), j: dec(x.document.fields) })).sort((a, z) => String(a.j.time).localeCompare(String(z.j.time)));
       let pend = false, alto = false;
       for (const { jid, j } of rows) {
+        if (j.web !== true) continue; // decisión de Esteban (30 nov): por ahora solo las citas que el cliente reservó en la página; las que el dueño mete a mano no reciben nada automático (ni se cuentan ni quedan con waE)
         if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
         if (j.waRd === man) continue; // ya salió
         if (j.waRt === man && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waRn >= 2)) continue; // no insistir con lo que no va a salir
-        if (j.waC && now - j.waC < 6 * 3600e3) { pend = true; continue; } // acaba de recibir la confirmación: no escribirle dos veces seguidas
+        if (j.waC && now - j.waC < WA_ESPERA) { pend = true; continue; } // acaba de recibir la confirmación: no escribirle dos veces seguidas
         if (sub + 5 > max) { pend = true; break; }
         const res = await waJob(env, tk, { bid, jid, b, j, pl, now, kind: "rem" });
         if (res === "ok") { sent++; sub += 4; }
@@ -716,7 +738,9 @@ async function waUso(req, env) {
   const n = pl.max ? +((((await get(env, tk, "wa/" + waMes(bid, pl, now))) || {}).n || {}).integerValue || 0) : 0;
   return jr(req, { ok: true, live: waLive(env), plan: pl.plan, max: pl.max, n: Math.max(0, Math.min(n, pl.max)), on: !!(bz.waAuto && bz.waAuto.on === true) });
 }
-/* POST /wa/prueba → le manda al WhatsApp del negocio un recordatorio de muestra (cuenta como mensaje; máx. 3 al día por el freno del número) */
+/* POST /wa/prueba → le manda al WhatsApp del negocio un recordatorio de muestra. Cuenta como mensaje del plan. biz.wa lo cambia el dueño cuando
+   quiera, así que el freno no puede depender solo del número: cada negocio manda 3 muestras al día (planes pagos) o 3 en total (prueba gratis),
+   y toda la plataforma WA_MUESTRA_DIA al día (20), con su propia cuenta: las muestras no gastan el freno de los mensajes a clientes (_dia_, _diap_). */
 async function waPrueba(req, env) {
   if (!waLive(env)) return jr(req, { error: "no_config" }, 503);
   let b; try { b = await req.json(); } catch (e) { return jr(req, { error: "datos" }, 400); }
@@ -726,8 +750,8 @@ async function waPrueba(req, env) {
   if (!pl.max) return jr(req, { error: "plan" }, 403);
   const bz = dec(await get(env, tk, "biz/" + bid)), to = waTo(bz.wa, bz.country);
   if (!to) return jr(req, { error: "tel" }, 400);
-  const ap = { lock: `p_${bid}_${now}_${Math.random().toString(36).slice(2, 8)}`, ids: waIds(bid, to, pl, now), pl, now }, st = await waApartar(env, tk, ap);
-  if (st !== "ok") return st === "tope" ? jr(req, { error: "tope" }, 429) : st && st !== "dup" ? jr(req, { error: "limite" }, 429) : jr(req, { error: "wa" }, 502);
+  const ap = { lock: `p_${bid}_${now}_${Math.random().toString(36).slice(2, 8)}`, ...waCuentas(env, bid, to, pl, now, "muestra"), pl, now }, st = await waApartar(env, tk, ap);
+  if (st !== "ok") return !st || st === "dup" ? jr(req, { error: "wa" }, 502) : jr(req, { error: st === "tope" ? "tope" : st === "mdia" ? "ocupado" : st === "mneg" && pl.plan === "prueba" ? "limite_prueba" : "limite" }, 429);
   const r = await waSend(env, to, WA_TPL.rem, ["Ana", waNom(bz.name, 60) || "tu negocio", waCuando(crDay(now + 864e5), "10:00", "mañana ")], "", ["ok.prueba", "no.prueba"]);
   if (!r.ok) { await waSoltar(env, tk, ap); return jr(req, { error: "wa" }, 502); }
   return jr(req, { ok: true, to: to.slice(-4) });
@@ -789,6 +813,7 @@ async function waEntra(env, tk, m, now) {
       up.fh = V(hora); up.fn = V(ya + 1);
     }
   }
+  if (!w.exp) up.exp = T(now + 30 * 864e5); // los números que escriben sin tener cita también se borran solos (TTL de waTo)
   if (!reac && (!w.auto || now - w.auto > 12 * 3600e3)) {
     const t = deCita ? `Hola 👋 Este número solo envía avisos automáticos de citas y aquí nadie lee los mensajes. Ya le avisamos a *${waNom(w.name, 60) || "el negocio"}* que escribiste.${w.bwa ? " Si es urgente, escríbeles directo: https://wa.me/" + w.bwa : ""}`
       : "Hola 👋 Este número solo envía avisos automáticos de citas de negocios que usan Citaly y aquí nadie lee los mensajes. Para hablar con el negocio, escríbele a su WhatsApp de siempre.";
@@ -878,7 +903,7 @@ async function waFallo(env, tk, s) {
   const w = dec(await get(env, tk, "waTo/" + to));
   if (!w.biz || !w.job || w.wid !== wid) return;
   const why = V(+(((s.errors || [])[0] || {}).code || 0) === 131026 ? "tel" : "error");
-  await patch(env, tk, `biz/${w.biz}/jobs/${w.job}`, w.k === "rem" ? { waR: V(0), waE: why } : { waC: V(0), waE: why });
+  await patch(env, tk, `biz/${w.biz}/jobs/${w.job}`, w.k === "rem" ? { waR: V(0), waE: why } : { waC: V(0), waE: why }, true); // si la cita ya se borró, no se vuelve a crear (y la cuenta se devuelve igual)
   await patch(env, tk, "waTo/" + to, { wid: V("") });
   if (w.m) await waInc(env, tk, w.m, -1);
 }
@@ -923,14 +948,15 @@ export default {
     await patch(env, tk, "subs/" + bid, { plan: V("mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(promo ? PROMO.price : TIERS[tier]), months: V(months + 1), until: T(addMonth(base)) });
     return new Response("plan activado");
   },
-  /* Cron de cada hora: correos automáticos y, después, recordatorios de WhatsApp. Si en Cloudflare se agrega un cron aparte
-     solo para WhatsApp (su texto exacto va en la variable WA_CRON), ese corre los recordatorios y el de cada hora solo los correos. */
+  // Cron de cada hora: correos automáticos y, después, recordatorios de WhatsApp. Si en Cloudflare se agrega un cron aparte
+  // solo para WhatsApp («*/10 * * * *», el mismo texto en la variable WA_CRON), ese corre los recordatorios y el de cada hora solo los correos.
+  // Un disparo «*/10 * * * *» nunca corre los correos (ver waSoloCron), aunque WA_CRON falte o tenga espacios de más.
   async scheduled(ev, env, ctx) {
-    const solo = !!env.WA_CRON && ev.cron === env.WA_CRON;
+    const solo = waSoloCron(ev.cron, env);
     ctx.waitUntil((async () => {
       let usadas = 0; // llamadas que ya gastaron los correos en esta corrida (el plan gratis de Cloudflare permite unas 50)
       if (!solo) { try { usadas = (await ciclo(env)) || 0; } catch (e) { console.log("ciclo", String(e)); usadas = 99; } }
-      if (solo || !env.WA_CRON) { try { await waCiclo(env, 46 - usadas); } catch (e) { console.log("wa ciclo", String(e)); } }
+      if (solo || !waCronTxt(env.WA_CRON)) { try { await waCiclo(env, 46 - usadas); } catch (e) { console.log("wa ciclo", String(e)); } }
     })());
   },
 };

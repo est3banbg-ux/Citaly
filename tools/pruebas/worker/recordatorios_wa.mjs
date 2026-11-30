@@ -97,8 +97,11 @@ async function falso(url, init = {}) {
   }
   const [ruta, qs] = rest.replace(/^\//, "").split("?"), seg = ruta.split("/");
   if (m === "PATCH") {
+    const q = new URLSearchParams(qs || ""), ce = q.get("currentDocument.exists"); // condición, como en Firestore real
+    if (ce === "true" && !DB.has(ruta)) return J({ error: { code: 404, status: "NOT_FOUND" } }, 404);
+    if (ce === "false" && DB.has(ruta)) return J({ error: { code: 409, status: "ALREADY_EXISTS" } }, 409);
     const f = DB.get(ruta) || {}, nuevo = JSON.parse(body).fields || {}; DB.set(ruta, f);
-    for (const k of new URLSearchParams(qs || "").getAll("updateMask.fieldPaths")) { if (k in nuevo) f[k] = nuevo[k]; else delete f[k]; }
+    for (const k of q.getAll("updateMask.fieldPaths")) { if (k in nuevo) f[k] = nuevo[k]; else delete f[k]; }
     return J({ name: NAME + ruta, fields: f });
   }
   if (seg.length % 2) { // colección
@@ -174,6 +177,7 @@ limpio(); negocio("b1"); cita("b1", "j1");
 r = await (await post("/push", { ev: "new", biz: "b1", job: "j1" }, { ...ENV0, WA_TOKEN: "" })).json();
 ok(r.ok && r.w === 0 && META.wa.length === 0 && META.push.length === 1, "no manda nada y el aviso al dueño funciona igual que antes");
 
+const entra0 = (m, tel = "111222") => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: tel }, messages: [m] } }] }] });
 titulo("Números, nombres y países");
 limpio(); negocio("b1"); cita("b1", "j1", { tel: "123" });
 await post("/push", { ev: "new", biz: "b1", job: "j1" });
@@ -190,7 +194,26 @@ for (const tel of ["50761234567", "447700900123", "12025550123"]) {
 }
 limpio(); negocio("b1", { name: "Banco X: entre ya a www.robo.com/clave o llame al 8888-9999 ahora" }); cita("b1", "j1", { cli: "http://malo.ly/x Pedro" });
 await post("/push", { ev: "new", biz: "b1", job: "j1" });
-igual(META.wa[0].template.components[0].parameters.slice(0, 2).map((x) => x.text), ["👋", "Banco X: entre ya a o llame al ahora"], "a los nombres se les quitan los links y los teléfonos (nadie puede usar los avisos para mandar otra cosa)");
+igual(META.wa[0].template.components[0].parameters.slice(0, 2).map((x) => x.text), ["cliente", "Banco X: entre ya a o llame al ahora"], "a los nombres se les quitan los links y los teléfonos (nadie puede usar los avisos para mandar otra cosa)");
+
+titulo("Cita sin nombre: el saludo se lee bien en las dos plantillas");
+/* Los textos fijos de las plantillas salen de la tabla de webhook/LEEME.md (son los que ya están enviados a Meta): aquí solo se llenan {{1}}, {{2}} y {{3}} */
+const LEEME = fs.readFileSync(path.join(aqui, "..", "..", "..", "webhook", "LEEME.md"), "utf8");
+const cuerpo = (tpl) => { const m = new RegExp("\\| `" + tpl + "` \\| `([^`]+)` \\|").exec(LEEME); return m ? m[1] : ""; };
+const frase = (tpl, ps) => cuerpo(tpl).replace(/\{\{(\d)\}\}/g, (_, k) => ps[+k - 1]);
+ok(cuerpo("reserva_recibida").startsWith("Hola {{1}} 👋 Recibimos") && cuerpo("cita_recordatorio").startsWith("Hola {{1}}, te recordamos"), "(los textos de las plantillas se leen de LEEME.md)");
+AHORA = cr("2026-12-03T09:15:00"); limpio(); negocio("b1"); cita("b1", "j1", { cli: "" });
+await post("/push", { ev: "new", biz: "b1", job: "j1" });
+let ps0 = META.wa[0].template.components[0].parameters.map((x) => x.text);
+igual(frase("reserva_recibida", ps0).split(".")[0], "Hola cliente 👋 Recibimos tu reserva en *Car Keyss Detailing* para el viernes 4 de diciembre a las 10:00 am", "confirmación sin nombre: «Hola cliente 👋 Recibimos…» (una sola manita, nada vacío)");
+ok(!/👋\s*👋/.test(frase("reserva_recibida", ps0)) && ps0.every((x) => x.trim()), "sin la manita repetida y sin parámetros vacíos (Meta los rechaza)");
+igual(doc("waTo/50688887777").cli, "", "en waTo queda el nombre real (vacío), no la palabra «cliente»");
+await post("/wa/meta", entra0({ from: "50688887777", id: "wamid.SN1", type: "text", text: { body: "hola" } }), ENV0, { "x-hub-signature-256": await firma(entra0({ from: "50688887777", id: "wamid.SN1", type: "text", text: { body: "hola" } })) });
+igual(META.push.map((x) => x.title).pop(), "💬 Tu cliente respondió al aviso de su cita", "si contesta, al dueño le llega «Tu cliente respondió…» (no «cliente respondió»)");
+AHORA = cr("2026-12-03T17:00:00"); limpio(); negocio("b1"); cita("b1", "j1", { cli: "   ", at: 1, waC: 1 }); await cron();
+ps0 = META.wa[0].template.components[0].parameters.map((x) => x.text);
+igual(frase("cita_recordatorio", ps0).split(":")[0], "Hola cliente, te recordamos tu cita en *Car Keyss Detailing*", "recordatorio sin nombre: «Hola cliente, te recordamos tu cita en…»");
+AHORA = cr("2026-12-03T09:15:00");
 
 titulo("Cuando Meta no acepta el mensaje");
 limpio(); negocio("b1"); cita("b1", "j1"); META.falla = true;
@@ -234,6 +257,33 @@ limpio(); negocio("b1", {}, PRUEBA); put("wa/_diap_2026-12-03", { n: 60 }); cita
 await post("/push", { ev: "new", biz: "b1", job: "j1" });
 ok(META.wa.length === 0 && usados("b1", true) === 0, "todas las pruebas gratis juntas mandan como mucho 60 al día");
 
+titulo("Las confirmaciones no se pueden gastar el freno de la plataforma (WA_CONF_DIA)");
+AHORA = cr("2026-12-03T09:15:00");
+limpio(); negocio("b1"); put("wa/_diac_2026-12-03", { n: 180 }); put("wa/_dia_2026-12-03", { n: 180 }); cita("b1", "j1");
+await post("/push", { ev: "new", biz: "b1", job: "j1" }, { ...ENV0, RESEND_KEY: "re" });
+ok(META.wa.length === 0 && J_("b1", "j1").waE === "freno" && doc("wa/_dia_2026-12-03").n === 180 && doc("wa/_diac_2026-12-03").n === 180 && usados("b1") === 0, "con 180 confirmaciones en el día (60 % de 300) la siguiente no sale, no se cuenta y deja waE = freno");
+ok(META.mail.length === 1 && /de las confirmaciones al reservar/.test(META.mail[0].html) && /WA_CONF_DIA/.test(META.mail[0].html), "al admin le llega el correo del freno de confirmaciones");
+limpio(); negocio("b1"); put("wa/_diac_2026-12-03", { n: 179 }); cita("b1", "j1");
+await post("/push", { ev: "new", biz: "b1", job: "j1" });
+ok(META.wa.length === 1 && doc("wa/_diac_2026-12-03").n === 180 && doc("wa/_dia_2026-12-03").n === 1, "la confirmación 180 sí sale y cuenta en las dos cuentas (confirmaciones y plataforma)");
+limpio(); negocio("b1"); put("wa/_diac_2026-12-03", { n: 180 }); cita("b1", "j1");
+await post("/push", { ev: "new", biz: "b1", job: "j1" }, { ...ENV0, WA_CONF_DIA: "250" });
+igual(META.wa.length, 1, "WA_CONF_DIA cambia ese tope");
+limpio(); negocio("b1"); put("wa/_diac_2026-12-03", { n: 299 }); cita("b1", "j1");
+await post("/push", { ev: "new", biz: "b1", job: "j1" }, { ...ENV0, WA_DIA_MAX: "500" });
+ok(META.wa.length === 1 && doc("wa/_diac_2026-12-03").n === 300, "sin WA_CONF_DIA, el tope es el 60 % de WA_DIA_MAX (500 → 300)");
+// Reservas falsas (la página no pide sesión) toda la mañana: no dejan sin recordatorios a los demás
+AHORA = cr("2026-12-03T09:00:00"); limpio(); let confs = 0;
+for (let k = 0; k < 7; k++) { negocio("n" + k, { slug: "neg-" + k }); for (let i = 0; i < 50; i++) { cita("n" + k, "f" + i, { tel: "8" + k + String(100000 + i), at: AHORA }); confs += (await (await post("/push", { ev: "new", biz: "n" + k, job: "f" + i })).json()).w; } }
+ok(confs === 180 && doc("wa/_dia_2026-12-03").n === 180, `350 reservas en la mañana: salen 180 confirmaciones y se paran ahí (salieron ${confs})`);
+for (let k = 0; k < 7; k++) put("biz/n" + k, { ...doc("biz/n" + k), waAuto: { on: false } }); // (los negocios de las reservas falsas apagan la función)
+negocio("legit", { slug: "legit" }); cita("legit", "r1", { at: 1, waC: 1, date: "2026-12-04" }); cita("legit", "r2", { at: 1, waC: 1, date: "2026-12-04", tel: "88887778", time: "11:00" });
+AHORA = cr("2026-12-03T17:00:00"); META.wa = []; await cron({ ...ENV0, WA_CRON: "*/10 * * * *" }, "*/10 * * * *");
+ok(META.wa.filter((x) => x.template.name === "cita_recordatorio").length === 2 && J_("legit", "r1").waRd === "2026-12-04" && doc("wa/_dia_2026-12-03").n === 182, "y esa tarde los recordatorios salen con lo que queda del día");
+limpio(); negocio("b1"); put("wa/_dia_2026-12-03", { n: 299 }); put("wa/_diac_2026-12-03", { n: 0 }); cita("b1", "j1", { at: 1, waC: 1, date: "2026-12-04" });
+AHORA = cr("2026-12-03T17:00:00"); await cron(); igual(META.wa.length, 1, "los recordatorios sí pueden usar el día completo (el 300 sale)");
+AHORA = cr("2026-12-03T09:15:00");
+
 titulo("Avisos repetidos al mismo tiempo");
 limpio(); negocio("b1"); cita("b1", "j1"); META.lat = 60;
 const varias = await Promise.all([1, 2, 3, 4, 5, 6].map(() => post("/push", { ev: "new", biz: "b1", job: "j1" }).then((x) => x.json())));
@@ -254,24 +304,38 @@ cita("b1", "yasalio", { waR: ayer, waRd: man, waRt: man, tel: "88880005" });
 cita("b1", "hoy", { date: "2026-12-03", tel: "88880006" });
 cita("b1", "pasado", { date: "2026-12-05", tel: "88880007" });
 cita("b1", "malnum", { tel: "12", time: "09:00" });
+cita("b1", "manomal", { tk: null, web: false, tel: "12", time: "09:30" });      // a mano y con el número mal
+cita("b1", "vieja", { tk: null, web: undefined, tel: "88880008", time: "11:00" }); // dato viejo sin el campo web
 await cron();
-igual(META.wa.map((x) => x.to + " " + x.template.name), ["50688880001 cita_recordatorio", "50688887777 cita_recordatorio"], "solo salen los 2 que tocan, en orden de hora, con la misma plantilla");
-igual(META.wa[1].template.components[0].parameters[2].text, "mañana viernes 4 de diciembre a las 10:00 am", "el texto dice «mañana viernes 4 de diciembre…»");
+igual(META.wa.map((x) => x.to + " " + x.template.name), ["50688887777 cita_recordatorio"], "solo sale el que toca (reservado en la página), con la plantilla del recordatorio");
+igual(META.wa[0].template.components[0].parameters[2].text, "mañana viernes 4 de diciembre a las 10:00 am", "el texto dice «mañana viernes 4 de diciembre…»");
 const qr = (i, p) => ({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload: p }] });
-igual(META.wa[1].template.components.slice(1), [qr(0, "ok.b1.web.202612041000"), qr(1, "no.b1.web.202612041000")], "lleva los dos botones de respuesta («Confirmo» y «No puedo ir»), cada uno con su cita, su día y su hora");
-igual(META.wa[0].template.components.slice(1), [qr(0, "ok.b1.mano.202612040830"), qr(1, "no.b1.mano.202612040830")], "la cita hecha a mano lleva los mismos botones");
+igual(META.wa[0].template.components.slice(1), [qr(0, "ok.b1.web.202612041000"), qr(1, "no.b1.web.202612041000")], "lleva los dos botones de respuesta («Confirmo» y «No puedo ir»), cada uno con su cita, su día y su hora");
+const marcas = (j) => Object.keys(j || {}).filter((k) => /^wa[A-Z]/.test(k));
+ok(!META.wa.some((x) => x.to === "50688880001" || x.to === "50688880008") && marcas(J_("b1", "mano")).length === 0 && marcas(J_("b1", "manomal")).length === 0 && marcas(J_("b1", "vieja")).length === 0,
+  "decisión del 30 nov: las citas que el dueño mete a mano (web no es true) NO reciben recordatorio y no quedan con ninguna marca (ni waE, ni con el número malo)");
 ok(!META.wa.some((x) => x.template.components.some((c) => c.sub_type === "url")), "el recordatorio no mezcla botón de link con botones de respuesta (Meta no muestra esa mezcla en WhatsApp de computadora)");
-igual([J_("b1", "web").waR, J_("b1", "web").waRd, J_("b1", "mano").waRd], [AHORA, man, man], "las citas quedan marcadas con waR y waRd");
-igual(J_("b1", "malnum").waE, "tel", "el número inválido queda con waE = tel");
+igual([J_("b1", "web").waR, J_("b1", "web").waRd], [AHORA, man], "la cita queda marcada con waR y waRd");
+igual(J_("b1", "malnum").waE, "tel", "el número inválido (reservado en la página) queda con waE = tel");
 ok(!J_("b1", "recien").waR && doc("biz/b1").waDay !== man, "al que reservó hace 2 horas no se le escribe todavía, y el negocio queda pendiente");
-igual(usados("b1"), 2, "cuenta 2 mensajes");
+igual(usados("b1"), 1, "cuenta 1 mensaje (las de a mano no gastan)");
 META.wa = []; await cron();
 igual(META.wa.length, 0, "una hora después no repite ninguno");
-AHORA = cr("2026-12-03T20:10:00"); await cron();
-igual(META.wa.map((x) => x.to), ["50688880004"], "a las 8 p. m. ya le toca al que reservó a las 2 p. m. (pasaron 6 horas)");
+AHORA = cr("2026-12-03T19:10:00"); await cron();
+igual(META.wa.map((x) => x.to), ["50688880004"], "a las 7:10 p. m. ya le toca al que reservó a las 2:05 p. m. (pasaron 5 horas)");
 igual(doc("biz/b1").waDay, man, "el negocio queda listo por hoy");
 META.wa = []; const llamadas = await cron();
 ok(META.wa.length === 0 && llamadas === 2, "con el negocio listo, la siguiente corrida casi no gasta (2 llamadas)");
+
+titulo("Ventana del recordatorio: entre 4 y 8 p. m. (de 4:00 a 7:59)");
+for (const [hora, sale] of [["15:59", 0], ["16:00", 1], ["19:59", 1], ["20:00", 0], ["20:50", 0]]) {
+  AHORA = cr("2026-12-03T" + hora + ":00"); limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1 }); await cron({ ...ENV0, WA_CRON: "*/10 * * * *" }, "*/10 * * * *");
+  igual(META.wa.length, sale, "a las " + hora + (sale ? " sale" : " no sale"));
+}
+for (const [reservo, sale] of [["14:50", 1], ["14:51", 0]]) {
+  AHORA = cr("2026-12-03T19:50:00"); limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: cr("2026-12-03T" + reservo + ":00") }); await cron({ ...ENV0, WA_CRON: "*/10 * * * *" }, "*/10 * * * *");
+  igual(META.wa.length, sale, "última corrida (7:50 p. m.): quien reservó a las " + reservo + (sale ? " sí recibe recordatorio (5 horas)" : " ya no (igual que antes con la ventana hasta las 8:50 y 6 horas)"));
+}
 
 titulo("Fuera de horario y funciones apagadas");
 AHORA = cr("2026-12-03T10:00:00"); limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1 });
@@ -372,6 +436,26 @@ const correos = () => LOG.some((l) => l.url.includes("/documents/biz?pageSize"))
 armar(); await cron({ ...ENV0, RESEND_KEY: "re" }); ok(correos() && META.wa.length === 1, "cron de cada hora, sin cron aparte: correos Y recordatorios");
 armar(); await cron({ ...ENV0, RESEND_KEY: "re", WA_CRON: "*/10 * * * *" }); ok(correos() && META.wa.length === 0, "cron de cada hora, habiendo cron aparte: solo correos");
 armar(); await cron({ ...ENV0, RESEND_KEY: "re", WA_CRON: "*/10 * * * *" }, "*/10 * * * *"); ok(!correos() && META.wa.length === 1, "cron aparte: solo recordatorios");
+for (const [que, wc] of [["con un espacio al final", "*/10 * * * * "], ["con doble espacio", "*/10  * * * *"], ["con espacios al principio", "  */10 * * * *"], ["sin WA_CRON", undefined], ["mal escrita", "*/10 * * *"]]) {
+  armar(); await cron({ ...ENV0, RESEND_KEY: "re", WA_CRON: wc }, "*/10 * * * *");
+  ok(!correos() && META.mail.length === 0 && META.wa.length === 1, "disparo */10 con WA_CRON " + que + ": solo recordatorios, nunca correos");
+}
+for (const [que, wc] of [["con un espacio al final", "*/10 * * * * "], ["con doble espacio", "*/10  * * * *"]]) {
+  armar(); await cron({ ...ENV0, RESEND_KEY: "re", WA_CRON: wc }); ok(correos() && META.wa.length === 0, "cron de cada hora con WA_CRON " + que + ": solo correos (el cron aparte hace los recordatorios)");
+}
+armar(); await cron({ ...ENV0, RESEND_KEY: "re", WA_CRON: "   " }); ok(correos() && META.wa.length === 1, "WA_CRON solo con espacios cuenta como si no estuviera: el de cada hora hace correos Y recordatorios");
+// Los dos disparadores a la vez en el minuto 0 (así los corre Cloudflare): ni correos ni WhatsApp dobles
+const mundoCorreo = () => { limpio(); for (let b = 0; b < 3; b++) negocio("m" + b, { slug: "c-" + b, email: "d" + b + "@prueba.com", waAuto: { on: true } }, { ...PRUEBA, start: AHORA - 3600e3, until: new Date(AHORA + 6 * 864e5) }); cita("m0", "j1", { at: 1, waC: 1 }); };
+const cronDe = async (env, cual) => { const p = []; await W.scheduled({ cron: cual, scheduledTime: AHORA }, env, { waitUntil: (x) => p.push(x) }); await Promise.all(p); };
+for (const [que, env] of [["con WA_CRON", { ...ENV0, RESEND_KEY: "re", WA_CRON: "*/10 * * * *" }], ["sin WA_CRON", { ...ENV0, RESEND_KEY: "re" }], ["con WA_CRON con espacio de más", { ...ENV0, RESEND_KEY: "re", WA_CRON: "*/10 * * * * " }]]) {
+  mundoCorreo(); META.lat = 30; LOG = [];
+  await Promise.all([cronDe(env, "0 * * * *"), cronDe(env, "*/10 * * * *")]); META.lat = 0;
+  const porDest = {}; META.mail.forEach((m) => { const k = m.to[0] + "|" + m.subject; porDest[k] = (porDest[k] || 0) + 1; });
+  ok(META.mail.length === 3 && Object.values(porDest).every((x) => x === 1) && META.wa.length === 1 && usados("m0", true) === 1, `«0 * * * *» y «*/10 * * * *» a la vez, ${que}: cada correo sale una vez (${META.mail.length}) y el recordatorio una vez (${META.wa.length})`);
+}
+// Paso 3 del LEEME: comprobar que el código nuevo está vivo antes de agregar el disparador */10
+limpio(); r = await post("/wa/uso", {});
+ok(r.status === 401 && JSON.stringify(await r.json()) === '{"error":"sesion"}' && LOG.length === 0, 'POST /wa/uso con {} responde {"error":"sesion"} (sin llamar a nadie)');
 
 /* =====================  RUTAS PARA LA APP  ===================== */
 titulo("Ruta /wa/uso");
@@ -404,6 +488,27 @@ limpio(); negocio("b1"); put("wa/b1_2026-12", { n: 150 }); igual((await (await p
 limpio(); negocio("b1"); META.falla = true; r = await (await post("/wa/prueba", { idToken: tok })).json();
 ok(r.error === "wa" && usados("b1") === 0, "si Meta falla → error wa y no se cuenta");
 igual((await (await post("/wa/prueba", { idToken: tok }, { ...ENV0, WA_TOKEN: "" })).json()).error, "no_config", "sin WhatsApp conectado → no_config");
+// biz.wa lo cambia el dueño cuando quiera: el freno de las muestras es por negocio, no por número
+const muestras = async (bid, veces, tk, pre = "1") => { const o = []; for (let i = 0; i < veces; i++) { put("biz/" + bid, { ...doc("biz/" + bid), wa: "8" + pre + String(100000 + i).slice(-6) }); const x = await post("/wa/prueba", { idToken: tk }); o.push([x.status, (await x.json()).error || "ok"]); } return o; };
+limpio(); negocio("b1", { waAuto: null }, PRUEBA);
+let mu = await muestras("b1", 6, tok);
+igual(mu.map((x) => x[1]), ["ok", "ok", "ok", "limite_prueba", "limite_prueba", "limite_prueba"], "prueba gratis cambiando el WhatsApp del negocio en cada intento: solo 3 muestras EN TOTAL");
+ok(mu[3][0] === 429 && META.wa.length === 3 && usados("b1", true) === 3 && doc("wa/m_b1_prueba").n === 3, "la cuarta → 429 «limite_prueba», no sale ni se cuenta");
+ok(!doc("wa/_diap_2026-12-03") && !doc("wa/_dia_2026-12-03") && doc("wa/_mdia_2026-12-03").n === 3, "las muestras no gastan el freno de las pruebas gratis ni el de la plataforma: tienen su propia cuenta");
+AHORA += 864e5; igual((await muestras("b1", 1, await idToken("b1", "dueno@prueba.com"))).map((x) => x[1]), ["limite_prueba"], "al día siguiente la prueba gratis sigue sin más muestras (son 3 en total)");
+AHORA = cr("2026-12-03T11:00:00");
+limpio(); negocio("b1"); mu = await muestras("b1", 4, tok);
+igual(mu.map((x) => x[1]), ["ok", "ok", "ok", "limite"], "plan pago cambiando el número: 3 al día por negocio y la cuarta «limite» («Ya pediste 3 pruebas hoy»)");
+AHORA += 864e5; igual((await muestras("b1", 1, await idToken("b1", "dueno@prueba.com"))).map((x) => x[1]), ["ok"], "al día siguiente el plan pago puede volver a probar");
+AHORA = cr("2026-12-03T11:00:00");
+limpio(); let todas = 0;
+for (let k = 0; k < 10; k++) { negocio("p" + k, { slug: "p-" + k }, PRUEBA); const t = await idToken("p" + k, "p" + k + "@y.com"); todas += (await muestras("p" + k, 3, t, String(k))).filter((x) => x[1] === "ok").length; }
+ok(todas === 20 && doc("wa/_mdia_2026-12-03").n === 20, `10 cuentas de prueba pidiendo 3 muestras cada una: salen 20 en el día en toda la plataforma (salieron ${todas})`);
+negocio("p99", { slug: "p-99" }, PRUEBA); r = await post("/wa/prueba", { idToken: await idToken("p99", "p99@y.com") });
+ok(r.status === 429 && (await r.json()).error === "ocupado", "la siguiente → 429 «ocupado» (por hoy ya no salen más muestras)");
+cita("p99", "j1", { tel: "88887771" }); igual((await (await post("/push", { ev: "new", biz: "p99", job: "j1" })).json()).w, 1, "y la confirmación de una reserva real de una prueba gratis sí sale ese día");
+mu = []; negocio("p98", { slug: "p-98" }, PRUEBA); r = await post("/wa/prueba", { idToken: await idToken("p98", "p98@y.com") }, { ...ENV0, WA_MUESTRA_DIA: "30" });
+igual((await r.json()).ok, true, "WA_MUESTRA_DIA cambia ese tope");
 
 /* =====================  LO QUE CONTESTA EL CLIENTE  ===================== */
 titulo("Ruta /wa/meta (respuestas de los clientes)");
@@ -441,14 +546,24 @@ put("waTo/50688881111", { biz: "b1", job: "j9", cli: "Luis", name: "Car Keyss De
 await meta(entra({ from: "50688881111", id: "wamid.G", type: "text", text: { body: "hola" } }));
 ok(META.push.length === 4 && META.wa.length === 3, "si el aviso fue hace más de 7 días, ya no se le pasa al dueño");
 
+titulo("Números que escriben sin tener cita: también se borran solos");
+AHORA = cr("2026-12-03T18:00:00"); limpio();
+await meta(entra({ from: "50671112222", id: "wamid.TTL1", type: "text", text: { body: "hola quién es" } }));
+igual(doc("waTo/50671112222").exp, AHORA + 30 * 864e5, "waTo/{número} de quien escribe sin cita queda con exp (30 días), para la política TTL");
+limpio(); put("waTo/50688887777", { biz: "b1", job: "j1", cli: "Ana", at: AHORA - 3600e3, exp: new Date(AHORA + 5 * 864e5) });
+await meta(entra({ from: "50688887777", id: "wamid.TTL2", type: "text", text: { body: "hola" } }));
+igual(doc("waTo/50688887777").exp, AHORA + 5 * 864e5, "si ya tenía exp (el del último aviso), no se cambia");
+
 titulo("El cliente toca «Confirmo» o «No puedo ir» en el recordatorio");
 const ENVM = { ...ENV0, RESEND_KEY: "re" };
 const metaE = async (cuerpo) => post("/wa/meta", cuerpo, ENVM, { "x-hub-signature-256": await firma(cuerpo) });
 const btn = (id, payload, text, ctx, from = "50688887777", extra = {}) => ({ from, id, type: "button", button: { payload, text }, context: { from: "50600000000", id: ctx }, ...extra });
 const boton = (...a) => entra(btn(...a));
 /* Deja una cita con su recordatorio ya enviado (jueves 4:05 p. m.) y avanza 20 minutos */
-const recordar = async (extraCita = {}, extraBiz = {}) => {
+/* despues = cambios a la cita DESPUÉS de mandar el recordatorio (p. ej. una cita que dejó de ser de la página) */
+const recordar = async (extraCita = {}, extraBiz = {}, despues = null) => {
   AHORA = cr("2026-12-03T16:05:00"); limpio(); negocio("b1", { mailTo: "dueno@prueba.com", ...extraBiz }); cita("b1", "j1", { at: 1, waC: 1, ...extraCita }); await cron();
+  if (despues) put("biz/b1/jobs/j1", { ...J_("b1", "j1"), ...despues });
   const t = META.wa[0].template.components, o = { ok: t[1].parameters[0].payload, no: t[2].parameters[0].payload, wid: doc("waTo/" + META.wa[0].to).wid };
   META.wa = []; META.push = []; META.mail = []; AHORA += 20 * 60e3; return o;
 };
@@ -488,10 +603,12 @@ igual(META.push.length, 3, "(el cliente escribió 3 textos y al dueño le llegar
 await metaE(boton("wamid.TX9", B.no, "No puedo ir", B.wid));
 ok(J_("b1", "j1").waA === "no" && META.push.length === 4 && META.push[3].title === "⚠️ Ana avisó que no puede llegar" && /Gracias por avisar/.test(resp(1)), "si después de escribir 3 textos toca «No puedo ir», el toque NO se pierde: se anota, se avisa y se contesta");
 
-B = await recordar({ tk: null, web: false });
+// Desde el 30 nov las citas a mano no reciben recordatorio; si igual llega un «No puedo ir» de una cita sin link o que no es de la página
+// (por ejemplo, un recordatorio que salió antes del cambio), la respuesta sigue saliendo bien.
+B = await recordar({}, {}, { tk: null, web: false });
 await metaE(boton("wamid.M1", B.no, "No puedo ir", B.wid));
 ok(J_("b1", "j1").waA === "no" && resp().endsWith("para pasarla a otro día o cancelarla, escríbeles: https://wa.me/50661506610"), "cita hecha a mano (sin link): se le da el WhatsApp del negocio");
-B = await recordar({ web: false });
+B = await recordar({}, {}, { web: false });
 await metaE(boton("wamid.M2", B.no, "No puedo ir", B.wid));
 ok(resp().endsWith("escríbeles: https://wa.me/50661506610"), "cita que no se reservó en la página: tampoco se le manda el link (con él no podría cambiarla)");
 B = await recordar({ time: "07:00" }); AHORA = cr("2026-12-03T20:00:00");
@@ -630,6 +747,35 @@ await meta(estado(wid, "failed", 131026));
 ok(!J_("b1", "j1").waC && J_("b1", "j1").waE === "tel" && usados("b1") === 0, "si Meta avisa que no se pudo entregar (número sin WhatsApp): se quita el ✓, queda waE = tel y se devuelve el mensaje a la cuenta");
 await meta(estado(wid, "failed", 131026)); igual(usados("b1"), 0, "si Meta repite el aviso de fallo, no se devuelve dos veces");
 
+titulo("Citas borradas: el Worker nunca las vuelve a crear (currentDocument.exists)");
+const fantasma = (bid, jid) => DB.has(`biz/${bid}/jobs/${jid}`);
+AHORA = cr("2026-12-03T09:15:00"); limpio(); negocio("b1"); cita("b1", "j1");
+await post("/push", { ev: "new", biz: "b1", job: "j1" });
+const wid2 = doc("waTo/50688887777").wid; DB.delete("biz/b1/jobs/j1");
+await meta(estado(wid2, "failed", 131026));
+ok(!fantasma("b1", "j1") && usados("b1") === 0 && doc("waTo/50688887777").wid === "", "aviso de entrega fallida de una cita que el dueño ya borró: no la vuelve a crear y devuelve el mensaje a la cuenta");
+limpio(); negocio("b1"); cita("b1", "j1"); META.romper = (url, m) => { if (m === "PATCH" && url.includes("/biz/b1/jobs/j1?") && url.includes("waC")) DB.delete("biz/b1/jobs/j1"); return false; };
+r = await (await post("/push", { ev: "new", biz: "b1", job: "j1" })).json(); META.romper = null;
+ok(!fantasma("b1", "j1") && META.wa.length === 1 && r.ok, "confirmación: si borran la cita mientras sale el WhatsApp, no queda una cita fantasma");
+AHORA = cr("2026-12-03T17:00:00"); limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1 });
+META.romper = (url) => { if (url.includes("graph.facebook.com")) DB.delete("biz/b1/jobs/j1"); return false; };
+await cron(); META.romper = null;
+ok(!fantasma("b1", "j1") && META.wa.length === 1, "recordatorio: si borran la cita mientras sale, no queda una cita fantasma");
+limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1, tel: "123" });
+META.romper = (url, m) => { if (m === "PATCH" && url.includes("/biz/b1/jobs/j1?")) DB.delete("biz/b1/jobs/j1"); return false; };
+await cron(); META.romper = null;
+ok(!fantasma("b1", "j1"), "error de número (waE) en una cita que se borró entretanto: tampoco la crea");
+limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1 }); put("wa/r_b1_j1_2026-12-04", { at: AHORA - 3600e3 }); // ya salió en una corrida anterior y no quedó anotado
+META.romper = (url, m) => { if (m === "PATCH" && url.includes("/biz/b1/jobs/j1?")) DB.delete("biz/b1/jobs/j1"); return false; };
+await cron(); META.romper = null;
+ok(!fantasma("b1", "j1") && META.wa.length === 0, "ya salió y solo faltaba anotarlo, pero la cita se borró: no la crea");
+/* los patch que SÍ deben crear documentos (wa/, waTo/) siguen creando */
+AHORA = cr("2026-12-03T09:15:00"); limpio(); negocio("b1", {}, PRUEBA); put("wa/b1_prueba", { n: 20 }); cita("b1", "j1");
+await post("/push", { ev: "new", biz: "b1", job: "j1" });
+ok(!!(doc("wa/b1_prueba") || {}).full && J_("b1", "j1").waE === "tope", "los avisos que SÍ deben crear documentos (wa/…) siguen funcionando");
+limpio(); negocio("b1"); cita("b1", "j1"); await post("/push", { ev: "new", biz: "b1", job: "j1" });
+ok(!!doc("waTo/50688887777") && !!doc("waTo/50688887777").exp, "y waTo/{número} se sigue creando");
+
 titulo("Fin de mes y de año");
 AHORA = cr("2026-12-31T17:00:00"); limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1, date: "2027-01-01", time: "08:00" });
 await cron(); igual(META.wa[0] && META.wa[0].template.components[0].parameters[2].text, "mañana viernes 1 de enero a las 8:00 am", "el 31 de diciembre recuerda la cita del 1 de enero");
@@ -656,6 +802,8 @@ else {
   ok((await corre(W0, cronDe)) === (await corre(W, cronDe)) && LOG.length > 5, "cron con correos: mismas llamadas que la versión publicada");
   const pushDe = async (w) => { const r = await w.fetch(new Request("https://w.prueba/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ev: "new", biz: "m0", job: "j1" }) }), SIN); await r.text(); };
   ok((await corre(W0, pushDe)) === (await corre(W, pushDe)) && LOG.length > 5, "reserva nueva (/push): mismas llamadas que la versión publicada");
+  const vivo = async (w) => { const x = await w.fetch(new Request("https://w.prueba/wa/uso", { method: "POST", headers: { origin: "https://citalyapp.com", "content-type": "application/json" }, body: "{}" }), ENV0); return x.status + " " + (await x.text()); };
+  ok((await vivo(W)) === '401 {"error":"sesion"}' && (await vivo(W0)) === "401 firma inválida", 'paso 3 del LEEME: POST /wa/uso con {} distingue el código nuevo ({"error":"sesion"}) del publicado («firma inválida»)');
 }
 r = await W.fetch(new Request("https://w.prueba/", { method: "POST", body: "{}" }), { ...ENV0, POLAR_WEBHOOK_SECRET: "x" });
 igual(r.status, 401, "el webhook de Polar sigue pidiendo firma");

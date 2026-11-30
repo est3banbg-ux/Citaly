@@ -7,7 +7,11 @@ Los manda el Worker; la app solo guarda biz.waAuto {on,conf,rem}, muestra el uso
 - Prueba gratis: «Son 20 mensajes para que lo veás funcionar». Extra (subs.waauto) en Arranque: sin candado.
 - En cada cita: marcas por waC / waR+waRd / waE y por lo que contestó el cliente con los botones del recordatorio (waA + waAd),
   y guardar la cita no borra esos campos.
-- Con la función apagada (el caso de todos hoy) la app no llama nunca a /wa/."""
+- La app NUNCA escribe ninguna clave wa* (las escribe solo el Worker): ni al guardar la hoja, ni al cambiar el estado desde la tarjeta,
+  ni al cobrar, ni al mover la cita. Si el Worker anotó algo que la app todavía no ve, no se pisa con la copia local.
+- /wa/prueba: los códigos nuevos «limite_prueba» (3 muestras en total en la prueba gratis) y «ocupado» (tope del día de la plataforma) se explican.
+- Con la función apagada (el caso de todos hoy) la app no llama nunca a /wa/.
+- La hoja dice para qué citas sale (decisión del 30 nov): «Sale para las citas que tus clientes reservan en tu página.»"""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, dia, html_mal, esperar, texto_hoja, PLANES, ts
@@ -65,6 +69,7 @@ with Banco() as b:
     t = texto_hoja(p)
     b.ok("[arranque] la hoja explica y muestra la vista previa con el nombre del negocio",
          "Recordatorios automáticos por WhatsApp" in t and "te recordamos tu cita en Taller Prueba" in t and "↩ Confirmo" in t and "↩ No puedo ir" in t and "Ver mi cita" not in t, t[:400])
+    b.ok("[arranque] la hoja dice para qué citas sale", "Sale para las citas que tus clientes reservan en tu página." in t, t[:500])
     b.ok("[arranque] candado «Viene incluido en Nitro» y botón «Ver planes»", "Viene incluido en" in t and "Nitro" in t and p.evaluate("()=>!!document.getElementById('waPl')"), t[:400])
     b.ok("[arranque] no hay interruptor ni botón de prueba", p.evaluate("()=>!document.getElementById('waaOn')&&!document.getElementById('waaT')"))
     href = p.evaluate("()=>(document.getElementById('waEx')||{}).href||''")
@@ -109,6 +114,7 @@ with Banco() as b:
     c = p.evaluate(WA)
     b.ok("[nitro] /wa/uso se llama con el idToken de la sesión", len(c) == 1 and c[0][0].endswith("/wa/uso") and c[0][0].startswith("https://bitter-brook-9ee2") and json.loads(c[0][1]) == {"idToken": "token-falso"}, c)
     b.ok("[nitro] no dice nada de la prueba gratis", "En tu prueba" not in texto_hoja(p))
+    b.ok("[nitro] la hoja dice para qué citas sale (las reservadas en la página)", p.evaluate("()=>(document.getElementById('waaWeb')||{}).textContent") == "Sale para las citas que tus clientes reservan en tu página.")
     p.evaluate("()=>document.getElementById('waaOn').click()"); p.wait_for_timeout(400)
     w = waauto(b, p)
     b.ok("[nitro] encender guarda waAuto {on:true, conf:true, rem:true} con set+merge", len(w) == 1 and w[0][0] == "set" and w[0][2] == {"waAuto": {"on": True, "conf": True, "rem": True}}, w)
@@ -122,7 +128,7 @@ with Banco() as b:
     p.evaluate("()=>document.getElementById('waaT').click()")
     b.ok("[nitro] «Enviarme una prueba» llama /wa/prueba y avisa a qué número", esperar(p, "()=>/te mandamos la prueba/.test(document.getElementById('toast').textContent)&&/8888/.test(document.getElementById('toast').textContent)"),
          p.evaluate("()=>document.getElementById('toast').textContent"))
-    for err, frase in (("limite", "3 pruebas"), ("tope", "mensajes de este mes"), ("tel", "Mi negocio"), ("no_config", "conectando"), ("wa", "no aceptó"), ("plan", "no incluye"), ("sesion", "sesión")):
+    for err, frase in (("limite", "3 pruebas"), ("limite_prueba", "3 muestras que trae la prueba gratis"), ("ocupado", "no se pueden mandar más muestras"), ("tope", "mensajes de este mes"), ("tel", "Mi negocio"), ("no_config", "conectando"), ("wa", "no aceptó"), ("plan", "no incluye"), ("sesion", "sesión")):
         p.unroute("**/wa/prueba"); worker(p, prueba={"error": err})
         p.evaluate("()=>{document.getElementById('toast').textContent='';document.getElementById('waaT').click()}")
         b.ok("[nitro] prueba con error «%s»: lo explica" % err, esperar(p, "()=>document.getElementById('toast').textContent.indexOf(%s)>=0" % json.dumps(frase)),
@@ -227,8 +233,26 @@ with Banco() as b:
     p.evaluate("()=>openJob(JOBS.find(x=>x._id==='708'))"); p.wait_for_timeout(400)
     b.ok("[cita · detalle] cita sin campos: sin marcas", p.evaluate("()=>!document.getElementById('jWa')"))
     p.evaluate("()=>closeSheet(true)")
-    wj = [x for x in b.escrituras(p, "biz/U1/jobs") if x[2] and any(k in x[2] for k in ("waC", "waR", "waRd", "waE"))]
-    b.ok("[cita] la app nunca escribe waC/waR/waRd/waE", not wj, wj[:2])
+    # El Worker anota en el servidor que el cliente tocó «No puedo ir» y la app todavía no lo ve (aún no llegó el aviso de Firestore)
+    p.evaluate("()=>{var d=window.__DB['biz/U1/jobs/711'];d.waA='no';d.waAt=1700000300000}")
+    # 1) cambiar el estado desde la tarjeta de la agenda (copia la cita entera) y 2) cobrar en la hoja que se abre al marcar «Lista»
+    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"711\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(900)
+    cobro = p.evaluate("()=>{var b=document.getElementById('pyG');if(!b)return false;document.getElementById('pyA').value='8000';b.click();return true}"); p.wait_for_timeout(700)
+    j711 = p.evaluate("()=>window.__DB['biz/U1/jobs/711']")
+    b.ok("[cita] cambiar el estado desde la tarjeta y cobrar: se guardan (Lista, pago de ₡8.000)", cobro and j711.get("st") == "Lista" and [x.get("a") for x in j711.get("pays") or []] == [8000], [cobro, j711.get("st"), j711.get("pays")])
+    b.ok("[cita] y NO pisan lo que el Worker anotó entretanto (sigue «no puede llegar», con sus otras marcas)",
+         j711.get("waA") == "no" and j711.get("waAt") == 1700000300000 and j711.get("waC") == 1700000000000 and j711.get("waRd") == HOY, j711)
+    # 3) mover la cita a otro día desde su hoja
+    p.evaluate("()=>{closeSheet(true);openJob(JOBS.find(x=>x._id==='702'))}"); p.wait_for_timeout(500)
+    p.evaluate("d=>{var e=document.getElementById('jD');e.value=d;e.dispatchEvent(new Event('change'))}", OTRO); p.wait_for_timeout(300)
+    p.evaluate("()=>{var h=document.getElementById('jH'),o=[].filter.call(h.options,x=>!x.disabled&&x.value);h.value=o[0].value;h.dispatchEvent(new Event('change'))}")
+    p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(900)
+    j702 = p.evaluate("()=>window.__DB['biz/U1/jobs/702']")
+    b.ok("[cita] mover la cita a otro día: se guarda y conserva sus marcas (el recordatorio era del día de antes)", j702.get("date") == OTRO and j702.get("waC") == 1700000000000 and j702.get("waRd") == HOY, j702)
+    p.evaluate("()=>closeSheet(true)")
+    import re as _re
+    wj = [x for x in b.escrituras(p, "biz/U1/jobs") if x[2] and any(_re.match(r"^wa[A-Z]", k) for k in x[2])]
+    b.ok("[cita] la app nunca escribe ninguna clave wa* (guardar, cambiar el estado, cobrar, mover)", not wj and len(b.escrituras(p, "biz/U1/jobs")) >= 4, (wj[:2], len(b.escrituras(p, "biz/U1/jobs"))))
     b.ok("[cita] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
     p.context.close()
 
