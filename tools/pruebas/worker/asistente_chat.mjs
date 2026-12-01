@@ -10,8 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 async function cargar(texto, cual) { const f = path.join(os.tmpdir(), `citaly-worker-${cual}-${process.pid}.mjs`); fs.writeFileSync(f, texto); const m = (await import(pathToFileURL(f).href)).default; fs.unlinkSync(f); return m; }
 const W = await cargar(fs.readFileSync(process.env.CITALY_WORKER || path.join(aqui, "..", "..", "..", "webhook", "worker.js"), "utf8"), "nuevo"); // CITALY_WORKER: probar otra copia (p. ej. una con un error a propósito)
-let W0 = null; // el worker.js del último commit, para comparar los modos de antes
-try { W0 = await cargar(execFileSync("git", ["show", "HEAD:webhook/worker.js"], { cwd: aqui, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }), "head"); } catch (e) {}
+let W0 = null; // el worker.js de ANTES del asistente con chat (commit f15b41a, 30 nov), para comparar los modos de antes. Si ese commit no está en el clon, la comparación se salta.
+try { W0 = await cargar(execFileSync("git", ["show", "f15b41a:webhook/worker.js"], { cwd: aqui, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }), "head"); } catch (e) {}
 
 /* ---------- reloj falso ---------- */
 const realNow = Date.now.bind(Date);
