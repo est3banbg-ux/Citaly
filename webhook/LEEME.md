@@ -19,7 +19,7 @@ El plan se detecta por el nombre del producto en Polar (debe contener Arranque, 
 
 ---
 ## Asistente con IA (ruta /ia del mismo Worker)
-Lo usan los clientes en la app (Ajustes → Asistente con IA). Límite por día: Turbo 5, Nitro 30, prueba gratis 10; Arranque no.
+Lo usan los clientes en la app (botón ✨ de arriba, «Pedile algo a tu asistente» en la Agenda, o Ajustes → Asistente con IA). Pedidos por día (hora de Costa Rica): prueba gratis 40, Arranque 5, Turbo 40, Nitro 150; la ayuda para usar la app, 20 aparte. Lo de antes (mejorar portada, preguntas frecuentes, respuestas) y el chat de abajo gastan del mismo contador.
 
 1. Vuelve a pegar el `worker.js` nuevo en Cloudflare → Implementar.
 2. En el Worker → Variables y secretos agrega:
@@ -30,6 +30,29 @@ Lo usan los clientes en la app (Ajustes → Asistente con IA). Límite por día:
 4. Prueba: entra a la app con un negocio Turbo/Nitro → Ajustes → Asistente con IA → "Mejorar mi portada".
 
 Cada uso queda contado en la colección `ia` de Firestore (negocio + día). Si se pasa del gasto, baja los límites en `IA_LIM` del worker.
+
+### Asistente con IA (chat)
+El dueño le escribe al asistente («¿qué tengo mañana?», «agendá a Ana el viernes a las 9») y el asistente contesta o le propone el cambio en una ficha con botón **Confirmar**. **La IA propone y la app ejecuta:** el Worker solo habla con Claude; no lee ni cambia citas, clientes ni ajustes. Nada cambia sin que el dueño toque Confirmar, y los teléfonos de los clientes nunca salen del teléfono del dueño. Detalle técnico: `docs/ASISTENTE-IA.md`.
+
+- Un mensaje del dueño = 1 pedido (aunque el asistente use varias herramientas: hasta 5 vueltas por mensaje). El Worker recuerda las vueltas de las últimas 4 conversaciones de cada negocio en el día (`tv` en `ia/{negocio}_{día}`), así que si el dueño y alguien del equipo (o dos celulares) conversan a la vez, a cada uno se le cobra un pedido por mensaje, no uno por vuelta. Lo de antes (mejorar portada, preguntas, respuestas) cuenta 1 pedido por llamada, con la misma escritura que no deja pasarse del tope aunque lleguen varias a la vez.
+- **Freno del mes:** el Worker suma el costo estimado de todo el asistente en `ia/_mes_AAAA-MM` (`u` en millonésimas de dólar; `up` = la parte de las pruebas gratis). Al 70 % del tope te llega **un** correo; al llegar al tope, el asistente (y lo de antes) dice que está en pausa hasta el día 1. La ayuda para usar la app sigue funcionando.
+- **Sub-tope de las pruebas gratis:** las pruebas gratis tienen su propia cuenta (`up`) con un tope aparte: `IA_MES_PRUEBA_USD`, o si no está, el **40 %** del tope del mes (36 de 90 dólares). Al llegar, **solo las pruebas gratis** reciben pausa hasta el día 1; los planes pagos siguen hasta el tope total. Así nadie puede dejar sin asistente a los clientes que pagan abriendo muchas pruebas. (No manda correo aparte: si querés ver cuánto va, mirá `up` en `ia/_mes_AAAA-MM`.)
+
+Variables nuevas (Texto, **todas opcionales**):
+- `IA_CHAT_MODEL` = modelo del chat. Sin ponerla: `claude-haiku-5-5` (el barato).
+- `IA_MES_USD` = tope de gasto del mes en dólares. Sin ponerla: `90`.
+- `IA_MES_PRUEBA_USD` = tope del mes en dólares solo para las pruebas gratis. Sin ponerla: el 40 % de `IA_MES_USD`. Si la ponés más alta que `IA_MES_USD`, manda el tope total.
+
+Usa `ANTHROPIC_API_KEY` y la cuenta de servicio que ya están. El correo del 70 % usa `RESEND_KEY` y va a `ADMIN_EMAIL`.
+
+**Publicar (en este orden: primero el Worker, después la app).** La app nueva sabe usar el Worker viejo (muestra el asistente de antes), pero el Worker viejo no conoce el chat.
+1. Cloudflare → Workers → `bitter-brook-9ee2` → Editar código → borrar todo → pegar el `webhook/worker.js` nuevo → **Implementar**.
+2. Comprobar que quedó. En la compu, abrir **Símbolo del sistema** (cmd) y pegar esto en una sola línea:
+   `curl.exe -s -X POST https://bitter-brook-9ee2.citalyapp-cr.workers.dev/ia -H "content-type: application/json" -d "{\"mode\":\"chat\",\"idToken\":\"x\",\"turn\":\"comprobar-worker-nuevo\",\"messages\":[{\"role\":\"user\",\"content\":\"hola\"}]}"`
+   Tiene que responder `{"error":"sesion"}`. Si responde `{"error":"vacio"}`, todavía está el código viejo: esperar un par de minutos y volver a probar (o repetir el paso 1).
+3. Recién ahí se publica la app.
+
+**Volver atrás:** pegar en Cloudflare el `worker.js` que estaba publicado justo antes del asistente, o sea **el de `main` del 30 nov en la noche (commit `ec4b904`, el que ya trae la seguridad)** → Implementar. No pegar uno más viejo: se perdería la seguridad del 30 nov (cobros de Polar y estado público). La app nueva sigue funcionando con el asistente de antes. (Ojo: el Worker anterior no tiene el freno del mes ni los topes nuevos: Arranque vuelve a no tener asistente.)
 
 ## Aviso por correo (respaldo)
 1. Crea cuenta gratis en resend.com → API Keys → Create (permiso "Sending access") y copia la llave.

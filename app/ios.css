@@ -572,6 +572,39 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 /* Toques cómodos: «✏️ Editar» de Tus atajos e «Iniciar» de Primeros pasos medían 36 px (mínimo 40) */
 @media (max-width:1023px){:root #favBar .fe,:root .onb .tk button{min-height:40px}}
 
+/* =====================================================================
+   Asistente con IA (30 nov): lo poco que la Agenda necesita al abrir. El estilo del chat y de su ajuste viene con app/ia.js.
+   Colores solo de las variables del tema.
+   ===================================================================== */
+/* Tarjeta «Tu asistente» (un aviso útil calculado en el teléfono) */
+:root .iaC{border-radius:20px;padding:16px;margin:0 0 14px;display:flex;flex-direction:column;gap:8px}
+.iaC{background:color-mix(in srgb,var(--acc) 11%,var(--card));color:var(--ink)}
+:root .iaCh{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.iaCh{color:var(--acc)}
+:root .iaCt{display:block;font-size:17px;font-weight:600;letter-spacing:-.2px;line-height:1.3}
+:root .iaCs{margin:0;font-size:15px;line-height:1.35}
+.iaCs{color:var(--ink);opacity:.82}
+:root .iaCa{display:flex;gap:8px;margin-top:4px}
+:root .iaCa .btn{width:auto;min-height:44px;border-radius:12px;font-size:16px;padding:0 16px;white-space:normal;line-height:1.15}
+:root .iaCa .btn:first-child{flex:1;min-width:0}
+:root .iaCa .btn.alt{flex:none}
+.iaCa .btn.alt{background:var(--card);color:var(--acc)}
+/* Acceso «Pedile algo a tu asistente»: celular, a la izquierda y ARRIBA de la barra de abajo (el «+» queda libre); en la compu no sale
+   (ahí está el botón «Asistente IA» de la barra lateral). La agenda se alarga lo que mide, así la última cita no queda tapada. */
+#iaPill{display:none}
+@media (max-width:1023px){
+  :root #iaPill:not([hidden]){display:flex}
+  :root #iaPill{position:fixed;left:16px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:31;max-width:calc(100% - 32px);min-height:44px;align-items:center;gap:8px;
+    padding:0 18px 0 14px;border:0;border-radius:22px;font-size:15px;font-weight:600;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
+    box-shadow:0 8px 22px -10px color-mix(in srgb,var(--ink) 40%,transparent),0 0 0 1px color-mix(in srgb,var(--ink) 6%,transparent);transition:transform .16s var(--ios-e)}
+  #iaPill{background:var(--card);color:var(--ink)}
+  #iaPill>span{color:var(--acc);font-size:17px}
+  :root #iaPill:active{transform:scale(.96)}
+  :root #main.iaOn #v-agenda{padding-bottom:76px}
+  body:has(.nban.on) #iaPill{visibility:hidden}
+}
+@media (prefers-reduced-motion:reduce){:root #iaPill:active{transform:none}}
+
 /* === rendimiento === (29 nov 2026)
    Medido en celular emulado y en los videos del dueño: lo que hacía esperar eran las animaciones, no el código.
    Mismo movimiento tipo iPhone, más corto. Solo se cambian DURACIONES y RETRASOS (y dos blur): los fundidos de

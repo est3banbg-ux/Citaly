@@ -20,7 +20,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="../cfg.js?v=20261128b"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261125b"></script><script src="frases.js?v=20261124a"></script>
+<script src="../cfg.js?v=20261130ia"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261125b"></script><script src="frases.js?v=20261124a"></script>
 <style>
 .screen{display:none}.screen.on{display:block}
 /* auth */
@@ -529,13 +529,13 @@ fbq('init','1670659898178288');fbq('track','PageView');
     <div class="top">
       <div class="av" id="av"></div>
       <div style="flex:1;min-width:0"><div class="mute small" id="hi">Hola</div><h1 id="bn"></h1></div>
-      <button class="ib" id="srTop" aria-label="Buscar">🔍</button><button class="ib" id="aiTop" data-s="ia" aria-label="Asistente IA">✨</button><button class="ib" id="newsTop" data-s="nov" aria-label="Novedades">🚀<span class="nd" id="newsDot" hidden></span></button><button class="ib" id="shareTop" aria-label="Compartir link de reservas">↗</button>
+      <button class="ib" id="srTop" aria-label="Buscar">🔍</button><button class="ib" id="aiTop" data-ia="1" aria-label="Asistente IA">✨</button><button class="ib" id="newsTop" data-s="nov" aria-label="Novedades">🚀<span class="nd" id="newsDot" hidden></span></button><button class="ib" id="shareTop" aria-label="Compartir link de reservas">↗</button>
     </div>
     <div id="trial"></div>
 
     <div id="v-agenda" class="view">
       <div class="agA"><div id="pbn"></div>
-      <div id="onb"></div>
+      <div id="onb"></div><div id="iaCard"></div>
       <div class="qd" id="qd"></div><div id="hero"></div><div id="instBar"></div></div>
       <div class="agB"><div class="sq"><input id="agq" type="search" placeholder="Buscar cita, nombre o teléfono" autocomplete="off"></div>
       <div id="agr" class="sres"></div>
@@ -624,7 +624,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
         <button class="set" data-s="fot"><span class="ic">📸</span><span class="m"><b>Fotos y videos de mis trabajos</b><span id="fotN">Se ven en tu página web</span></span>›</button>
         <button class="set" data-s="rev"><span class="ic">⭐</span><span class="m"><b>Reseñas de clientes</b><span id="revN">Lo que dicen de ti</span></span>›</button>
         <button class="set" data-s="faq"><span class="ic">❓</span><span class="m"><b>Preguntas frecuentes</b><span id="faqN">Responde antes de que pregunten</span></span>›</button>
-        <button class="set" data-s="ia"><span class="ic">✨</span><span class="m"><b>Asistente con IA</b><span>Te escribe los textos de tu página y tus respuestas</span></span>›</button>
+        <button class="set" data-s="ia"><span class="ic">✨</span><span class="m"><b>Asistente con IA</b><span>Tu ayudante: agenda, clientes, números y textos</span></span>›</button>
         </div>
       </section>
       <section class="ajPg" id="ajPg-avi" data-g="avi" aria-label="Avisos y conexiones" tabindex="-1">
@@ -658,6 +658,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
       </div>
     </div>
   </div>
+  <button class="iaPill" id="iaPill" type="button" hidden><span aria-hidden="true">✨</span>Pedile algo a tu asistente</button>
   <button class="fab" id="fab"><span style="font-size:20px;line-height:1">+</span> Nueva cita</button>
   <nav class="tabs"><button class="sbtn sQ" id="sQ" type="button"><span>🔍</span>Buscar<kbd>Ctrl K</kbd></button><div>
     <button data-v="agenda" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda<span class="badge" id="pb" hidden></span></button>
@@ -665,7 +666,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
     <button data-v="numeros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Números</button>
     <button data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
   </div><div class="side">
-    <button class="sbtn ai" data-s="ia" type="button"><span>✨</span><b>Asistente IA</b><small>Te arma textos y respuestas</small></button>
+    <button class="sbtn ai" data-ia="1" type="button"><span>✨</span><b>Asistente IA</b><small>Pedile lo que necesités</small></button>
     <div class="sh"><span>Atajos</span><button type="button" class="fe" id="favEd">✏️ Editar</button></div>
     <div id="favS"></div>
   </div></nav>
@@ -721,7 +722,8 @@ function enter(u){U=u;show("load");
     if(!u.email||(pw&&!u.emailVerified)){signup();return}
     return db.doc("own/"+u.email.toLowerCase()).get().then(function(o){if(!o.exists||!o.data().biz){signup();return}BID=o.data().biz;ROL=o.data().rol||"equipo";start()})
   }).catch(function(e){console.error(e);show("auth");$("aErr").textContent=errEs(e)})}
-function stop(){UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
+/* el asistente con IA olvida la conversación de este negocio y suelta lo que estuviera esperando (cerrar sesión o cambiar de negocio) */
+function stop(){try{if(window.IA&&IA.reset)IA.reset(BID);else if(BID)sessionStorage.removeItem("citaly_ia_chat:"+BID)}catch(e){}UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
 
 /* ---------- ACCESO ---------- */
 var aNew=false;
@@ -974,7 +976,7 @@ function render(){if(RQ){cancelAnimationFrame(RQ);RQ=0}if(!B)return;renderOnb();
   renderPay();if(typeof newsDot==="function")newsDot();
   if($("trP"))$("trP").onclick=function(){planSheet()};
   var p=JOBS.filter(function(j){return j.st==="Por confirmar"}).length;$("pb").hidden=!p;$("pb").textContent=p;
-  updBadges();if(VIEW==="agenda")renderAg();else if(VIEW==="clientes")renderCli();else if(VIEW==="numeros")renderNum();else renderSet()}
+  updBadges();iaAcc();if(VIEW==="agenda")renderAg();else if(VIEW==="clientes")renderCli();else if(VIEW==="numeros")renderNum();else renderSet()}
 Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"),function(b){b.onclick=function(){go(b.dataset.v)}});
 function go(v){VIEW=v;Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"),function(b){if(b.dataset.v===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   Array.prototype.forEach.call(document.querySelectorAll(".view"),function(x){x.hidden=x.id!=="v-"+v});$("fab").hidden=v==="ajustes"||v==="numeros";window.scrollTo(0,0);render()}
@@ -983,7 +985,7 @@ function go(v){VIEW=v;Array.prototype.forEach.call(document.querySelectorAll("na
 function monday(s){var d=pd(s),k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return ymd(d)}
 function dayJobs(s){return JOBS.filter(function(j){return j.date===s}).sort(function(a,b){return tm(a.time)-tm(b.time)})}
 function active(j){return j.st!=="Cancelada"&&j.st!=="No vino"}
-function renderAg(){renderHero();renderMonthGrid();renderDaySum();renderCierre();var t=ymd(new Date()),m=monday(SEL),html="";
+function renderAg(){iaCard();renderHero();renderMonthGrid();renderDaySum();renderCierre();var t=ymd(new Date()),m=monday(SEL),html="";
   renderFijos();
   var pend=JOBS.filter(function(j){return j.st==="Por confirmar"}).sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});
   $("pend").innerHTML=pend.length?'<div class="pbtns">'+pend.slice(0,4).map(function(j){return '<div class="banner hot" data-p="'+esc(j._id)+'">🔔<span style="flex:1"><b>'+esc(j.cli||"Reserva nueva")+'</b> por confirmar<small>'+esc(niceDay(j.date))+' · '+fh(j.time)+'</small></span>Ver</div>'}).join("")+(pend.length>4?'<p class="mute small" style="margin:0;text-align:center">y '+(pend.length-4)+' más</p>':"")+'</div>':"";
@@ -1360,10 +1362,10 @@ function clashMsg(){var d=$("jD").value,t=$("jH").value,dur=+$("jDu").value||60;
   $("jW").innerHTML=c.length?'<div class="warnbox">⚠️ Choca con '+esc(c[0].cli||"otra cita")+' ('+fh(c[0].time)+').</div>':""}
 /* ---------- CLIENTES ---------- */
 var CF="all";
-function clients(){var M={},t=ymd(new Date());JOBS.forEach(function(j){var k=telN(j.tel)||("n:"+String(j.cli||"").toLowerCase().trim());if(!k||k==="n:")return;var c=M[k]||(M[k]={cli:j.cli,tel:j.tel,n:0,spent:0,last:"",lastDone:"",lastAct:"",first:"9999",next:"",ubic:"",how:"",jobs:[]});if(active(j)&&j.date<=t&&j.date>c.lastAct)c.lastAct=j.date;
+function clients(){var M={},t=ymd(new Date());JOBS.forEach(function(j){var k=telN(j.tel)||("n:"+String(j.cli||"").toLowerCase().trim());if(!k||k==="n:")return;var c=M[k]||(M[k]={_k:k,cli:j.cli,tel:j.tel,n:0,spent:0,last:"",lastDone:"",lastAct:"",first:"9999",next:"",ubic:"",how:"",jobs:[]});if(active(j)&&j.date<=t&&j.date>c.lastAct)c.lastAct=j.date;
   c.jobs.push(j);if(j.st==="Lista"){c.n++;c.spent+=+j.total||0;if(j.date>c.lastDone)c.lastDone=j.date}if(j.date>c.last){c.last=j.date;c.cli=j.cli||c.cli}if(j.date<c.first){c.first=j.date;if(j.how)c.how=j.how}
   if(j.ubic&&j.date>=(c._ud||"")){c.ubic=j.ubic;c._ud=j.date}if(active(j)&&j.st!=="Lista"&&j.date>=t&&(!c.next||j.date<c.next))c.next=j.date});
-  CLIS().forEach(function(x){var k=cliK(x.n,x.tel);if(k==="n:")return;if(!M[k]&&!telN(x.tel)){var nm=String(x.n||"").toLowerCase().trim();Object.keys(M).some(function(q){if(!M[q].d&&String(M[q].cli||"").toLowerCase().trim()===nm){k=q;return true}})}var c=M[k]||(M[k]={cli:x.n,tel:x.tel,n:0,spent:0,last:"",lastDone:"",first:"9999",next:"",ubic:"",how:"",jobs:[]});
+  CLIS().forEach(function(x){var k=cliK(x.n,x.tel);if(k==="n:")return;if(!M[k]&&!telN(x.tel)){var nm=String(x.n||"").toLowerCase().trim();Object.keys(M).some(function(q){if(!M[q].d&&String(M[q].cli||"").toLowerCase().trim()===nm){k=q;return true}})}var c=M[k]||(M[k]={_k:k,cli:x.n,tel:x.tel,n:0,spent:0,last:"",lastDone:"",first:"9999",next:"",ubic:"",how:"",jobs:[]});
     c.d=x;c.cli=x.n||c.cli;if(!c.tel&&x.tel)c.tel=x.tel;if(!c.ubic&&x.ubic)c.ubic=x.ubic});
   return Object.keys(M).map(function(k){var c=M[k];c.od=0;if(!c.next&&c.lastDone){var m=Math.floor((Date.now()-pd(c.lastDone).getTime())/(30*864e5));if(m>=2)c.od=m;
     var dj=c.jobs.filter(function(j){return j.st==="Lista"&&j.date===c.lastDone})[0];
@@ -1696,7 +1698,7 @@ function openSet(s){
   if(s==="svc")svcSheet();
   if(s==="fot")fotSheet();
   if(s==="est")estSheet();
-  if(s==="ia")iaSheet();
+  if(s==="ia")iaAjuste();
   if(s==="stp")listEd(LISTS.stp);
   if(s==="why")listEd(LISTS.why);
   if(s==="dep")depSheet();
@@ -1955,13 +1957,73 @@ function waaSheet(){var pl=waPlan(),A=C.addons&&C.addons.waauto||{n:"Recordatori
     db.doc("biz/"+BID).set({waLive:v},{merge:true}).then(function(){if(B.slug)db.doc("pub/"+B.slug).update({waC:waPub(B)}).catch(function(){})},function(){})}
   function load(){waCall("/wa/uso").then(function(j){U0=j||null;draw();live()},function(){U0=null;draw()})}
   sheet(head+'<div id="waaBox"></div>',function(){draw();load()})}
-/* ---------- Asistente con IA (límite diario por plan; corre en el servidor de Citaly) ---------- */
-var IA_MAX={turbo:5,nitro:30};
+/* ---------- Asistente con IA (30 nov): chat que hace cosas. Todo el chat vive en app/ia.js, que se baja SOLO la primera vez que se
+   abre el asistente (no suma nada al abrir la app). Aquí queda lo poco que la Agenda necesita sin gastar IA ni leer Firestore:
+   topes por plan, preferencias, el acceso «Pedile algo a tu asistente», la tarjeta «Tu asistente» y las horas libres (que también usa el chat).
+   Con C.iaUrl vacío, con el modo «Solo cuando lo busque», con el Worker viejo o si ia.js no carga, la Agenda queda como antes. ---------- */
+var IA_MAX={prueba:40,arranque:5,turbo:40,nitro:150};   /* pedidos por día; el Worker manda (IA_LIM), esto es para mostrarlos */
+function iaLim(){return SUB&&SUB.status==="trial"?IA_MAX.prueba:(IA_MAX[tier()]||0)}
+/* preferencias: de fábrica «Siempre a mano»; localStorage["citaly_ia"] y biz.iaUi (este manda: es el mismo en todos los aparatos) */
+function iaPref(){var o={modo:"mano",avisos:true,voz:true};try{var l=JSON.parse(localStorage.getItem("citaly_ia")||"null");if(l&&typeof l==="object")Object.assign(o,l)}catch(e){}if(B&&B.iaUi&&typeof B.iaUi==="object")Object.assign(o,B.iaUi);return o}
+var IA_JS=null,IA_MAL=false;
+function iaViejo(){try{return sessionStorage.getItem("citaly_ia_viejo")==="1"}catch(e){return false}}
+function iaMano(){return !!C.iaUrl&&!IA_MAL&&!iaViejo()&&iaPref().modo!=="busca"}
+function iaLoad(){if(window.IA)return Promise.resolve(window.IA);if(IA_JS)return IA_JS;
+  IA_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="ia.js?v=2";x.onload=function(){if(window.IA)ok(window.IA);else ko()};x.onerror=function(){x.remove();ko()};document.body.appendChild(x)});
+  IA_JS.catch(function(){IA_JS=null;IA_MAL=true;renderSoon()});return IA_JS}
+function iaOpen(q){if(!C.iaUrl||iaViejo()){iaSheet();return}iaLoad().then(function(I){I.open(q)},function(){iaSheet()})}
+function iaAjuste(){if(!C.iaUrl){iaSheet();return}iaLoad().then(function(I){I.ajuste()},function(){iaSheet()})}
+Array.prototype.forEach.call(document.querySelectorAll("[data-ia]"),function(b){b.onclick=function(){iaOpen()}});
+$("iaPill").onclick=function(){iaOpen()};
+/* el acceso de abajo (celular), el botón ✨ de arriba y el de la barra lateral: con «Solo cuando lo busque» no salen */
+function iaAcc(){var on=VIEW==="agenda"&&iaMano(),busca=!!C.iaUrl&&iaPref().modo==="busca",p=$("iaPill"),t=$("aiTop"),sb=document.querySelector("nav.tabs .sbtn.ai");
+  if(p&&p.hidden===on)p.hidden=!on;$("main").classList.toggle("iaOn",on);if(t&&t.hidden!==busca)t.hidden=busca;if(sb&&sb.hidden!==busca)sb.hidden=busca}
+/* Horas en que puede EMPEZAR una cita de `dur` minutos el día `day`, con las reglas de la página de reservas (r/: horas exactas o cada X
+   minutos, descanso, última reserva, cierre del día) pero sin la anticipación mínima (el dueño agenda cuando quiera) y sin horas ya pasadas. */
+function iaCands(day,dur){var h=(B.hours||[])[pd(day).getDay()],ci=(B.cierre||{})[day],t=ymd(new Date());if(!h||!h.on||ci===0||day<t)return [];
+  var a=tm(h.a),z=tm(h.b),L=B.last?tm(B.last):1e9,f=(Array.isArray(B.fixed)?B.fixed:[]).filter(function(x){return /^\d{2}:\d{2}$/.test(x)}).map(tm).sort(function(x,y){return x-y}),r=[];
+  if(f.length)f.forEach(function(m){if(m>=a&&m<z&&m<=L&&r.indexOf(m)<0)r.push(m)});
+  else{var sg=[[a,z]],bk=B.brk;if(bk&&bk.a&&bk.b){var x=tm(bk.a),y=tm(bk.b);if(y>x){if(x>a&&x<z)sg=y<z?[[a,x],[y,z]]:[[a,x]];else if(x<=a&&y>a)sg=y<z?[[y,z]]:[]}}
+    var sp=[30,60,90,120].indexOf(+B.slot)>=0?+B.slot:30;sg.forEach(function(g){for(var m=g[0];m+dur<=g[1];m+=sp){if(m>L)break;r.push(m)}})}
+  if(ci!=null)r=r.filter(function(m){return m+dur<=ci*60});
+  if(day===t){var n=new Date(),nm=n.getHours()*60+n.getMinutes();r=r.filter(function(m){return m>nm})}return r}
+/* ¿Choca una cita de `dur` minutos a la hora m? Igual que reservas: cada cita ocupa bloques de 30 min; sin «Elegir con quién» caben tantas
+   como cupos (lanesPub); con la función, hace falta UNA persona libre todo el rato (o la pedida, o: o.k) y las citas sin persona le quitan
+   un espacio a la hora (unBusy/capOk de r/). o.sin = cita que no cuenta (la que se mueve); o.sv = servicios (quién puede hacerlos). */
+function iaChoca(day,m,dur,o){o=o||{};var L=dayJobs(day).filter(function(j){return active(j)&&j._id!==o.sin}),PR=prosOn(),dw=pd(day).getDay(),bl=[];
+  function en(x){return L.filter(function(j){var s=tm(j.time),e=s+Math.ceil((+j.dur||60)/30)*30;return x<e&&x+30>s})}
+  for(var q=0;q<dur;q+=30)bl.push(en(m+q));
+  if(!PR.length){var n=lanesPub(B);return bl.some(function(J){return J.length>=n})}
+  var act={};PR.forEach(function(p){act[p.k]=1});
+  if(bl.some(function(J){var un=J.filter(function(j){return !act[wkOf(j)]}).length,lib=PR.filter(function(p){return C.proWorks(p,dw)&&!J.some(function(j){return wkOf(j)===p.k})}).length;return lib-un<1}))return true;
+  var P2=PR.filter(function(p){return (o.k==null||o.k<0||p.k===o.k)&&C.proWorks(p,dw)&&C.proCan(p,o.sv||[])});
+  return !P2.some(function(p){return bl.every(function(J){return !J.some(function(j){return wkOf(j)===p.k})})})}
+function iaLibres(day,dur,o){return iaCands(day,dur).filter(function(m){return !iaChoca(day,m,dur,o)}).map(hm)}
+/* Tarjeta «Tu asistente» en la Agenda: UN aviso calculado aquí (nada de IA ni de Firestore). Se calcula una vez por cambio de citas o de
+   negocio y por hora (IAC), y solo se vuelve a pintar si cambió. Sin aviso útil, en «Primeros pasos» o con «Ahora no» (ese día), no sale. */
+var IAC={h:null};
+function iaNoHoy(){try{return localStorage.getItem("citaly_ia_no")===ymd(new Date())}catch(e){return false}}
+function iaAviso(){var t=ymd(new Date()),k=t+"|"+new Date().getHours();if(IAC.J===JOBS&&IAC.B===B&&IAC.k===k)return IAC.a;IAC.J=JOBS;IAC.B=B;IAC.k=k;
+  var m=addD(t,1),a=null,pc=dayJobs(m).filter(function(j){return j.st==="Por confirmar"}).length;
+  if(pc)a={t:"Mañana tenés "+(pc===1?"una cita sin confirmar.":pc+" citas sin confirmar."),s:"Te preparo los mensajes de WhatsApp para confirmarlas.",b:"Preparar mensajes",q:"Preparame los mensajes de WhatsApp para confirmar las citas de mañana que están por confirmar."};
+  else{var ds=(B.services||[]).map(function(s){return +s.d||0}).filter(function(x){return x>0}),L=iaLibres(m,ds.length?Math.min.apply(null,ds):60),hoy=pd(t).getTime(),od=0;
+    if(L.length)clients().forEach(function(c){if(c.tel&&!c.next&&c.lastDone&&(hoy-pd(c.lastDone).getTime())/864e5>=60)od++});
+    var la=function(x){return (Math.floor(tm(x)/60)%12===1?"la ":"las ")+h12(x)};
+    if(L.length&&od)a={t:L.length<=3?"Mañana tenés libre"+(L.length>1?"s ":" ")+L.map(la).join(", ").replace(/, ([^,]*)$/," y $1")+".":"Mañana tenés varias horas libres, desde "+la(L[0])+".",
+      s:(od===1?"Hay un cliente que no viene":"Hay "+od+" clientes que no vienen")+" hace más de 2 meses. ¿Les escribimos para llenar esos espacios?",b:"Ver a quién escribirle",q:"¿A quién le escribo para llenar mañana?"}}
+  IAC.a=a;return a}
+function iaCard(){var el=$("iaCard");if(!el)return;var a=iaMano()&&iaPref().avisos!==false&&!$("onb").innerHTML&&!iaNoHoy()?iaAviso():null,
+  h=a?'<div class="iaC" role="region" aria-label="Tu asistente"><div class="iaCh"><span aria-hidden="true">✨</span>Tu asistente</div><b class="iaCt">'+esc(a.t)+'</b><p class="iaCs">'+esc(a.s)+'</p><div class="iaCa"><button type="button" class="btn" data-iac="go">'+esc(a.b)+'</button><button type="button" class="btn alt" data-iac="no">Ahora no</button></div></div>':"";
+  if(IAC.h===h)return;IAC.h=h;el.innerHTML=h;if(!a)return;
+  el.querySelector('[data-iac="go"]').onclick=function(){iaOpen(a.q)};
+  el.querySelector('[data-iac="no"]').onclick=function(){try{localStorage.setItem("citaly_ia_no",ymd(new Date()))}catch(e){}iaCard()}}
+/* ---------- Asistente con IA de antes (menú de 5 opciones; modos desc, faq, resp, libre). Sigue siendo el de «Armar mi página con IA»,
+   «Mejorar mi portada» y «Crear preguntas frecuentes», y es al que se cae si el Worker todavía es el viejo o si app/ia.js no carga. ---------- */
 function iaSheet(auto){
   if(!C.iaUrl){sheet('<div style="text-align:center"><div style="font-size:48px">✨</div><h2>Asistente con IA</h2><p class="mute">Se activa muy pronto. Te va a escribir los textos de tu página y las respuestas a tus clientes.</p></div>');return}
   var left=null,mode="",busy=false;
   function ctx(){return {name:B.name,type:(C.types[B.type]||{}).n||"",services:(B.services||[]).map(function(x){return x.n})}}
-  function lim2(){return SUB&&SUB.status==="trial"?10:(IA_MAX[tier()]||0)}
+  function lim2(){return iaLim()}
   function home(){$("iaB").innerHTML='<p class="mute small" style="margin-top:-4px">Hoy te quedan <b>'+(left==null?lim2():left)+'</b> usos. Se renuevan cada día.</p>'
     +'<button class="set" data-m="all" style="border:1.5px solid var(--acc);border-radius:14px;padding:12px;margin-bottom:6px"><span class="ic">🚀</span><span class="m"><b>Armar mi página completa</b><span>Frase, descripción y preguntas frecuentes en un toque</span></span>›</button>'
     +'<button class="set" data-m="desc"><span class="ic">✍️</span><span class="m"><b>Mejorar mi portada</b><span>Frase y descripción de tu página web</span></span>›</button>'
@@ -2003,7 +2065,7 @@ function iaSheet(auto){
     if($("iaAp"))$("iaAp").onclick=function(){$("iaAp").disabled=true;
       if(mode==="desc")saveBiz({tagline:String(o.tagline||"").slice(0,80),blurb:String(o.blurb||"").slice(0,300)}).then(function(){closeSheet();toast("Portada actualizada ✓")});
       else{var w=Object.assign({},B.web||{}),cur=(w.faqs||[]).slice();o.forEach(function(x){if(cur.length<lim("faq"))cur.push({q:String(x.q).slice(0,120),a:String(x.a).slice(0,400)})});w.faqs=cur;saveBiz({web:w}).then(function(){closeSheet();toast("Preguntas agregadas ✓")})}}}
-  sheet('<h2>✨ Asistente con IA</h2><div id="iaB"></div>',function(){home();if(auto==="all")runAll()})}
+  sheet('<h2>✨ Asistente con IA</h2><div id="iaB"></div>',function(){home();if(auto==="all")runAll();else if(auto==="desc"||auto==="faq"){mode=auto;run("")}})}
 /* ---------- Estilos de la página web y de reservas ---------- */
 var ESTILOS=[
   {k:"glass",n:"Premium oscuro",d:"El de GlassStudioCR: fondo oscuro y letras que resaltan.",bg:"#07161f",ink:"#eaf6f5",ac:null},
@@ -2151,10 +2213,12 @@ function svcSheet(){var L=(B.services||[]).map(function(s){return Object.assign(
       box.onclick=function(e){if(e.target.closest("[data-icup]")){$("icF").click();return}var pb=e.target.closest("[data-pk]");if(pb){OPK=OPK===+pb.dataset.pk?-1:+pb.dataset.pk;box.innerHTML=rows();return}var ic=e.target.closest("[data-ic]");if(ic&&OPK>=0){L[OPK].ic=ic.dataset.ic;OPK=-1;box.innerHTML=rows();return}var b=e.target.closest("[data-rm]");if(!b)return;OPK=-1;L.splice(+b.dataset.rm,1);box.innerHTML=rows()};
       $("icF").onchange=function(){var f=this.files[0];this.value="";if(!f||OPK<0)return;iconFromFile(f).then(function(u){L[OPK].ic=u;OPK=-1;box.innerHTML=rows()}).catch(function(){toast("No pude leer esa imagen")})};
       $("svA").onclick=function(){L.push({id:"s"+Date.now(),n:"",p:"",d:60,ic:"✨"});box.innerHTML=rows();var ins=box.querySelectorAll('[data-k="n"]');ins[ins.length-1].focus()};
-      $("svS").onclick=function(){var out=L.filter(function(s){return String(s.n).trim()}).map(function(s,i){var o={id:s.id||"s"+i,n:String(s.n).trim().slice(0,80),p:Math.max(0,+s.p||0),d:+s.d||60,ic:(String(s.ic||"").indexOf("data:image/")===0&&String(s.ic).length<90000)?String(s.ic):String(s.ic||"").slice(0,20)};if(s.vx)o.vx=true;var vp=C.vpClean(s,B.veh||[]);if(vp)o.vp=vp;if(s.hot)o.hot=true;if(String(s.g||"").trim())o.g=String(s.g).trim().slice(0,30);if(+s.re>0)o.re=+s.re;return o});
+      $("svS").onclick=function(){var out=svcClean(L);
         if(!out.length){$("svE").textContent="Agrega al menos un servicio.";return}
         var mx=C.plans[tier()].svcMax,had=(B.services||[]).length;if(out.length>mx&&out.length>had){closeSheet();setTimeout(function(){sheet('<div style="text-align:center"><div style="font-size:44px">⚡</div><h2>Tu plan permite '+mx+' servicios</h2><p class="mute">'+(tier()==="arranque"?'Con Turbo tenés hasta '+C.plans.turbo.svcMax+' servicios, página web completa y más.':'Con Nitro tenés hasta '+C.plans.nitro.svcMax+' servicios.')+'</p></div><button class="btn" id="upGo">Ver planes</button>',function(){$("upGo").onclick=function(){closeSheet();setTimeout(planSheet,250)}})},250);return}saveBiz({services:out}).then(function(){closeSheet();toast("Servicios guardados ✓")})}})}
 
+/* Lista de servicios tal como se guarda (Servicios y precios y el asistente guardan con esta misma limpieza) */
+function svcClean(L){return L.filter(function(s){return String(s.n).trim()}).map(function(s,i){var o={id:s.id||"s"+i,n:String(s.n).trim().slice(0,80),p:Math.max(0,+s.p||0),d:+s.d||60,ic:(String(s.ic||"").indexOf("data:image/")===0&&String(s.ic).length<90000)?String(s.ic):String(s.ic||"").slice(0,20)};if(s.vx)o.vx=true;var vp=C.vpClean(s,B.veh||[]);if(vp)o.vp=vp;if(s.hot)o.hot=true;if(String(s.g||"").trim())o.g=String(s.g).trim().slice(0,30);if(+s.re>0)o.re=+s.re;return o})}
 function vehSheet(){var L=(B.veh||[]).map(function(o){return {n:o.n,x:+o.x||0,o:o.n}});
   function rows(){return L.map(function(v,i){return '<div class="svcrow" style="grid-template-columns:1fr 112px 38px"><input data-i="'+i+'" data-k="n" value="'+esc(v.n)+'" maxlength="40" placeholder="Ej: Pick-up"><input type="number" inputmode="numeric" data-i="'+i+'" data-k="x" value="'+(v.x||"")+'" placeholder="₡ extra"><button class="ib" data-rm="'+i+'" aria-label="Quitar">✕</button></div>'}).join("")}
   var ex=Math.max.apply(null,[0].concat(L.map(function(v){return v.x})));
@@ -2236,7 +2300,7 @@ function zCatalog(){return [
 /* En la app de Play Store no se muestran instrucciones de pago (política de pagos de Google Play) */
 var PLAY=(function(){try{if(/[?&]twa=1/.test(location.search)||document.referrer.indexOf("android-app://")===0)localStorage.setItem("citaly_play","1");return localStorage.getItem("citaly_play")==="1"}catch(e){return /[?&]twa=1/.test(location.search)}})();
 /* ---------- PLANES ---------- */
-var TIERS=["arranque","turbo","nitro"],FEAT={ia:"turbo",team:"turbo",stp:"turbo",why:"turbo",dep:"turbo",renov:"turbo",dom:"turbo",ref:"turbo",gastos:"turbo",cierre:"turbo",cupos:"turbo",quien:"turbo",insumos:"nitro"},
+var TIERS=["arranque","turbo","nitro"],FEAT={team:"turbo",stp:"turbo",why:"turbo",dep:"turbo",renov:"turbo",dom:"turbo",ref:"turbo",gastos:"turbo",cierre:"turbo",cupos:"turbo",quien:"turbo",insumos:"nitro"},
   LIMS={fot:[3,8,12],rev:[3,8,12],faq:[3,8,12],vid:[6,12,24]},EST_MIN={"":"arranque",glass:"turbo",fresco:"turbo",atrevido:"nitro",elegante:"nitro"};
 function lim(k){if(k==="vid"&&SUB&&SUB.status==="trial")return 6;return (LIMS[k]||[99,99,99])[TIERS.indexOf(tier())]}
 function estOk(e){return TIERS.indexOf(tier())>=TIERS.indexOf(EST_MIN[e||""]||"arranque")}
@@ -2335,7 +2399,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 
 /* ===== Buscador y atajos ===== */
 (function(){
-  var AL=window.SET_AL={nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",waa:"whatsapp recordatorios recordatorio automaticos confirmacion confirmar mensajes clientes citas faltan no llegan dia antes",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente textos redactar",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
+  var AL=window.SET_AL={nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",waa:"whatsapp recordatorios recordatorio automaticos confirmacion confirmar mensajes clientes citas faltan no llegan dia antes",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente ia chat ayudante pedir agendar dictar voz textos redactar recuerda notas",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
   var el=$("srch"),inp=$("srI"),list=$("srL"),items=[],cur=0,shown=[];
   function norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
   function build(){items=[];

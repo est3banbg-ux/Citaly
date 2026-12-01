@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, html_mal, abierta, texto_hoja
 
 CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf waa rev faq plan nov welcome quien unit".split()
-TURBO = {"dom", "ref", "ia", "stp", "why", "dep", "quien"}   # FEAT en app/index.html
+TURBO = {"dom", "ref", "stp", "why", "dep", "quien"}   # FEAT en app/index.html (el asistente con IA viene en todos los planes desde el 30 nov: Arranque 5 al día)
 
 with Banco() as b:
     datos0, usuario = negocio()
