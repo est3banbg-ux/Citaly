@@ -490,7 +490,7 @@ function fichaH(x){var V=PROPON[x.n]||{},h='<div class="iaFi" data-fid="'+esc(x.
   else{var ok=x.st==="ok",lb=ok?V.ok:x.st==="no"?"Cancelada por vos":x.st==="cambio"?"Sin confirmar: pediste otra cosa":x.st==="vieja"?"Esta ficha es de antes: ya no se puede confirmar. Pedímelo otra vez si todavía lo querés.":x.st==="deshecha"?"Deshecha: la cita se borró":"No se hizo: "+(x.msg||"");
     h+='<div class="iaSt'+(ok?" ok":x.st==="err"?" err":"")+'">'+(ok?ICO.ok:x.st==="err"?ICO.x:"")+'<span>'+esc(lb)+'</span></div>';
     /* el aviso por WhatsApp que el botón manual habría abierto (Confirmar o Rechazar), con el mismo mensaje y la cita como está ahora */
-    var wj=ok&&x.wa?jobAhora(x.wa.id):null;if(wj&&telN(wj.tel).length>=8)h+='<a class="btn wa" data-fw="1" target="_blank" rel="noopener" href="'+esc(waUrl(wj.tel,msgFor(x.wa.k,wj)))+'">'+(x.wa.ok?"Abrir WhatsApp otra vez":"Avisarle por WhatsApp")+'</a>';
+    var wj=ok&&x.wa?jobAhora(x.wa.id):null;if(wj&&wj.st===(x.wa.k==="conf"?"Confirmada":"Cancelada")&&telN(wj.tel).length>=8)h+='<a class="btn wa" data-fw="1" target="_blank" rel="noopener" href="'+esc(waUrl(wj.tel,msgFor(x.wa.k,wj)))+'">'+(x.wa.ok?"Abrir WhatsApp otra vez":"Avisarle por WhatsApp")+'</a>';
     if(ok&&undoJob(x))h+='<button type="button" class="link iaNo" data-f="undo"'+off+'>Deshacer</button>'}
   return h+'</div>'}
 function waH(x,i){var t=telDe(x),u=t.length>=8?waUrl(t,x.msg):"";

@@ -1,4 +1,4 @@
-"""Asistente con IA: lo que encontró la segunda revisión (1 dic). Pendiente = error conocido sin arreglar (correr.py no lo corre).
+"""Asistente con IA: lo que encontró la segunda revisión (1 dic). P1 ya se arregló el 1 dic (el botón solo sale si la cita sigue en el estado que dejó la ficha); P2 sigue pendiente (menor). Pendiente = error conocido sin arreglar (correr.py no lo corre).
 P1. «Avisarle por WhatsApp» de una ficha de estado ya guardada sigue saliendo aunque la cita haya cambiado después:
     se canceló (mensaje de «Rechazar»: «no vamos a poder atenderte»), luego el dueño la volvió a confirmar, y el botón
     sigue ahí con el mensaje de rechazo armado con la cita como está ahora. Debería salir solo si la cita sigue en el estado
