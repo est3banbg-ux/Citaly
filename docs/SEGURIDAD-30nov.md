@@ -21,6 +21,7 @@ Claude pasa la rama `seguridad-30nov` a `main`. En 1 minuto queda en citalyapp.c
 - Abrí tu página de prueba y su página de reservas: se ven y funcionan como siempre.
 - Abrí la app con tu cuenta: entra normal.
 - Abrí el admin: entra normal.
+- **Importante:** si tenés el admin abierto en otra compu o en el celular, cerralo y volvelo a abrir (o recargá la página). Un admin viejo abierto no escribe el estado público al registrar un pago o pausar.
 
 **Si algo sale mal:** decile a Claude que deshaga el paso 1 (vuelve `main` como estaba). Todavía no se ha tocado nada más.
 
@@ -94,6 +95,8 @@ Estas sí cierran: la mensualidad queda privada, las citas solo traen lo de la p
 ## Si después un cliente dice «mi página dice cerrado y ya pagué»
 1. Admin → Más → Enlaces → **Revisar estado público**. Si sale en «por arreglar», tocá **Sincronizar estado público**.
 2. Si el dueño abre su app, también se arregla solo.
+
+**Ojo:** si alguna vez cambiás una mensualidad a mano en la consola de Firebase (sin usar el admin), después tocá **Sincronizar estado público**. Los cambios hechos desde el admin, la app o el pago con tarjeta ya lo hacen solos.
 
 ## Volver TODO atrás (si hiciera falta)
 El orden es al revés y es importante:
