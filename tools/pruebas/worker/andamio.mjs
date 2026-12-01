@@ -1,6 +1,7 @@
-/* PENDIENTE (revisión 30 nov): dos conversaciones del MISMO negocio a la vez (dueño y alguien del equipo, o dos aparatos) cobran
-   un pedido por CADA vuelta, porque ia/{negocio}_{día} solo recuerda el último turn. El contrato dice «solo la primera llamada de un turn
-   cuenta como uso». Falla hoy; tiene que pasar cuando el Worker recuerde las vueltas por turn (p. ej. un mapa con los últimos turns). */
+/* Andamio compartido de las pruebas del asistente con IA (POST /ia): carga el worker.js REAL en Node y le pone internet falso
+   (Firestore, llaves de Google, Anthropic y Resend en memoria) y reloj falso. No llama a nada de verdad.
+   Lo usan asistente_chat.mjs, asistente_arreglos.mjs y valida_pedidos.mjs.
+   El estado que cambian las pruebas vive en S (S.AHORA = reloj, S.DB = Firestore falso, S.LOG = llamadas, S.META = cómo responde el internet falso). */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,35 +9,39 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
-async function cargar(texto, cual) { const f = path.join(os.tmpdir(), `citaly-worker-${cual}-${process.pid}.mjs`); fs.writeFileSync(f, texto); const m = (await import(pathToFileURL(f).href)).default; fs.unlinkSync(f); return m; }
-const W = await cargar(fs.readFileSync(process.env.CITALY_WORKER || path.join(aqui, "..", "..", "..", "webhook", "worker.js"), "utf8"), "nuevo"); // CITALY_WORKER: probar otra copia (p. ej. una con un error a propósito)
-let W0 = null; // el worker.js del último commit, para comparar los modos de antes
-try { W0 = await cargar(execFileSync("git", ["show", "HEAD:webhook/worker.js"], { cwd: aqui, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }), "head"); } catch (e) {}
+async function cargar(texto, cual) { const f = path.join(os.tmpdir(), `citaly-worker-${cual}-${process.pid}-${Math.random().toString(36).slice(2)}.mjs`); fs.writeFileSync(f, texto); const m = (await import(pathToFileURL(f).href)).default; fs.unlinkSync(f); return m; }
+// CITALY_WORKER: probar otra copia (p. ej. una con un error a propósito)
+export const W = await cargar(fs.readFileSync(process.env.CITALY_WORKER || path.join(aqui, "..", "..", "..", "webhook", "worker.js"), "utf8"), "nuevo");
+/* El worker.js de un commit (para comparar). null si ese commit no está en el clon. */
+export async function workerDe(commit) {
+  try { return await cargar(execFileSync("git", ["show", commit + ":webhook/worker.js"], { cwd: aqui, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }), "c" + commit); } catch (e) { return null; }
+}
+
+/* ---------- estado ---------- */
+export const S = { AHORA: Date.now(), DB: new Map(), LOG: [], META: null };
 
 /* ---------- reloj falso ---------- */
-const realNow = Date.now.bind(Date);
-let AHORA = realNow();
-Date.now = () => AHORA;
-const cr = (iso) => Date.parse(iso + "-06:00");
-const dia = (ms) => new Date(ms - 6 * 3600e3).toISOString().slice(0, 10);
+Date.now = () => S.AHORA;
+export const cr = (iso) => Date.parse(iso + "-06:00");
+export const dia = (ms) => new Date(ms - 6 * 3600e3).toISOString().slice(0, 10);
 
 /* ---------- llaves ---------- */
-const P = "citaly-prueba";
+export const P = "citaly-prueba";
 const gen = () => crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
 const b64 = (buf) => Buffer.from(buf).toString("base64");
 const b64u = (x) => Buffer.from(x).toString("base64url");
-const svc = await gen(), idk = await gen(), otra = await gen();
+const svc = await gen(), idk = await gen();
+export const otra = await gen(); // llave que NO es de Google
 const PEM = "-----BEGIN PRIVATE KEY-----\n" + b64(await crypto.subtle.exportKey("pkcs8", svc.privateKey)) + "\n-----END PRIVATE KEY-----\n";
 const JWK = { ...(await crypto.subtle.exportKey("jwk", idk.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
-async function idToken(uid, email = uid + "@prueba.com", verificado = true, llave = idk.privateKey) {
-  const now = Math.floor(AHORA / 1000), h = b64u(JSON.stringify({ alg: "RS256", kid: "k1", typ: "JWT" }));
+export async function idToken(uid, email = uid + "@prueba.com", verificado = true, llave = idk.privateKey) {
+  const now = Math.floor(S.AHORA / 1000), h = b64u(JSON.stringify({ alg: "RS256", kid: "k1", typ: "JWT" }));
   const p = b64u(JSON.stringify({ aud: P, iss: "https://securetoken.google.com/" + P, sub: uid, iat: now - 10, exp: now + 3000, email, email_verified: verificado }));
   return h + "." + p + "." + b64u(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", llave, new TextEncoder().encode(h + "." + p)));
 }
-const ENV0 = { FB_PROJECT: P, FB_CLIENT_EMAIL: "svc@prueba", FB_PRIVATE_KEY: PEM, ANTHROPIC_API_KEY: "sk-prueba", RESEND_KEY: "re-prueba", ADMIN_EMAIL: "admin@prueba.com" };
+export const ENV0 = { FB_PROJECT: P, FB_CLIENT_EMAIL: "svc@prueba", FB_PRIVATE_KEY: PEM, ANTHROPIC_API_KEY: "sk-prueba", RESEND_KEY: "re-prueba", ADMIN_EMAIL: "admin@prueba.com" };
 
 /* ---------- internet falso ---------- */
-let DB, LOG, META;
 const BASE = `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/documents`;
 const NAME = `projects/${P}/databases/(default)/documents/`;
 const fv = (x) => x === null || x === undefined ? { nullValue: null } : typeof x === "string" ? { stringValue: x } : typeof x === "boolean" ? { booleanValue: x } : typeof x === "number" ? { integerValue: String(Math.round(x)) }
@@ -45,19 +50,19 @@ const ff = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fv(v)
 const uv = (v) => !v ? undefined : "stringValue" in v ? v.stringValue : "integerValue" in v ? Number(v.integerValue) : "booleanValue" in v ? v.booleanValue : "timestampValue" in v ? Date.parse(v.timestampValue)
   : "mapValue" in v ? uf(v.mapValue.fields) : "arrayValue" in v ? (v.arrayValue.values || []).map(uv) : null;
 const uf = (f) => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, uv(v)]));
-const put = (p, o) => DB.set(p, ff(o));
-const doc = (p) => (DB.has(p) ? uf(DB.get(p)) : null);
+export const put = (p, o) => S.DB.set(p, ff(o));
+export const doc = (p) => (S.DB.has(p) ? uf(S.DB.get(p)) : null);
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 let VER = 0; const UT = new Map(); // «updateTime»: cambia en CADA escritura (como Firestore real), aunque el contenido quede igual
 const toca = (p) => UT.set(p, "t" + ++VER);
 const ut = (p) => UT.get(p) || "t0";
 
 /* Respuesta de Claude por defecto: un texto */
-const RESP = (extra = {}) => ({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text: "Hola, ¿en qué te ayudo?" }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 }, ...extra });
+export const RESP = (extra = {}) => ({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text: "Hola, ¿en qué te ayudo?" }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 }, ...extra });
 
 async function falso(url, init = {}) {
-  url = String(url); const m = (init.method || "GET").toUpperCase(), body = init.body ? String(init.body) : "";
-  LOG.push({ m, url, body });
+  url = String(url); const m = (init.method || "GET").toUpperCase(), body = init.body ? String(init.body) : "", META = S.META, DB = S.DB;
+  S.LOG.push({ m, url, body });
   if (META.romper && META.romper(url, m, body)) throw new Error("falla de red provocada");
   if (META.lat) await new Promise((r) => setTimeout(r, 1 + Math.random() * META.lat));
   if (url.startsWith("https://oauth2.googleapis.com/token")) return J({ access_token: "tk" });
@@ -104,34 +109,26 @@ async function falso(url, init = {}) {
 globalThis.fetch = falso;
 
 /* ---------- ayudas ---------- */
-function limpio() { DB = new Map(); UT.clear(); LOG = []; META = { ia: [], mail: [], iaResp: RESP(), iaFalla: 0, romper: null, lat: 0 }; }
-const post = (o, env = ENV0, w = W) => w.fetch(new Request("https://w.prueba/ia", { method: "POST", headers: { origin: "https://citalyapp.com", "content-type": "application/json" }, body: typeof o === "string" ? o : JSON.stringify(o) }), env);
-const pedir = async (o, env, w) => { const r = await post(o, env, w); return { st: r.status, j: await r.json() }; };
-function negocio(bid, sub = {}) {
+export function limpio() { S.DB = new Map(); UT.clear(); S.LOG = []; S.META = { ia: [], mail: [], iaResp: RESP(), iaFalla: 0, romper: null, lat: 0 }; }
+limpio();
+export const post = (o, env = ENV0, w = W) => w.fetch(new Request("https://w.prueba/ia", { method: "POST", headers: { origin: "https://citalyapp.com", "content-type": "application/json" }, body: typeof o === "string" ? o : JSON.stringify(o) }), env);
+export const pedir = async (o, env, w) => { const r = await post(o, env, w); return { st: r.status, j: await r.json() }; };
+export function negocio(bid, sub = {}) {
   put("biz/" + bid, { name: "Car Keyss Detailing", slug: "car-keyss", country: "CR" });
-  put("subs/" + bid, { plan: "mensual", tier: "nitro", status: "active", until: new Date(AHORA + 20 * 864e5), ...sub });
+  put("subs/" + bid, { plan: "mensual", tier: "nitro", status: "active", until: new Date(S.AHORA + 20 * 864e5), ...sub });
 }
-const PRUEBA = { plan: "trial", status: "trial", tier: null };
-let TK = {}; const tok = async (uid, ...r) => (TK[uid + AHORA + JSON.stringify(r)] ||= await idToken(uid, ...r)); // un token por hora del reloj falso (vencen)
-let NT = 0; const turno = () => "turno_" + String(++NT).padStart(12, "0");
-const CTX = { name: "Car Keyss Detailing", type: "detailing", hoy: "2026-12-01", hora: "14:05", dia: "martes", ficha: "Servicios: Lavado completo ₡8.000 (60 min)\nPantallas: ajustes.horario, agenda", notas: ["Prefiere citas en la mañana"] };
-const chat = async (uid, o = {}) => ({ idToken: await tok(uid), mode: "chat", turn: o.turn || turno(), messages: o.messages || [{ role: "user", content: "¿Qué tengo mañana?" }], ctx: "ctx" in o ? o.ctx : CTX, ...(o.extra || {}) });
-const usoDia = (bid) => doc(`ia/${bid}_${dia(AHORA)}`) || {};
-const mes = () => doc(`ia/_mes_${dia(AHORA).slice(0, 7)}`) || {};
-const llamadasIA = () => LOG.filter((l) => l.url === "https://api.anthropic.com/v1/messages").length;
-let mal = 0, n = 0;
-function ok(cond, que) { n++; if (cond) console.log("  ✅ " + que); else { mal++; console.log("  ❌ " + que); } }
-const igual = (a, b, que) => ok(JSON.stringify(a) === JSON.stringify(b), que + (JSON.stringify(a) === JSON.stringify(b) ? "" : `\n       esperaba ${JSON.stringify(b)}\n       llegó    ${JSON.stringify(a)}`));
-const titulo = (t) => console.log("\n" + t);
-AHORA = cr("2026-12-01T14:05:00");
+export const PRUEBA = { plan: "trial", status: "trial", tier: null };
+const TK = {}; export const tok = async (uid, ...r) => (TK[uid + S.AHORA + JSON.stringify(r)] ||= await idToken(uid, ...r)); // un token por hora del reloj falso (vencen)
+let NT = 0; export const turno = () => "turno_" + String(++NT).padStart(12, "0");
+export const CTX = { name: "Car Keyss Detailing", type: "detailing", hoy: "2026-12-01", hora: "14:05", dia: "martes", ficha: "Servicios: Lavado completo ₡8.000 (60 min)\nPantallas: ajustes.horario, agenda", notas: ["Prefiere citas en la mañana"] };
+export const chat = async (uid, o = {}) => ({ idToken: await tok(uid), mode: "chat", turn: o.turn || turno(), messages: o.messages || [{ role: "user", content: "¿Qué tengo mañana?" }], ctx: "ctx" in o ? o.ctx : CTX, ...(o.extra || {}) });
+export const usoDia = (bid) => doc(`ia/${bid}_${dia(S.AHORA)}`) || {};
+export const mes = () => doc(`ia/_mes_${dia(S.AHORA).slice(0, 7)}`) || {};
+export const llamadasIA = () => S.LOG.filter((l) => l.url === "https://api.anthropic.com/v1/messages").length;
 
-titulo("Dos conversaciones del mismo negocio intercaladas");
-limpio(); negocio("b1", { tier: "turbo" }); put("own/equipo@prueba.com", { biz: "b1", rol: "equipo" });
-const TA = turno(), TB = turno(), tokEq = await idToken("eq1", "equipo@prueba.com", true);
-for (let i = 0; i < 3; i++) {
-  await pedir(await chat("b1", { turn: TA }));                                   // vuelta i+1 del pedido del dueño
-  await pedir(await chat("eq1", { turn: TB, extra: { idToken: tokEq } }));       // vuelta i+1 del pedido del equipo
-}
-igual(usoDia("b1").n, 2, "PENDIENTE: 2 pedidos (3 vueltas cada uno, intercaladas) cuentan 2 usos, no uno por vuelta");
-console.log("\n" + (mal ? `❌ ${mal} de ${n} revisiones fallaron` : `✅ ${n} revisiones pasaron`));
-process.exit(mal ? 1 : 0);
+/* ---------- revisiones ---------- */
+let mal = 0, n = 0;
+export function ok(cond, que) { n++; if (cond) console.log("  ✅ " + que); else { mal++; console.log("  ❌ " + que); } }
+export const igual = (a, b, que) => ok(JSON.stringify(a) === JSON.stringify(b), que + (JSON.stringify(a) === JSON.stringify(b) ? "" : `\n       esperaba ${JSON.stringify(b)}\n       llegó    ${JSON.stringify(a)}`));
+export const titulo = (t) => console.log("\n" + t);
+export function fin() { console.log("\n" + (mal ? `❌ ${mal} de ${n} revisiones fallaron` : `✅ ${n} revisiones pasaron`)); process.exit(mal ? 1 : 0); }

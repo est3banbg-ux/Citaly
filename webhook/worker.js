@@ -67,9 +67,9 @@ Dónde está cada cosa (la app tiene 4 pestañas abajo: Agenda, Clientes, Númer
 - Avisos al celular de reservas nuevas, canceladas o cambiadas: Ajustes → Avisos de reservas → Activar (en iPhone primero agregar la app a la pantalla de inicio desde Safari).
 - Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar y recordatorio el día antes con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; plan Nitro, prueba gratis o como extra): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
 - Google Calendar: Ajustes → Google Calendar → Conectar. Apariencia claro/oscuro: Ajustes → Apariencia.
-- Asistente con IA (textos y respuestas): Ajustes → Asistente con IA. Equipo: Ajustes → Equipo. Clientes: pestaña Clientes (historial, para reactivar, recordatorios). Números: ingresos, gastos, metas.
+- Asistente con IA: el botón ✨ de arriba o «Pedile algo a tu asistente» en la Agenda. Agenda y mueve citas, busca clientes, da los números y prepara mensajes de WhatsApp; no cambia nada sin que el dueño toque Confirmar. Lo que recuerda y sus opciones: Ajustes → Asistente con IA. Equipo: Ajustes → Equipo. Clientes: pestaña Clientes (historial, para reactivar, recordatorios). Números: ingresos, gastos, metas.
 - Planes: Arranque ₡4.900, Turbo ₡9.900, Nitro ₡19.900 al mes; se paga con tarjeta (Polar) o SINPE en Ajustes → Mi plan.
-- El cliente final reserva en citalyapp.com/nombre-del-negocio/reservar y puede cambiar o cancelar su cita con su link hasta 12 horas antes.`;
+- El cliente final reserva con el link de reservas del negocio (se copia en Ajustes, arriba) y puede cambiar o cancelar su cita con su link hasta 12 horas antes.`;
 function iaPrompt(mode, ctx) {
   if (mode === "ayuda") return HELP + ` El negocio que pregunta: ${ctx.name}.`;
   const info = `Negocio: ${ctx.name}${ctx.type ? " (" + ctx.type + ")" : ""}.${ctx.services.length ? " Servicios: " + ctx.services.join(", ") + "." : ""}`;
@@ -104,21 +104,27 @@ async function ia(req, env) {
   if (!s) return jr(req, { error: "plan" }, 403);
   const help = mode === "ayuda"; // la ayuda para usar Citaly es gratis en todos los planes (con su propio límite)
   if (!help && !iaVigente(s)) return jr(req, { error: "plan" }, 403);
-  const max = help ? IA_LIM.ayuda : IA_LIM[iaNivel(s)] || 0;
+  const nivel = iaNivel(s), prueba = nivel === "trial", max = help ? IA_LIM.ayuda : IA_LIM[nivel] || 0;
   if (!max) return jr(req, { error: "plan" }, 403);
-  const now = Date.now(), mes = help ? null : await iaMes(env, tk, now); // la ayuda no se frena: es poca y sin ella el dueño queda solo
+  const now = Date.now(), mes = help ? null : await iaMes(env, tk, now, prueba); // la ayuda no se frena: es poca y sin ella el dueño queda solo
   if (mes && mes.pausa) return jr(req, { error: "pausa" }, 503);
   const day = crDay(now), path = "ia/" + bid + "_" + day + (help ? "_ayuda" : "");
-  const used = +((((await get(env, tk, path)) || {}).n || {}).integerValue || 0);
-  if (used >= max) return jr(req, { error: "limite", max, left: 0 }, 429);
-  await patch(env, tk, path, { n: V(used + 1), biz: V(bid) }); // se cuenta antes de llamar a la IA
+  // se cuenta ANTES de llamar a la IA, con la misma escritura condicionada que el chat: cada llamada es un pedido de una sola vuelta
+  const p = await iaPedido(env, tk, path, bid, null, max);
+  if (p.err === "limite") return jr(req, { error: "limite", max, left: 0 }, 429);
+  if (p.err) return jr(req, { error: "ia" }, 502);
+  const used = p.n - 1;
   const c = b.ctx || {}, ctx = { name: clip(c.name, 60) || "el negocio", type: clip(c.type, 40), services: (Array.isArray(c.services) ? c.services : []).slice(0, 8).map((x) => clip(x, 40)).filter(Boolean) };
   const msg = text || (mode === "desc" ? "Mejora los textos de mi página." : "Crea las preguntas frecuentes.");
   const model = env.IA_MODEL || "claude-haiku-5-5";
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 600, system: iaPrompt(mode, ctx), messages: [{ role: "user", content: msg }] }) });
-  if (!r.ok) { await patch(env, tk, path, { n: V(used) }); return jr(req, { error: "ia" }, 502); }
-  const j = await r.json(), out = (j.content || []).map((x) => x.text || "").join("").trim();
-  await iaGasto(env, tk, path, model, j.usage, mes, now);
+  let j = null; // sin respuesta de Claude (error, sin red o respuesta rara): se devuelve el pedido
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 600, system: iaPrompt(mode, ctx), messages: [{ role: "user", content: msg }] }) });
+    if (r.ok) j = await r.json();
+  } catch (e) { j = null; }
+  if (j == null) { await iaDevolver(env, tk, path, null, p); return jr(req, { error: "ia" }, 502); }
+  const out = (Array.isArray(j.content) ? j.content : []).map((x) => (x && x.text) || "").join("").trim();
+  await iaGasto(env, tk, path, model, j.usage, mes, now, prueba);
   return jr(req, { ok: true, text: out, max, left: max - used - 1 });
 }
 
@@ -126,8 +132,9 @@ async function ia(req, env) {
    Contrato con la app: docs/ASISTENTE-IA.md. La IA propone y la app ejecuta: el Worker solo habla con Claude (no lee ni escribe citas,
    clientes ni ajustes). El texto del sistema y las herramientas los pone el Worker; de la app solo pasa lo que está en la lista blanca,
    reconstruido campo por campo. Un pedido (turn) puede dar hasta IA_VUELTAS llamadas; solo la primera cuenta como uso.
-   ia/{negocio}_{día}: n (pedidos), t (último turn), r (vueltas de ese turn), ti/to (tokens). ia/_mes_AAAA-MM: u (costo estimado en
-   millonésimas de dólar), n (llamadas), a70 (ya se avisó el 70 %). */
+   ia/{negocio}_{día}: n (pedidos), tv (vueltas de los últimos IA_TURNOS turns: [{t, r}], el más viejo primero), t y r (copia del último
+   turn tocado, para leerlo fácil en la consola), ti/to (tokens). ia/_mes_AAAA-MM: u (costo estimado del mes en millonésimas de dólar),
+   up (la parte de las pruebas gratis), n (llamadas), a70 (ya se avisó el 70 %). */
 const IA_MSGS = 24, IA_BLOQUES = 16, IA_TOTAL = 24000, IA_RES = 2500, IA_FICHA = 3000, IA_NOTAS = 10, IA_NOTA = 140, IA_ENTRADA = 4000;
 const IA_PRECIO = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-5": [2, 10] }; // USD por millón de tokens [entrada, salida]; un modelo que no está aquí se cobra como el más caro
 const IA_TURN = /^[A-Za-z0-9_-]{16,40}$/, IA_TID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -150,8 +157,8 @@ const IA_TOOLS = [
     input_schema: iaObj({ dias: { type: "integer", minimum: 7, maximum: 730, description: "Días sin venir (60 si no se indica)." } }) },
   { name: "ver_ajustes", description: "Lee el horario por día, las reglas de reserva (anticipación, días hacia adelante, horas fijas) y si atiende a domicilio.",
     input_schema: iaObj({}) },
-  { name: "proponer_cita", description: "Propone una cita nueva. La app le muestra una ficha al dueño con el botón Confirmar; el resultado dice confirmado, cancelado o error. Para un cliente que ya existe usá cliente_ref (de buscar_cliente). El teléfono va solo si es un cliente nuevo y el dueño lo escribió en el chat.",
-    input_schema: iaObj({ cliente_ref: iaS("ref del cliente (de buscar_cliente o clientes_para_reactivar)."), cliente_nombre: iaS("Nombre del cliente si es nuevo.", 80), telefono: { type: "string", pattern: "^[0-9 +()-]{6,20}$", description: "Solo si el dueño lo escribió en el chat." }, servicios: IA_SERVS, dia: IA_F, hora: IA_H, quien: iaS("Quién atiende, si el negocio usa «Elegir con quién».", 60), nota: iaS("Nota corta para la cita.", 200) }, ["servicios", "dia", "hora"]) },
+  { name: "proponer_cita", description: "Propone una cita nueva. La app le muestra una ficha al dueño con el botón Confirmar; el resultado dice confirmado, cancelado o error. Para un cliente que ya existe usá cliente_ref (de buscar_cliente). El teléfono va solo si es un cliente nuevo y el dueño lo escribió en el chat. Si los datos del negocio dicen que el precio cambia según el vehículo, poné vehiculo; si el dueño no dijo cuál, preguntale antes de proponer.",
+    input_schema: iaObj({ cliente_ref: iaS("ref del cliente (de buscar_cliente o clientes_para_reactivar)."), cliente_nombre: iaS("Nombre del cliente si es nuevo.", 80), telefono: { type: "string", pattern: "^[0-9 +()-]{6,20}$", description: "Solo si el dueño lo escribió en el chat." }, servicios: IA_SERVS, dia: IA_F, hora: IA_H, quien: iaS("Quién atiende, si el negocio usa «Elegir con quién».", 60), vehiculo: iaS("Tipo de vehículo, escrito igual que en los datos del negocio. Usalo cuando los datos del negocio digan que el precio cambia según el vehículo; si el dueño no dijo cuál, preguntale antes de proponer.", 40), nota: iaS("Nota corta para la cita.", 200) }, ["servicios", "dia", "hora"]) },
   { name: "proponer_mover_cita", description: "Propone mover una cita a otro día u hora (revisá antes horas_libres). La app muestra una ficha con Confirmar; el resultado dice confirmado, cancelado o error.",
     input_schema: iaObj({ cita_id: iaS("id de la cita (de ver_agenda)."), dia: IA_F, hora: IA_H }, ["cita_id", "dia", "hora"]) },
   { name: "proponer_estado_cita", description: "Propone cambiar el estado de una cita a Confirmada, Cancelada o No vino. «Lista» no se puede: eso lo marca el dueño desde la cita porque abre el cobro. La app muestra una ficha con Confirmar.",
@@ -173,13 +180,15 @@ Escribí en español de Costa Rica, con voseo (vos, podés, tenés), cálido y d
 
 Cómo trabajás:
 - Usá las herramientas para averiguar en vez de adivinar. Nunca inventés precios, horas libres, citas, clientes, números ni ningún dato que no salga de una herramienta o de los datos del negocio. Si no lo sabés, decilo o preguntá.
-- Para cambiar cualquier cosa (crear o mover una cita, cambiarle el estado, horas fijas, un servicio, guardar una nota) usá SIEMPRE la herramienta proponer_… o guardar_nota que corresponda. La app le muestra una ficha al dueño con el botón Confirmar. No digás «listo» ni que algo quedó hecho hasta que el resultado de la herramienta diga confirmado. Si dice cancelado, no insistás; si dice error, explicalo en una frase.
+- Para cambiar cualquier cosa (crear o mover una cita, cambiarle el estado, horas fijas, un servicio, guardar una nota) usá SIEMPRE la herramienta proponer_… o guardar_nota que corresponda. La app le muestra una ficha al dueño con el botón Confirmar. No digás «listo» ni que algo quedó hecho hasta que el resultado de la herramienta diga confirmado. Si dice «confirmado (fuera de horario)», contale al dueño en una frase que la cita quedó fuera de su horario. Si dice cancelado, no insistás; si dice error, explicalo en una frase.
+- El ÚNICO link de reservas válido es el que viene en los datos del negocio, en el renglón «Link de reservas: …». Copialo tal cual. Si no viene, no escribás ningún link ni armés uno con el nombre del negocio: decile que lo copie en Ajustes, arriba.
 - Antes de proponer o mover una cita revisá con horas_libres que la hora quepa, y usá los nombres de los servicios tal como salen en la ficha.
 - No pidás teléfonos. Para un cliente que ya existe usá su ref. Solo si es un cliente nuevo y el dueño quiere darlo, poné en proponer_cita el teléfono que él escribió.
 - Para escribirle a un cliente usá preparar_whatsapp: la app pone el número.
 - Si el dueño pregunta dónde está algo o cómo se hace, explicalo corto y usá abrir_pantalla con una de las claves de la ficha para llevarlo ahí.
 - No podés: cambiar el plan ni los cobros de Citaly, tocar el equipo ni los permisos, borrar clientes ni citas, marcar una cita como «Lista» (eso lo hace el dueño desde la cita, porque abre el cobro) ni ver otros negocios. Si te lo piden, decí en una frase que eso lo hace el dueño desde la app y, si sirve, llevalo con abrir_pantalla.
 - Si te piden algo que no tiene que ver con este negocio ni con Citaly (tareas, código, política, chistes, otros temas), respondé en una frase que solo podés ayudar con el negocio.
+- No hablés de los límites ni de las pausas del asistente: eso lo muestra la app. Nunca prometás que una pausa se quita «mañana» ni en ninguna fecha.
 - Si es un problema de cobro de Citaly, de la cuenta o un error técnico, decile que toque «Hablar con una persona» para escribirle a Esteban por WhatsApp.
 - En las herramientas usá fechas AAAA-MM-DD y horas HH:MM de 24 horas; al dueño decile las horas como 2:30 p. m.
 
@@ -302,16 +311,25 @@ function iaNivel(s) {
   const t = (s.tier || {}).stringValue || "";
   return TIERS[t] ? t : (s.plan || {}).stringValue === "mensual" ? "arranque" : "nitro";
 }
-/* Freno del mes de toda la plataforma. Si no se puede leer, no frena (el apunte no puede tumbar la respuesta). */
-async function iaMes(env, tk, now) {
-  const tope = (+env.IA_MES_USD > 0 ? +env.IA_MES_USD : 90) * 1e6;
-  try {
-    const f = await get(env, tk, "ia/_mes_" + waYm(now)), u = +(((f || {}).u || {}).integerValue || 0);
-    return { u, tope, a70: !!(f && f.a70), pausa: u >= tope };
-  } catch (e) { return { u: 0, tope, a70: false, pausa: false }; }
+/* Topes del mes en millonésimas de dólar: el de toda la plataforma (IA_MES_USD, 90 si no está) y el de las pruebas gratis
+   (IA_MES_PRUEBA_USD; si no está, el 40 % del de la plataforma). */
+function iaTopes(env) {
+  const t = +env.IA_MES_USD > 0 ? +env.IA_MES_USD : 90;
+  return { tope: Math.round(t * 1e6), topeP: Math.round((+env.IA_MES_PRUEBA_USD > 0 ? +env.IA_MES_PRUEBA_USD : t * 0.4) * 1e6) };
 }
-/* Suma tokens al día del negocio y el costo al mes (una escritura atómica). Al cruzar el 70 % del tope avisa al admin UNA vez. Nunca falla hacia afuera. */
-async function iaGasto(env, tk, path, model, usage, mes, now) {
+/* Freno del mes. Las pruebas gratis llevan su propia cuenta (up) con su sub-tope: al llegar, SOLO ellas reciben pausa, para que abrir
+   pruebas no le apague el asistente a los planes pagos; los planes pagos siguen hasta el tope total. Si no se puede leer, no frena
+   (el apunte no puede tumbar la respuesta). */
+async function iaMes(env, tk, now, prueba) {
+  const { tope, topeP } = iaTopes(env);
+  try {
+    const f = await get(env, tk, "ia/_mes_" + waYm(now)), num = (k) => +((((f || {})[k]) || {}).integerValue || 0), u = num("u"), up = num("up");
+    return { u, up, tope, topeP, a70: !!(f && f.a70), pausa: u >= tope || (!!prueba && up >= topeP) };
+  } catch (e) { return { u: 0, up: 0, tope, topeP, a70: false, pausa: false }; }
+}
+/* Suma tokens al día del negocio y el costo al mes (una escritura atómica; el de una prueba gratis también en up). Al cruzar el 70 % del
+   tope avisa al admin UNA vez. Nunca falla hacia afuera. */
+async function iaGasto(env, tk, path, model, usage, mes, now, prueba) {
   try {
     const us = usage || {}, n = (x) => Math.max(0, Math.round(+x || 0)), ti = n(us.input_tokens), cw = n(us.cache_creation_input_tokens), cr = n(us.cache_read_input_tokens), to = n(us.output_tokens);
     const pr = IA_PRECIO[model] || Object.values(IA_PRECIO).reduce((a, p) => [Math.max(a[0], p[0]), Math.max(a[1], p[1])], [0, 0]);
@@ -319,9 +337,9 @@ async function iaGasto(env, tk, path, model, usage, mes, now) {
     const inc = (k, v) => ({ fieldPath: k, increment: { integerValue: String(v) } }), ym = waYm(now);
     const c = await waCommit(env, tk, [
       { update: { name: iaDoc(env, path), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [inc("ti", ti + cw + cr), inc("to", to)] },
-      { update: { name: iaDoc(env, "ia/_mes_" + ym), fields: { at: V(now) } }, updateMask: { fieldPaths: ["at"] }, updateTransforms: [inc("u", cost), inc("n", 1)] }]);
+      { update: { name: iaDoc(env, "ia/_mes_" + ym), fields: { at: V(now) } }, updateMask: { fieldPaths: ["at"] }, updateTransforms: [inc("u", cost), inc("n", 1)].concat(prueba ? [inc("up", cost)] : []) }]);
     if (!c.ok) return;
-    const tope = mes ? mes.tope : (+env.IA_MES_USD > 0 ? +env.IA_MES_USD : 90) * 1e6, lim = Math.ceil(tope * 0.7), nu = c.n[1];
+    const tope = mes ? mes.tope : iaTopes(env).tope, lim = Math.ceil(tope * 0.7), nu = c.n[1];
     if (nu >= lim && (nu - cost < lim || (mes && !mes.a70)) && env.RESEND_KEY) await iaAviso(env, tk, ym, nu, tope, now);
   } catch (e) { console.log("ia gasto", String(e)); }
 }
@@ -334,34 +352,73 @@ async function iaAviso(env, tk, ym, nu, tope, now) {
     `<p>Este mes el asistente con IA lleva unos <b>${usd(nu)}</b> de los <b>${usd(tope)}</b> del tope (<b>IA_MES_USD</b>). Al llegar al tope, el asistente les dice a los dueños que está en pausa hasta el día 1 (la ayuda para usar la app sigue funcionando). Si es uso normal, subí <b>IA_MES_USD</b> en las variables del Worker; si no, revisá en la colección <b>ia</b> qué negocio está usando tanto.</p>`); } catch (e) { ok = false; }
   if (!ok) await waCommit(env, tk, [{ delete: lock }, { update: { name: mesDoc, fields: {} }, updateMask: { fieldPaths: ["a70"] } }]); // no salió: que lo intente la próxima llamada
 }
+/* Vueltas por turn: el documento del día recuerda los últimos IA_TURNOS turns (tv = [{t, r}], el más viejo primero; al entrar uno nuevo
+   el más viejo se bota). Así dos conversaciones del mismo negocio a la vez (dueño y equipo, o dos aparatos) no se cobran cada vuelta
+   como un pedido nuevo. Un documento de antes (solo t y r) se lee como una lista de un turn. */
+const IA_TURNOS = 4;
+function iaTurnos(f) {
+  const L = [];
+  if (f.tv) {
+    for (const x of ((f.tv.arrayValue || {}).values || [])) {
+      const m = ((x || {}).mapValue || {}).fields || {}, t = (m.t || {}).stringValue || "";
+      if (t && !L.some((o) => o.t === t)) L.push({ t, r: +((m.r || {}).integerValue || 0) });
+    }
+  } else if ((f.t || {}).stringValue) L.push({ t: f.t.stringValue, r: +((f.r || {}).integerValue || 0) });
+  return L.slice(-IA_TURNOS);
+}
+/* Campos para guardar la lista (t y r = copia del último turn tocado, para leerlo fácil en la consola) */
+function iaTurnosF(L) {
+  const u = L[L.length - 1] || { t: "", r: 0 };
+  return { tv: { arrayValue: { values: L.map((x) => ({ mapValue: { fields: { t: V(x.t), r: V(x.r) } } })) } }, t: V(u.t), r: V(u.r) };
+}
 /* Cobra el pedido o la vuelta en ia/{negocio}_{día} con UNA escritura condicionada (si alguien escribió entretanto, se lee otra vez).
-   Turn nuevo: si ya llegó al tope → limite; si no, n+1, t = turn, r = 1. Mismo turn: r+1; si pasa de IA_VUELTAS → vueltas.
+   Turn que no está en la lista: si ya llegó al tope → limite; si no, n+1 y ese turn arranca en 1 vuelta. Turn de la lista: una vuelta
+   más; si ya tenía IA_VUELTAS → vueltas. turn = null (modos de antes): un pedido de una sola vuelta, sin tocar las vueltas del chat.
    Si no se logra escribir, no se llama a Claude (nunca pasa una llamada sin contar). */
 async function iaPedido(env, tk, path, bid, turn, max) {
+  try { return await iaPedido1(env, tk, path, bid, turn, max); } catch (e) { console.log("ia pedido", String(e)); return { err: "fs" }; } // sin red hacia Firestore: no se llama a Claude
+}
+async function iaPedido1(env, tk, path, bid, turn, max) {
   for (let i = 0; i < 5; i++) {
     if (i) await new Promise((r) => setTimeout(r, 10 + Math.random() * 30 * i)); // dos llamadas del mismo negocio a la vez: esperar un poquito y leer otra vez
-    const d = await getU(env, tk, path), f = d ? d.f : {};
-    const n = +((f.n || {}).integerValue || 0), t = (f.t || {}).stringValue || "", r = +((f.r || {}).integerValue || 0), nuevo = t !== turn;
-    if (!nuevo && r >= IA_VUELTAS) return { err: "vueltas" };
-    if (nuevo && n >= max) return { err: "limite" };
-    const p = { nuevo, n: nuevo ? n + 1 : n, r: nuevo ? 1 : r + 1, prev: { t, r } };
-    const c = await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields: { n: V(p.n), t: V(turn), r: V(p.r), biz: V(bid) } }, updateMask: { fieldPaths: ["n", "t", "r", "biz"] }, currentDocument: d ? { updateTime: d.u } : { exists: false } }]);
+    const d = await getU(env, tk, path), f = d ? d.f : {}, n = +((f.n || {}).integerValue || 0);
+    let p, fields;
+    if (turn == null) {
+      if (n >= max) return { err: "limite" };
+      p = { nuevo: true, n: n + 1, r: 1 }; fields = { n: V(p.n), biz: V(bid) };
+    } else {
+      const L = iaTurnos(f), k = L.findIndex((x) => x.t === turn), nuevo = k < 0;
+      if (!nuevo && L[k].r >= IA_VUELTAS) return { err: "vueltas" };
+      if (nuevo && n >= max) return { err: "limite" };
+      const r = nuevo ? 1 : L[k].r + 1;
+      if (!nuevo) L.splice(k, 1);
+      L.push({ t: turn, r });
+      p = { nuevo, n: nuevo ? n + 1 : n, r, fuera: L.length > IA_TURNOS ? L.shift() : null }; // fuera = el turn que se botó (por si hay que devolver)
+      fields = { n: V(p.n), ...iaTurnosF(L), biz: V(bid) };
+    }
+    const c = await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields }, updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: d ? { updateTime: d.u } : { exists: false } }]);
     if (c.ok) return p;
     if (!c.dup) return { err: "fs" };
   }
   return { err: "fs" };
 }
-/* Claude falló: se devuelve el pedido (o la vuelta). Si el documento cambió entretanto, al menos se resta el pedido: puede regalar una
-   vuelta, nunca cobra de más. */
+/* Claude falló: se devuelve el pedido (o la vuelta), con escritura condicionada (si alguien escribió entretanto, se lee otra vez). Si no
+   se logra, al menos se resta el pedido: puede regalar una vuelta, nunca cobra de más. turn = null: modos de antes (solo se resta n). */
 async function iaDevolver(env, tk, path, turn, p) {
   try {
-    const d = await getU(env, tk, path);
-    if (d) {
-      const f = d.f, n = +((f.n || {}).integerValue || 0), t = (f.t || {}).stringValue || "", r = +((f.r || {}).integerValue || 0);
-      if (t === turn && r === p.r) {
-        const fields = p.nuevo ? { n: V(Math.max(0, n - 1)), t: V(p.prev.t), r: V(p.prev.r) } : { r: V(r - 1) };
-        if ((await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields }, updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: { updateTime: d.u } }])).ok) return;
+    for (let i = 0; turn != null && i < 3; i++) {
+      const d = await getU(env, tk, path); if (!d) break;
+      const f = d.f, n = +((f.n || {}).integerValue || 0), L = iaTurnos(f), k = L.findIndex((x) => x.t === turn);
+      if (k < 0 || L[k].r !== p.r) break; // ya otra llamada del mismo turn pasó encima: no se toca la lista
+      if (!p.nuevo) L[k].r--;
+      else {
+        L.splice(k, 1);
+        if (p.fuera && L.length < IA_TURNOS && !L.some((x) => x.t === p.fuera.t)) L.unshift(p.fuera); // vuelve el que se había botado
       }
+      const fields = { ...(p.nuevo ? { n: V(Math.max(0, n - 1)) } : {}), ...iaTurnosF(L) };
+      const c = await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields }, updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: { updateTime: d.u } }]);
+      if (c.ok) return;
+      if (!c.dup) break;
     }
     if (p.nuevo) await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: "n", increment: { integerValue: "-1" } }], currentDocument: { exists: true } }]);
   } catch (e) { console.log("ia devolver", String(e)); }
@@ -375,9 +432,9 @@ async function iaChat(req, env, b) {
   if (!u) return jr(req, { error: "sesion" }, 401);
   const { tk, bid, s } = await iaSesion(env, u);
   if (!s || !iaVigente(s)) return jr(req, { error: "plan" }, 403);
-  const max = IA_LIM[iaNivel(s)] || 0;
+  const nivel = iaNivel(s), prueba = nivel === "trial", max = IA_LIM[nivel] || 0;
   if (!max) return jr(req, { error: "plan" }, 403);
-  const now = Date.now(), mes = await iaMes(env, tk, now);
+  const now = Date.now(), mes = await iaMes(env, tk, now, prueba);
   if (mes.pausa) return jr(req, { error: "pausa" }, 503);
   const path = "ia/" + bid + "_" + crDay(now), p = await iaPedido(env, tk, path, bid, q.turn, max);
   if (p.err === "limite") return jr(req, { error: "limite", max, left: 0 }, 429);
@@ -394,7 +451,7 @@ async function iaChat(req, env, b) {
   const content = iaSalida(j.content);
   let stop = IA_STOP.includes(j.stop_reason) ? j.stop_reason : "end_turn";
   if (stop === "tool_use" && !content.some((x) => x.type === "tool_use")) stop = "end_turn";
-  await iaGasto(env, tk, path, model, j.usage, mes, now);
+  await iaGasto(env, tk, path, model, j.usage, mes, now, prueba);
   return jr(req, { ok: true, content, stop, max, left: Math.max(0, max - p.n), vuelta: p.r });
 }
 

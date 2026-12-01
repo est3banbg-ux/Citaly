@@ -34,12 +34,14 @@ Cada uso queda contado en la colección `ia` de Firestore (negocio + día). Si s
 ### Asistente con IA (chat)
 El dueño le escribe al asistente («¿qué tengo mañana?», «agendá a Ana el viernes a las 9») y el asistente contesta o le propone el cambio en una ficha con botón **Confirmar**. **La IA propone y la app ejecuta:** el Worker solo habla con Claude; no lee ni cambia citas, clientes ni ajustes. Nada cambia sin que el dueño toque Confirmar, y los teléfonos de los clientes nunca salen del teléfono del dueño. Detalle técnico: `docs/ASISTENTE-IA.md`.
 
-- Un mensaje del dueño = 1 pedido (aunque el asistente use varias herramientas: hasta 5 vueltas por mensaje).
-- **Freno del mes:** el Worker suma el costo estimado de todo el asistente en `ia/_mes_AAAA-MM`. Al 70 % del tope te llega **un** correo; al llegar al tope, el asistente (y lo de antes) dice que está en pausa hasta el día 1. La ayuda para usar la app sigue funcionando.
+- Un mensaje del dueño = 1 pedido (aunque el asistente use varias herramientas: hasta 5 vueltas por mensaje). El Worker recuerda las vueltas de las últimas 4 conversaciones de cada negocio en el día (`tv` en `ia/{negocio}_{día}`), así que si el dueño y alguien del equipo (o dos celulares) conversan a la vez, a cada uno se le cobra un pedido por mensaje, no uno por vuelta. Lo de antes (mejorar portada, preguntas, respuestas) cuenta 1 pedido por llamada, con la misma escritura que no deja pasarse del tope aunque lleguen varias a la vez.
+- **Freno del mes:** el Worker suma el costo estimado de todo el asistente en `ia/_mes_AAAA-MM` (`u` en millonésimas de dólar; `up` = la parte de las pruebas gratis). Al 70 % del tope te llega **un** correo; al llegar al tope, el asistente (y lo de antes) dice que está en pausa hasta el día 1. La ayuda para usar la app sigue funcionando.
+- **Sub-tope de las pruebas gratis:** las pruebas gratis tienen su propia cuenta (`up`) con un tope aparte: `IA_MES_PRUEBA_USD`, o si no está, el **40 %** del tope del mes (36 de 90 dólares). Al llegar, **solo las pruebas gratis** reciben pausa hasta el día 1; los planes pagos siguen hasta el tope total. Así nadie puede dejar sin asistente a los clientes que pagan abriendo muchas pruebas. (No manda correo aparte: si querés ver cuánto va, mirá `up` en `ia/_mes_AAAA-MM`.)
 
-Variables nuevas (Texto, **las dos opcionales**):
+Variables nuevas (Texto, **todas opcionales**):
 - `IA_CHAT_MODEL` = modelo del chat. Sin ponerla: `claude-haiku-5-5` (el barato).
 - `IA_MES_USD` = tope de gasto del mes en dólares. Sin ponerla: `90`.
+- `IA_MES_PRUEBA_USD` = tope del mes en dólares solo para las pruebas gratis. Sin ponerla: el 40 % de `IA_MES_USD`. Si la ponés más alta que `IA_MES_USD`, manda el tope total.
 
 Usa `ANTHROPIC_API_KEY` y la cuenta de servicio que ya están. El correo del 70 % usa `RESEND_KEY` y va a `ADMIN_EMAIL`.
 
