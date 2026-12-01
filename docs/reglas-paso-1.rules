@@ -1,0 +1,259 @@
+rules_version = '2';
+// Citaly — reglas de seguridad de Firestore · PASO 1 de la seguridad del 30 nov (ver docs/SEGURIDAD-30nov.md)
+// Son las reglas de antes + la colección nueva est/ (estado público). No cierra NADA: subs se sigue leyendo como antes.
+// Las reglas finales están en firestore.rules (se pegan en el último paso).
+// Citaly 2.0: el admin crea negocios (biz/{id}) y registra quién entra en own/{correo}.
+// Además, cada persona puede registrarse sola: su negocio usa su uid como ID (biz/{uid}) con prueba gratis.
+// Los negocios viejos usan como ID el uid de su dueño y siguen funcionando.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'est3banbg@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() { return request.auth.token.email; }
+    function verified() {
+      return signedIn() && ('email' in request.auth.token) && request.auth.token.email_verified == true;
+    }
+    // Dueño o persona del equipo de ese negocio
+    function isOwner(bid) {
+      return signedIn() && (request.auth.uid == bid
+        || (verified()
+            && exists(/databases/$(database)/documents/own/$(myEmail()))
+            && get(/databases/$(database)/documents/own/$(myEmail())).data.biz == bid));
+    }
+    function subOk(bid) {
+      let s = get(/databases/$(database)/documents/subs/$(bid)).data;
+      return s.status != 'suspended' && s.until > request.time;
+    }
+    function str(v, max) { return v is string && v.size() <= max; }
+    // Cupos: slots/{dia_HHMM} es el cupo 1; {dia_HHMM_k} los siguientes. k debe ser menor que los cupos del negocio.
+    function laneOk(bid, sid) {
+      return sid.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}(_[1-9])?$')
+        && (sid.size() == 15
+            || int(sid.split('_')[2]) < get(/databases/$(database)/documents/biz/$(bid)).data.get('lanes', 1));
+    }
+    // Registro por cuenta propia: cualquier persona con sesión crea SU negocio (ID = su uid) con prueba gratis
+    function selfSignup(bid) {
+      return signedIn() && request.auth.uid == bid;
+    }
+    function reservedSlug(s) {
+      return s in ['app', 'admin', 'r', 'w', 'demo', 'www', 'api', 'citaly', 'ayuda', 'precios', 'login', 'privacidad', 'terminos', 'img', 'docs', 'eliminar-datos', 'webhook', '404', 'para', 'descargar', 'android'];
+    }
+    // Hora de la cita en Costa Rica (UTC-6) como fecha y hora universal
+    function citaTs(f, t) {
+      let p = f.split('-');
+      let h = t.split(':');
+      return timestamp.date(int(p[0]), int(p[1]), int(p[2])) + duration.value(int(h[0]) * 60 + int(h[1]) + 360, 'm');
+    }
+    // El cliente cambia o cancela su propia cita con el código secreto de su link, hasta 12 horas antes
+    function selfEdit() {
+      let o = resource.data;
+      let d = request.resource.data;
+      return o.web == true && ('tk' in o) && d.key == o.tk
+        && d.diff(o).affectedKeys().hasOnly(['date', 'time', 'st', 'key', 'chg', 'chgAt'])
+        && d.chgAt == request.time
+        && (o.st == 'Por confirmar' || o.st == 'Confirmada')
+        && citaTs(o.date, o.time) > request.time + duration.value(12, 'h')
+        && ((d.chg == 'cancelada' && d.st == 'Cancelada' && d.date == o.date && d.time == o.time)
+          || (d.chg == 'movida' && d.st == 'Por confirmar' && str(d.date, 10) && str(d.time, 5)
+              && citaTs(d.date, d.time) > request.time + duration.value(2, 'h')));
+    }
+
+    // Perfil público de cada negocio (lo lee la página de reservas)
+    match /pub/{slug} {
+      allow read: if true;
+      allow create: if slug.matches('^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$') && (isAdmin() || (
+        !reservedSlug(slug)
+        && selfSignup(request.resource.data.biz)
+        && existsAfter(/databases/$(database)/documents/biz/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/biz/$(request.auth.uid)).data.slug == slug
+        && !exists(/databases/$(database)/documents/biz/$(request.auth.uid))
+      ));
+      allow update: if isAdmin()
+        || (isOwner(resource.data.biz) && request.resource.data.biz == resource.data.biz);
+      allow delete: if isAdmin();
+
+      // Fotos de la página web del negocio
+      match /fotos/{fid} {
+        allow read: if true;
+        allow write: if isAdmin() || isOwner(get(/databases/$(database)/documents/pub/$(slug)).data.biz);
+      }
+    }
+
+    // Quién entra a cada negocio: own/{correo} = { biz, rol }.
+    // El admin maneja todo. El dueño de un negocio puede agregar y quitar personas de SU equipo (rol "equipo").
+    function ownsBiz(bid) {
+      return signedIn() && (request.auth.uid == bid
+        || (verified()
+            && exists(/databases/$(database)/documents/own/$(myEmail()))
+            && get(/databases/$(database)/documents/own/$(myEmail())).data.biz == bid
+            && get(/databases/$(database)/documents/own/$(myEmail())).data.rol == 'dueño'));
+    }
+    match /own/{email} {
+      allow read: if isAdmin() || (verified() && myEmail() == email);
+      allow create: if isAdmin() || (verified()
+        && request.resource.data.keys().hasOnly(['biz', 'rol', 'name'])
+        && request.resource.data.rol == 'equipo'
+        && email == email.lower()
+        && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && email != myEmail()
+        && ownsBiz(request.resource.data.biz));
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (verified() && resource.data.rol == 'equipo' && ownsBiz(resource.data.biz));
+    }
+
+    // Estado público de cada negocio (30 nov): est/{bid} = {status, until}, copia de subs/{bid}. Es lo único que leen
+    // las páginas sin sesión (reservas y web) para saber si el negocio está abierto; no trae datos personales.
+    // Escriben: el admin, el Worker (cuenta de servicio, no pasa por estas reglas) y el propio negocio (dueño o equipo,
+    // también en el lote del registro), pero el negocio SOLO una copia exacta de lo que dice subs/{bid} en ese momento.
+    function estFiel(bid) {
+      let d = request.resource.data;
+      let sp = /databases/$(database)/documents/subs/$(bid);
+      return isOwner(bid)
+        && d.keys().hasOnly(['status', 'until'])
+        && existsAfter(sp)
+        && estIgual(d, getAfter(sp).data);
+    }
+    function estIgual(d, s) {
+      return d.get('status', null) == s.get('status', null) && d.get('until', null) == s.get('until', null);
+    }
+    match /est/{bid} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() || estFiel(bid);
+      allow delete: if isAdmin();
+    }
+
+    // Mensualidad de cada negocio: la maneja el admin. Al registrarse, el negocio crea su prueba gratis (máx. 31 días).
+    // PASO 1: todavía se lee sin sesión (las páginas viejas lo necesitan). En las reglas finales queda privado.
+    match /subs/{bid} {
+      // Las páginas públicas leen un negocio a la vez (estado y vencimiento); listar todos es solo del admin
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+      allow create: if selfSignup(bid)
+        && !exists(/databases/$(database)/documents/biz/$(bid))
+        && existsAfter(/databases/$(database)/documents/biz/$(bid))
+        && request.resource.data.keys().hasOnly(['name', 'email', 'plan', 'status', 'total', 'demo', 'start', 'until'])
+        && request.resource.data.plan == 'trial' && request.resource.data.status == 'trial'
+        && request.resource.data.total == 0 && request.resource.data.demo == false
+        && request.resource.data.until is timestamp
+        && request.resource.data.until <= request.time + duration.value(8, 'd');
+    }
+
+    // Pagos registrados por el admin
+    match /payments/{pid} {
+      allow read, write: if isAdmin();
+    }
+
+    // Notas, etiquetas y meta: solo el admin (el cliente nunca los ve)
+    match /adm/{aid} {
+      allow read, write: if isAdmin();
+    }
+
+    // Prospectos de ventas: solo el admin
+    match /leads/{lid} {
+      allow read, write: if isAdmin();
+    }
+
+    // Datos privados del negocio
+    match /biz/{bid} {
+      allow read: if isOwner(bid) || isAdmin();
+      allow create: if isAdmin() || (
+        selfSignup(bid)
+        && str(request.resource.data.name, 60) && str(request.resource.data.slug, 40)
+        && (!('mods' in request.resource.data) || request.resource.data.mods.keys().hasOnly(['vehiculo']))
+        && existsAfter(/databases/$(database)/documents/subs/$(bid))
+        && existsAfter(/databases/$(database)/documents/pub/$(request.resource.data.slug))
+      );
+      allow delete: if isAdmin();
+      allow update: if isOwner(bid) || isAdmin();
+
+      // La cita de ese espacio la está cambiando su cliente en esta misma operación
+      function selfJob(jid) {
+        let jp = /databases/$(database)/documents/biz/$(bid)/jobs/$(jid);
+        return jid is string && existsAfter(jp) && getAfter(jp).data.chgAt == request.time && getAfter(jp).data.key == getAfter(jp).data.tk;
+      }
+
+      match /jobs/{jid} {
+        allow read, delete: if isOwner(bid);
+        allow update: if isOwner(bid) || selfEdit();
+        allow create: if isOwner(bid) || (
+          subOk(bid)
+          && request.resource.data.web == true
+          && request.resource.data.st == 'Por confirmar'
+          && str(request.resource.data.cli, 60)
+          && str(request.resource.data.tel, 15)
+          && str(request.resource.data.note, 400)
+          && request.resource.data.total is number
+          && request.resource.data.items is list
+          && request.resource.data.items.size() <= 10
+          && request.resource.data.total >= 0 && request.resource.data.total < 10000000
+          && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && jid.matches('^[0-9]{6,20}$')
+          && request.resource.data.time is string && request.resource.data.time.matches('^[0-9]{2}:[0-9]{2}$')
+          && getAfter(/databases/$(database)/documents/biz/$(bid)/holds/$(request.resource.data.tel)).data.job == jid
+          // las marcas de los WhatsApp automáticos solo las escribe el Worker
+          && !request.resource.data.keys().hasAny(['waA', 'waAt', 'waAd', 'waC', 'waR', 'waRd', 'waE', 'waRt', 'waRn'])
+        );
+      }
+
+      // Bloques de 30 minutos ocupados (sin datos personales)
+      match /slots/{sid} {
+        allow read: if true;
+        allow create: if isOwner(bid) || (
+          // la cita (job) ya revisa que el negocio esté activo; aquí basta con que exista
+          laneOk(bid, sid)
+          && request.resource.data.keys().hasOnly(['date', 't', 'job', 'at'])
+          && str(request.resource.data.job, 30)
+          && getAfter(/databases/$(database)/documents/biz/$(bid)/jobs/$(request.resource.data.job)).data.date == request.resource.data.date
+        );
+        allow update: if isOwner(bid);
+        allow delete: if isOwner(bid) || resource == null || selfJob(resource.data.job);
+      }
+
+      // Evita que un mismo número aparte muchas citas seguidas
+      match /holds/{tel} {
+        allow read: if isOwner(bid);
+        allow delete: if isOwner(bid) || resource == null || selfJob(resource.data.job);
+        allow create, update: if isOwner(bid) || (
+          (resource == null || resource.data.until < request.time)
+          && request.resource.data.keys().hasOnly(['job', 'until', 'at'])
+          && request.resource.data.until is timestamp
+          && request.resource.data.until <= request.time + duration.value(100, 'd')
+        );
+      }
+
+      // "Mi cita": resumen que el cliente abre con su link secreto
+      match /mine/{tk} {
+        allow get: if tk.size() >= 20;
+        allow list: if isOwner(bid);
+        allow create: if tk.size() >= 20 && tk.size() <= 40 && subOk(bid)
+          && request.resource.data.keys().hasOnly(['job', 'cli', 'tel', 'date', 'time', 'dur', 'items', 'total', 'zone', 'st', 'at'])
+          && str(request.resource.data.job, 30) && str(request.resource.data.cli, 60) && str(request.resource.data.tel, 15)
+          && request.resource.data.st == 'activa';
+        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'time', 'st', 'upd'])
+          && (request.resource.data.st == 'activa' || request.resource.data.st == 'cancelada');
+        allow delete: if isOwner(bid);
+      }
+
+      // Celulares del dueño que reciben avisos (token de notificaciones)
+      match /push/{pid} {
+        allow read, write: if isOwner(bid);
+      }
+
+      match /exp/{eid} {
+        allow read, write: if isOwner(bid);
+      }
+
+      // El admin puede ver y borrar todo lo de un negocio (para eliminar cuentas)
+      match /{col}/{docId} {
+        allow read, write: if isAdmin();
+      }
+    }
+  }
+}

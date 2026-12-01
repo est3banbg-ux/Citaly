@@ -8,6 +8,9 @@ Diferencias a propósito (se comparan aparte):
 2. G1: en un negocio que ya existe, si no se tocó el selector de plan, el nuevo escribe en subs solo name y email
    (merge); el clásico reescribía plan/total/demo/until y podía pisar un pago que entró mientras editaba.
 3. G2: negocio sin subs: el nuevo crea la prueba gratis (C.trialDays) y el clásico el plan "standard" del modelo viejo.
+4. Estado público est/{id} (30 nov): cada uno escribe la copia de SU subs (por 2 y 3 pueden ser distintas). Se saca de la
+   comparación y se revisa aparte, en los dos: al terminar, todo est escrito calza con su subs, y todo negocio al que le
+   cambió status o until en subs tiene su est escrito.
 En el nuevo, Guardar se toca solo si la barra Guardar está visible (como lo haría Esteban); para "guardar sin
 cambios" primero se escribe y se borra una letra (la barra aparece y los datos quedan iguales)."""
 import json, os, sys
@@ -146,7 +149,21 @@ def correr(b, cual, pasos):
             break
     w = p.evaluate("()=>window.__WRITES.map(function(x,i){return [x[0],x[1],x[2],window.__WOPTS[i]]})")
     extra = p.evaluate("()=>({err:(document.getElementById('eErr')||{}).textContent||'',opened:window.__OPENED,E:typeof E==='undefined'?'?':E===null,prompts:window.__PROMPTS})")
+    extra["est"] = p.evaluate(EST_MAL, datos())
     return p, norm(w), extra, fallo
+
+
+# Estado público (est/): al terminar, cada est escrito calza con su subs y cada cambio de status/until en subs dejó su est.
+EST_MAL = """(D0)=>{var DB=window.__DB,out=[],W=window.__WRITES;function m(u){return u==null?null:u.toMillis?u.toMillis():(u.__ts!=null?u.__ts:u)}
+  function k(s){return s?[s.status==null?null:s.status,m(s.until)].join('|'):'|'}
+  var conEst={};W.forEach(function(x){if(x[1].indexOf('est/')===0)conEst[x[1].slice(4)]=1});
+  Object.keys(conEst).forEach(function(id){var e=DB['est/'+id],s=DB['subs/'+id];if(!e&&!s)return;if(!e||k(e)!==k(s)||Object.keys(e).sort().join()!=='status,until')out.push('est/'+id+' no calza con subs: '+k(e)+' vs '+k(s))});
+  W.forEach(function(x){if(x[1].indexOf('subs/')!==0)return;var id=x[1].slice(5),s=DB['subs/'+id];if(s&&k(s)!==k(D0['subs/'+id])&&!conEst[id])out.push('subs/'+id+' cambió status/until sin escribir est')});
+  return out}"""
+
+
+def sin_est(ws):
+    return [x for x in ws if not x[1].startswith("est/")]
 
 
 EXISTEN = {k.split("/")[1] for k in datos() if k.startswith("subs/")}
@@ -198,12 +215,14 @@ with Banco() as b:
             b.ok("[%s] el clásico escribía el modelo viejo (standard, ₡150.000, 100 años)" % nombre, sv and sv[0][2].get("plan") == "standard" and sv[0][2].get("total") == 150000, sv)
             d = sn[0][2] if sn else {}
             b.ok("[%s] el nuevo crea la prueba gratis de %d días, sin total" % (nombre, 7), d.get("plan") == "trial" and d.get("status") == "trial" and "total" not in d and d.get("until", {}).get("__ts") == T0 + 7 * 86400000, d)
-            b.ok("[%s] lo demás (biz, pub sin el tope de videos, own) igual" % nombre, [x for x in wv if not x[1].startswith(("subs/", "pub/"))] == [x for x in wn if not x[1].startswith(("subs/", "pub/"))])
+            b.ok("[%s] lo demás (biz, pub sin el tope de videos, own) igual" % nombre, [x for x in wv if not x[1].startswith(("subs/", "pub/", "est/"))] == [x for x in wn if not x[1].startswith(("subs/", "pub/", "est/"))])
+            b.ok("[%s] est calza con su subs en los dos" % nombre, not xv["est"] and not xn["est"] and any(x[1] == "est/b_nosub" for x in wn), (xv["est"], xn["est"]))
             b.ok("[%s] el nuevo sin errores de JS" % nombre, not errores(pn), errores(pn)[:3])
             pv.context.close(); pn.context.close()
             continue
-        a, c = sin_hgr(g1(wv, nombre)), sin_hgr(wn)
+        a, c = sin_hgr(g1(sin_est(wv), nombre)), sin_hgr(sin_est(wn))
         b.ok("[%s] mismas escrituras (%d)" % (nombre, len(wv)), a == c, primera_dif(a, c))
+        b.ok("[%s] estado público (est) calza con subs en los dos" % nombre, not xv["est"] and not xn["est"], (xv["est"], xn["est"]))
         b.ok("[%s] mismos avisos y preguntas" % nombre, xv["err"] == xn["err"] and xv["prompts"] == xn["prompts"], (xv["err"], xn["err"], xv["prompts"], xn["prompts"]))
         b.ok("[%s] el nuevo sin errores de JS" % nombre, not errores(pn), (errores(pn)[:2], pilas(pn)[:1]))
         if nombre.startswith("extra WhatsApp: activar"):
@@ -229,7 +248,7 @@ with Banco() as b:
             bz = [x for x in wn if x[1] == "biz/b_viejo"][0]
             b.ok("[%s] guarda con merge (no borra goal, notes, ins ni campos viejos)" % nombre, bz[3] == {"merge": True} and not any(k in bz[2] for k in ("goal", "notes", "ins", "legadoX")), bz[3])
         if nombre == "crear negocio nuevo":
-            b.ok("[%s] creó biz, pub, subs y own" % nombre, sorted(set(x[1].split("/")[0] for x in wn)) == ["biz", "own", "pub", "subs"], [x[1] for x in wn])
+            b.ok("[%s] creó biz, pub, subs, est y own" % nombre, sorted(set(x[1].split("/")[0] for x in wn)) == ["biz", "est", "own", "pub", "subs"], [x[1] for x in wn])
             b.ok("[%s] al final abre la web con la ruta correcta (los dos viven dos niveles adentro: ../../)" % nombre, xv["opened"] == ["../../lavacar-prueba-nueva"] and xn["opened"] == ["../../lavacar-prueba-nueva"], (xv["opened"], xn["opened"]))
         if nombre == "crear demo con GlassStudioCR":
             lg = [x for x in wn if x[1].startswith("biz/")]

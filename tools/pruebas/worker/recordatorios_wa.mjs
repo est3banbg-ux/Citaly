@@ -847,8 +847,16 @@ else {
   ok((await corre(W0, pushDe)) === (await corre(W, pushDe)) && LOG.length > 5, "reserva nueva (/push): mismas llamadas que la versión publicada");
   ok(LOG.some((l) => l.m === "PATCH" && l.url.includes("/biz/m0/jobs/j1?updateMask.fieldPaths=pushN&currentDocument.exists=true")), "(y la marca pushN ahora va con la condición de que la cita exista)");
   const vivo = async (w) => { const x = await w.fetch(new Request("https://w.prueba/wa/uso", { method: "POST", headers: { origin: "https://citalyapp.com", "content-type": "application/json" }, body: "{}" }), ENV0); return x.status + " " + (await x.text()); };
-  const v0 = await vivo(W0); // si main ya trae /wa/uso (los recordatorios ya están en main), la versión de comparación también responde «sesion»
-  ok((await vivo(W)) === '401 {"error":"sesion"}' && (v0 === "401 firma inválida" || v0 === '401 {"error":"sesion"}'), 'paso 3 del LEEME: POST /wa/uso con {} distingue el código nuevo ({"error":"sesion"}) del de antes de los recordatorios («firma inválida»)');
+  // El «publicado» del paso 3 del LEEME es el Worker de ANTES de los recordatorios (f15b41a^). Desde que los recordatorios
+  // están en main, main ya responde {"error":"sesion"}: compararlo con main fallaba con cualquier cambio al Worker (30 nov).
+  let W1 = null;
+  try {
+    const { execFileSync } = await import("node:child_process");
+    const v1 = execFileSync("git", ["show", "f15b41a^:webhook/worker.js"], { cwd: aqui, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }), f1 = path.join(os.tmpdir(), "citaly-worker-prewa-" + process.pid + ".mjs");
+    fs.writeFileSync(f1, v1); W1 = (await import(pathToFileURL(f1).href)).default; fs.unlinkSync(f1);
+  } catch (e) {}
+  if (!W1) console.log("  ⏭️  (sin el Worker de antes de los recordatorios: se salta el paso 3 del LEEME)");
+  else ok((await vivo(W)) === '401 {"error":"sesion"}' && (await vivo(W1)) === "401 firma inválida", 'paso 3 del LEEME: POST /wa/uso con {} distingue el código nuevo ({"error":"sesion"}) del publicado antes de los recordatorios («firma inválida»)');
 }
 r = await W.fetch(new Request("https://w.prueba/", { method: "POST", body: "{}" }), { ...ENV0, POLAR_WEBHOOK_SECRET: "x" });
 igual(r.status, 401, "el webhook de Polar sigue pidiendo firma");

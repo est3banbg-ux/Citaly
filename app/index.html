@@ -423,7 +423,8 @@ html.thx *,html.thx *:before,html.thx *:after{transition:background-color .4s,bo
 .waRw .toggle input:disabled+span{opacity:.45;cursor:not-allowed}
 .waU{font-size:17px;font-weight:600;margin:4px 0 2px}
 .wam{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:14px;font-weight:600}.wam .wok{color:var(--ok)}.wam .wbad{color:var(--warn)}
-.job .m span.wamk{color:var(--ok);font-size:12px;font-weight:600;white-space:normal}.job .m span.wamk.wbad{color:var(--warn)}
+.job .m span.wamk{color:var(--ok);font-size:12px;font-weight:600;white-space:normal}.job .m span.wamk.wbad{color:var(--warn)}.job .m span.wamk.wfix{color:var(--acc);text-decoration:underline;cursor:pointer}
+.jc>.mapc{margin:0 12px 10px}.jc .ja .btn.rej{color:var(--bad)}.qa .btn.rej{color:var(--bad)}
 @media (min-width:1024px){
   .favbar{display:none}
   nav.tabs .side .sh{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
@@ -696,6 +697,7 @@ function fh(s){var m=tm(s),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?":"+
 function crc(n){n=Math.round(n||0);return (n<0?"-":"")+"₡"+Math.abs(n).toLocaleString("es-CR")}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function telN(v){var n=String(v||"").replace(/\D/g,"");if(n.length===11&&n.indexOf("506")===0)n=n.slice(3);return n}
+function telF(v){var n=telN(v);return n.length===8?n.slice(0,4)+" "+n.slice(4):String(v||"")} // 6320 4942: así un dedazo se nota
 function waNum(t){t=telN(t);return t.length===8?"506"+t:t}
 function waUrl(t,msg){var mob=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);if(!t)return (mob?"whatsapp://send":"https://api.whatsapp.com/send")+"?text="+encodeURIComponent(msg||"");return (mob?"whatsapp://send":"https://api.whatsapp.com/send")+"?phone="+waNum(t)+(msg?"&text="+encodeURIComponent(msg):"")}
 function niceDay(s){var t=ymd(new Date());return (s===t?"Hoy, ":s===addD(t,1)?"Mañana, ":s===addD(t,-1)?"Ayer, ":"")+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
@@ -720,7 +722,7 @@ function enter(u){U=u;show("load");
     if(!u.email||(pw&&!u.emailVerified)){signup();return}
     return db.doc("own/"+u.email.toLowerCase()).get().then(function(o){if(!o.exists||!o.data().biz){signup();return}BID=o.data().biz;ROL=o.data().rol||"equipo";start()})
   }).catch(function(e){console.error(e);show("auth");$("aErr").textContent=errEs(e)})}
-function stop(){UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
+function stop(){UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
 
 /* ---------- ACCESO ---------- */
 var aNew=false;
@@ -856,11 +858,15 @@ function createBiz(f){var t=C.types[f.type],tp=(C.tpl||{})[f.type]||{},car=!!t.c
     if(["clara","pro","clasica"].indexOf(C.layoutNuevos)>=0)biz.web.layout=C.layoutNuevos; // diseño de fábrica para los nuevos (cfg.js); vacío = Pro sin guardar nada
     BID=uid;var pub=pubOf(biz);BID=null;
     var until=firebase.firestore.Timestamp.fromMillis(Date.now()+(C.trialDays||7)*864e5);
-    var bt=db.batch();
-    bt.set(db.doc("biz/"+uid),biz);
-    bt.set(db.doc("pub/"+sl),pub);
-    bt.set(db.doc("subs/"+uid),{name:biz.name,email:biz.email,plan:"trial",status:"trial",total:0,demo:false,start:now,until:until});
-    return bt.commit()})}
+    /* est/{uid} = estado público (abierto o no) que leen las páginas sin sesión: va en el mismo lote que subs, con los mismos valores.
+       Si las reglas de Firebase todavía no conocen est (paso 1 sin pegar), el registro se hace igual sin él (después lo escribe estSync). */
+    function lote(ce){var bt=db.batch();
+      bt.set(db.doc("biz/"+uid),biz);
+      bt.set(db.doc("pub/"+sl),pub);
+      bt.set(db.doc("subs/"+uid),{name:biz.name,email:biz.email,plan:"trial",status:"trial",total:0,demo:false,start:now,until:until});
+      if(ce)bt.set(db.doc("est/"+uid),{status:"trial",until:until});
+      return bt}
+    return lote(true).commit().catch(function(e){if(e&&e.code==="permission-denied")return lote(false).commit();throw e})})}
 $("suGo").onclick=function(){var e=$("suErr"),btn=this,c=suCountry(),n=$("suN").value.trim(),own=$("suP").value.trim(),w=String($("suW").value).replace(/\D/g,""),inn=!!U,em=$("suE").value.trim(),pw=$("suK").value;e.textContent="";
   if(!SU.type){e.textContent="Elegí qué tipo de negocio tenés.";return}
   if(n.length<2){e.textContent="Escribí el nombre de tu negocio.";$("suN").focus();return}
@@ -886,7 +892,17 @@ function noAcc(kind){show("noacc");var e=esc(U&&U.email||"");
 $("naOut").onclick=function(){auth.signOut()};
 function resizeImg(f,S){return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement("canvas"),s=Math.min(im.width,im.height);c.width=c.height=S;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,S,S);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,S,S);var u=c.toDataURL("image/webp",.82);if(u.indexOf("image/webp")<0)u=c.toDataURL("image/jpeg",.82);ok(u)};im.onerror=ko;im.src=r.result};r.onerror=ko;r.readAsDataURL(f)})}
 /* Si cambió el plan (pagó, subió, bajó), la página pública se actualiza sola con los topes del plan nuevo */
-var LASTT=null;function syncPub(){try{if(!B||!SUB||!B.slug||!BID||LASTT===tier()+"|"+lim("vid"))return;LASTT=tier()+"|"+lim("vid");db.doc("pub/"+B.slug).set(pubOf(B)).catch(function(){})}catch(e){}}
+var LASTT=null;function syncPub(){try{if(!B||!SUB||!B.slug||!BID||LASTT===tier()+"|"+lim("vid")+"|"+waPub(B))return;LASTT=tier()+"|"+lim("vid")+"|"+waPub(B);db.doc("pub/"+B.slug).set(pubOf(B)).catch(function(){})}catch(e){}}
+/* Estado público: est/{negocio} = {status, until}, copia de subs/{negocio}. Es lo que leen las páginas sin sesión (reservas y web)
+   para saber si el negocio está abierto, porque subs ya no se puede leer sin sesión (30 nov). Si falta o no calza con SUB, la app
+   lo vuelve a escribir. Las reglas solo aceptan una copia exacta de subs: si dicen que no (reglas viejas, o subs cambió justo
+   ahora), no pasa nada y se intenta otra vez con el próximo cambio de SUB o al volver a abrir la app. */
+var ESTK=null;
+function estK(x){var u=x&&x.until;return x?String(x.status==null?"":x.status)+"|"+(u&&typeof u.toMillis==="function"?u.toMillis():String(u==null?"":u)):""}
+function estSync(){if(!SUB||!BID||!db)return;var bid=BID,k=estK(SUB);if(k===ESTK)return;ESTK=k;
+  db.doc("est/"+bid).get().then(function(d){var x=d.exists?d.data():null;if(x&&estK(x)===k&&Object.keys(x).length===2)return;
+    if(BID!==bid||!SUB||estK(SUB)!==k)return;
+    return db.doc("est/"+bid).set({status:SUB.status==null?null:SUB.status,until:SUB.until==null?null:SUB.until})}).catch(function(){if(ESTK===k)ESTK=null})}
 function pubWeb(w){w=Object.assign({},w||{});if(w.layout!=="clasica"&&w.layout!=="pro"&&w.layout!=="clara")delete w.layout;if(!estOk(w.estilo))w.estilo="";w.reviews=(w.reviews||[]).slice(0,lim("rev"));w.faqs=(w.faqs||[]).slice(0,lim("faq"));if(!can("stp"))delete w.steps;if(!can("why"))delete w.why;if(w.pal){var pc=palClean(w.pal);if(pc)w.pal=pc;else delete w.pal}if(w.rpal){var rc=rpalClean(w.rpal);if(rc)w.rpal=rc;else delete w.rpal}return w}
 // "8, 10:30, 1:30 pm, 15:30" -> ["08:00","10:30","13:30","15:30"]. Sin am/pm, de 1 a 6 se toma como de la tarde.
 function parseHoras(txt){var out=[];String(txt||"").toLowerCase().replace(/\./g,"").split(/[,;\n\/y]+/).forEach(function(x){var m=x.match(/(\d{1,2})(?:\s*[:h]\s*(\d{2}))?\s*(am|pm|a m|p m|de la mañana|de la tarde|md)?/);if(!m)return;var h=+m[1],mi=+(m[2]||0),ap=m[3]||"";if(h>23||mi>59)return;if(/p|tarde/.test(ap)&&h<12)h+=12;else if(/a|mañana/.test(ap)&&h===12)h=0;else if(!ap&&h>=1&&h<=6)h+=12;else if(/md/.test(ap))h=12;var t=pad2(h)+":"+pad2(mi);if(out.indexOf(t)<0)out.push(t)});return out.sort().slice(0,24)}
@@ -898,7 +914,11 @@ function prosOn(b){b=b||B;return b&&can("quien")?C.pros({quien:b.quien,pros:C.pr
 /* Cupos que ve la página: con «Elegir con quién», el cupo más alto de la lista; si está encendido pero quedan menos de 2 personas
    activas (pausas), solo esas personas (para no ofrecer la misma hora 3 veces con 1 persona); apagado, los cupos de siempre. */
 function lanesPub(b){if(b&&b.quien&&can("quien")){if(prosOn(b).length)return Math.max(1,C.proLanes(b));return Math.max(1,C.prosAll(b).slice(0,proLim()).filter(function(p){return !p.off}).length)}return can("cupos")?C.lanes(b):1}
-function pubOf(b){return {biz:BID,tier:tier(),cap:{fot:lim("fot"),vid:lim("vid")},web:pubWeb(b.web),mods:b.mods||{},veh:b.veh||[],name:b.name,type:b.type,wa:b.wa,addr:b.addr||"",color:b.color,logo:b.logo||"",services:(b.services||[]).slice(0,(C.plans[tier()]||{}).svcMax||999),hours:b.hours||null,open:b.open!==false,ahead:b.ahead||21,lead:b.lead==null?2:b.lead,slot:b.slot||30,fixed:Array.isArray(b.fixed)?b.fixed.slice(0,24):[],lanes:lanesPub(b),unit:C.unidades.some(function(u){return u[0]===b.unit})?b.unit:"",quien:prosOn(b).length>0,quienAt:+b.quienAt||0,pros:prosOn(b).length?C.prosAll(b).slice(0,proLim()):[],brk:b.brk||null,last:b.last||"",tagline:b.tagline||"",blurb:b.blurb||"",promo:b.promo||"",showPrices:b.showPrices!==false,askHow:b.askHow!==false,home:can("dom")&&!!b.home,zones:can("dom")?(b.zones||[]):[],cierre:b.cierre||{},dep:can("dep")?(b.dep||null):null,ntf:b.ntf||""}}
+function pubOf(b){return {biz:BID,tier:tier(),cap:{fot:lim("fot"),vid:lim("vid")},web:pubWeb(b.web),mods:b.mods||{},veh:b.veh||[],name:b.name,type:b.type,wa:b.wa,addr:b.addr||"",color:b.color,logo:b.logo||"",services:(b.services||[]).slice(0,(C.plans[tier()]||{}).svcMax||999),hours:b.hours||null,open:b.open!==false,ahead:b.ahead||21,lead:b.lead==null?2:b.lead,slot:b.slot||30,fixed:Array.isArray(b.fixed)?b.fixed.slice(0,24):[],lanes:lanesPub(b),unit:C.unidades.some(function(u){return u[0]===b.unit})?b.unit:"",quien:prosOn(b).length>0,quienAt:+b.quienAt||0,pros:prosOn(b).length?C.prosAll(b).slice(0,proLim()):[],brk:b.brk||null,last:b.last||"",tagline:b.tagline||"",blurb:b.blurb||"",promo:b.promo||"",showPrices:b.showPrices!==false,askHow:b.askHow!==false,home:can("dom")&&!!b.home,zones:can("dom")?(b.zones||[]):[],cierre:b.cierre||{},dep:can("dep")?(b.dep||null):null,ntf:b.ntf||"",waC:waPub(b)}}
+/* ¿La confirmación por WhatsApp le sale sola al cliente al reservar? Lo usa la página de reservas para el texto de «¡Listo!».
+   biz.waLive = lo último que dijo /wa/uso sobre si WhatsApp ya está conectado para este negocio (salida por etapas, WA_SOLO):
+   se guarda al abrir la hoja de recordatorios. Sin ese «sí», la página no promete nada. */
+function waPub(b){var w=b&&b.waAuto||{};return w.on===true&&w.conf!==false&&b.waLive===true&&!!waPlan()}
 
 /* ---------- ARRANQUE ---------- */
 var PAGO_OK=/[?&]pago=ok/.test(location.search);
@@ -909,7 +929,7 @@ function pagoOk(){if(!PAGO_OK)return;PAGO_OK=false;try{window.fbq&&fbq("track","
 var RQ=0;function renderSoon(){if(!RQ)RQ=requestAnimationFrame(function(){RQ=0;render()})}
 function start(fresh){var uid=BID,first=true;
   UNS.push(db.doc("biz/"+uid).onSnapshot(function(d){B=d.data()||B;syncPub();if(first){first=false;setTimeout(pushRefresh,2500);show(subValid()?"main":"pay");setTimeout(function(){document.documentElement.classList.add("ya")},600);if(fresh){setTimeout(function(){openSet("welcome")},600)}else setTimeout(function(){if(typeof newsAuto==="function")newsAuto()},1800)}renderSoon()},dbErr));
-  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();if(B)show(subValid()?"main":"pay");renderSoon()},dbErr));
+  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){SUB=d.exists?d.data():null;syncPub();estSync();if(B)show(subValid()?"main":"pay");renderSoon()},dbErr));
   UNS.push(db.collection("biz/"+uid+"/jobs").onSnapshot(function(s){var seen0=window.__jobsSeen;if(seen0){s.docChanges().forEach(function(c){var x=c.doc.data();if(c.type==="added"&&x.web&&!seen0[c.doc.id]&&Math.abs(Date.now()-(+x.at||0))<10*60e3)appBeep("📅 Nueva reserva: "+(x.cli||"un cliente"))})}window.__jobsSeen=window.__jobsSeen||{};s.docs.forEach(function(d){window.__jobsSeen[d.id]=1});JOBS=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});renderSoon();
     var cq=(location.search.match(/[?&]cita=([\w-]+)/)||[])[1];if(cq){var cj=JOBS.filter(function(x){return x._id===cq})[0];if(cj){try{history.replaceState(null,"",location.pathname)}catch(e){}setTimeout(function(){openJob(cj)},300)}}},dbErr));
   UNS.push(db.collection("biz/"+uid+"/exp").onSnapshot(function(s){EXP=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});if(VIEW==="numeros")renderNum();else if(VIEW==="agenda")renderDaySum()},dbErr))}
@@ -979,7 +999,9 @@ function renderAg(){iaCard();renderHero();renderMonthGrid();renderDaySum();rende
   var inc=L.filter(active).reduce(function(a,j){return a+paidOf(j)},0),exp=L.filter(active).reduce(function(a,j){return a+(+j.total||0)},0);
   $("dayList").innerHTML=L.map(function(j){var end=hm(tm(j.time)+(+j.dur||60)),act=active(j),o=['Por confirmar','Confirmada','Lista','No vino','Cancelada'].filter(function(x){return x!=="Por confirmar"||j.st==="Por confirmar"});
     return '<div class="jc fade st-'+esc(j.st)+'"><div class="job st-'+esc(j.st)+'" data-id="'+esc(j._id)+'"><div class="t">'+fh(j.time)+'<small>'+fh(end)+'</small></div><div class="m"><b>'+esc(j.cli||"Sin nombre")+'</b><span>'+esc((j.items||[]).join(" + ")||"—")+'</span>'+(j.zone||locOf(j)?'<span>📍 '+esc(j.zone||j.addr||"Ubicación guardada")+'</span>':"")+(prosOn().length&&active(j)&&j.st!=="Lista"&&wkOf(j)<0?'<span class="jwho no">👤 Sin asignar'+(j.who?" (antes: "+esc(String(j.who).slice(0,40))+")":"")+'</span>':j.who?'<span class="jwho">👤 '+esc(String(j.who).slice(0,40))+'</span>':"")+(j.note?'<span>📝 '+esc(j.note)+'</span>':"")+waMarkS(j)+'</div><div class="r">'+crc(j.total)+pill(j.st)+'</div></div>'
-     +'<div class="ja">'+(j.tel?'<a class="btn sm alt" href="tel:'+esc(telN(j.tel))+'">📞 Llamar</a>'+(j.st!=="Lista"?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor(j.st==="Por confirmar"?"conf":"rec",j)))+'">💬 '+(j.st==="Por confirmar"?"Confirmar":"Recordar")+'</a>':""):"")
+     +(act&&j.st!=="Lista"&&locOf(j)?mapThumb(locOf(j),true):"")
+     +'<div class="ja">'+(j.tel?'<a class="btn sm alt" href="tel:'+esc(telN(j.tel))+'">📞 Llamar</a>'+(j.st!=="Lista"?'<a class="btn sm wa" target="_blank" rel="noopener"'+(j.st==="Por confirmar"?' data-cf="'+esc(j._id)+'"':"")+' href="'+esc(waUrl(j.tel,msgFor(j.st==="Por confirmar"?"conf":"rec",j)))+'">💬 '+(j.st==="Por confirmar"?"Confirmar":"Recordar")+'</a>':""):"")
+     +(rejOk(j)?'<button class="btn sm alt rej" data-rj="'+esc(j._id)+'">✕ Rechazar</button>':"")
      +(j.tel&&B.home&&act&&j.st!=="Lista"?'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("go",j)))+'">🚗 En camino</a>':"")
      +(j.tel&&j.st==="Lista"?'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("ty",j)))+'">⭐ Agradecer</a>':"")
      +(active(j)?'<button class="btn sm alt" data-py="'+esc(j._id)+'">'+(j.st==="Lista"?(dueOf(j)?'⏳ Debe '+crc(dueOf(j)):'✅ Pagado'):paidOf(j)?'💰 Adelanto '+crc(paidOf(j)):'💰 Cobrar')+'</button>':"")
@@ -987,7 +1009,9 @@ function renderAg(){iaCard();renderHero();renderMonthGrid();renderDaySum();rende
      +'<select data-st="'+esc(j._id)+'" aria-label="Estado">'+o.map(function(x){return '<option'+(x===j.st?" selected":"")+'>'+x+'</option>'}).join("")+'</select><button class="btn sm alt" data-dl="'+esc(j._id)+'" style="color:var(--bad)">Borrar</button></div></div>'}).join("")
    +'<p class="mute small" style="text-align:center">'+L.filter(active).length+(L.filter(active).length===1?' cita':' citas')+' · '+crc(exp)+' en total'+(inc?' · '+crc(inc)+' cobrado':'')+'</p>';
   var jb=function(id){return JOBS.find(function(x){return x._id===id})};
-  Array.prototype.forEach.call(document.querySelectorAll("#dayList .job"),function(el){el.onclick=function(){openJob(jb(el.dataset.id))}});
+  Array.prototype.forEach.call(document.querySelectorAll("#dayList .job"),function(el){el.onclick=function(ev){openJob(jb(el.dataset.id));if(ev&&ev.target&&ev.target.closest&&ev.target.closest(".wfix"))setTimeout(function(){var t=$("jT");if(t){t.scrollIntoView({block:"center"});t.focus();t.select()}},380)}});
+  Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-cf]"),function(a){a.onclick=function(){confJob(jb(a.dataset.cf))}});
+  Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-rj]"),function(a){a.onclick=function(){rejSheet(jb(a.dataset.rj))}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-ed]"),function(b){b.onclick=function(){openJob(jb(b.dataset.ed))}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-py]"),function(b){b.onclick=function(){paySheet(jb(b.dataset.py))}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-st]"),function(e){e.onchange=function(){var j0=jb(e.dataset.st),d=Object.assign({},j0);delete d._id;d.id=d.id||j0._id;d.st=e.value;writeJob(d,j0).then(function(){if(e.value==="Lista"&&!Array.isArray(j0.pays)){var jj=Object.assign({},j0,{st:"Lista"});setTimeout(function(){paySheet(jj,true)},200)}toast(e.value==="Lista"?"¡Atendida! 💸":"Estado: "+e.value);if(e.value==="Lista"&&j0.st!=="Lista")setTimeout(function(){askFijo(d,function(){whenFree(function(){askRev(d)})})},900)},function(er){toast(errEs(er));renderAg()})}});
@@ -1094,8 +1118,34 @@ function travelMinLL(a,b){var d=kmLL(a,b)*1.35;return d<1.5?5:Math.max(5,Math.ro
 function prevJob(j){var L=dayJobs(j.date).filter(function(x){return active(x)&&x.id!==j.id&&tm(x.time)<tm(j.time)&&llOf(x)});return L.length?L[L.length-1]:null}
 function legMin(j){var a=prevJob(j),b=llOf(j);return a&&b?travelMinLL(llOf(a),b):null}
 function etaFor(j){var m=legMin(j);return m?Math.max(10,m):20}
+/* «Confirmar» (tarjeta y detalle): abre WhatsApp con el mensaje listo y la cita pasa sola a Confirmada. Solo cambia el estado
+   (update, no writeJob): las horas ya estaban apartadas y las marcas wa* del Worker no se tocan. */
+function jNow(id){for(var i=0;i<JOBS.length;i++)if(JOBS[i]._id===id)return JOBS[i];return null} // la cita como está AHORA (el detalle abierto guarda una copia vieja)
+function confJob(j){if(!j||!j._id||j.st!=="Por confirmar")return;var id=j._id;
+  setTimeout(function(){var n=jNow(id);if(!n||n.st!=="Por confirmar")return; // el cliente la canceló o movió mientras tanto: no se confirma a ciegas
+    db.doc("biz/"+BID+"/jobs/"+id).update({st:"Confirmada"}).then(function(){toast("Marcada como confirmada")},function(e){toast(errEs(e))})},400)}
+/* «Rechazar»: solo para reservas que entraron por la página y siguen por confirmar. El primer toque abre una hoja con el mensaje;
+   el botón «Sí» de la hoja ES el enlace a WhatsApp (un toque nuevo: el navegador solo deja abrir otra app unos 5 s después de un toque,
+   y con un confirm() de por medio la cita se cancelaba sin que WhatsApp se abriera). La cita pasa a Cancelada y la hora queda libre
+   (writeJob borra sus bloques y avisa al link «Mi cita»). Siempre se usa la cita como está ahora, no la copia del detalle. */
+function rejOk(j){return !!(j&&j.web===true&&j.st==="Por confirmar"&&j.tel)}
+function rejSheet(j0){var id=j0&&j0._id,j=id&&jNow(id);if(!rejOk(j)){toast("Esta reserva ya cambió");return}
+  var m=msgFor("rej",j);
+  sheet('<h2>¿Rechazar esta reserva?</h2><p class="small" style="margin-top:-4px"><b>'+esc(j.cli||"Cliente")+'</b> · '+esc(niceDay(j.date))+', '+esc(fh(j.time))+'</p>'
+    +'<p class="mute small">La cita se cancela y la hora queda libre. Se abre WhatsApp con este mensaje para avisarle:</p>'
+    +'<div class="card noi" id="rejM" style="box-shadow:none;white-space:pre-wrap;font-size:14px;margin:0 0 14px">'+esc(m)+'</div>'
+    +'<a class="btn wa" id="rejGo" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,m))+'">Sí, rechazar y avisar por WhatsApp</a>'
+    +'<button class="btn ghost" id="rejNo" style="margin-top:8px">No, dejarla</button>',
+    function(){$("rejNo").onclick=function(){closeSheet()};
+      $("rejGo").onclick=function(ev){var a=this;if(a.dataset.go||!rejOk(jNow(id))){ev.preventDefault();if(!a.dataset.go){toast("Esta reserva ya cambió");closeSheet()}return}a.dataset.go="1";rejJob(id)}})}
+function rejJob(id){setTimeout(function(){var n=jNow(id);closeSheet();if(!rejOk(n))return;
+    var d=Object.assign({},n);delete d._id;d.id=d.id||id;d.st="Cancelada";
+    writeJob(d,n).then(function(){toast("Reserva rechazada · la hora quedó libre")},function(e){toast(errEs(e))})},400)}
+/* «el mañana, martes…» suena mal: con hoy/mañana no va el artículo */
+function elD(d){return (/^(hoy|mañana|ayer),/.test(d)?"":"el ")+d}
 function msgFor(k,j){var n=first(j.cli),d=j.date?niceDay(j.date).toLowerCase()+" a las "+fh(j.time):"",it=(j.items||[]).length?"\n\n"+j.items.join(" + "):"";
-  if(k==="conf")return "¡Hola "+n+"! 👋 Te confirmamos tu cita en "+B.name+" el "+d+"."+it+(B.addr&&!B.home?"\n📍 "+B.addr:"")+"\n\n¡Te esperamos!";
+  if(k==="conf"){var wc=waCfg();return "¡Hola "+n+"! 👋 Te confirmamos tu cita en "+B.name+" "+elD(d)+"."+it+(+j.total>0?"\n💰 Total: "+crc(j.total):"")+(B.addr&&!B.home?"\n📍 "+B.addr:"")+(j.web===true&&wc.on&&wc.rem&&waPlan()&&B.waLive===true&&j.date>=addD(ymd(new Date()),2)?"\n\nEl día antes te llega un recordatorio por WhatsApp.":"")+"\n\n¡Te esperamos!"}
+  if(k==="rej")return "¡Hola "+n+"! 👋 Te escribo de "+B.name+". Qué pena, para "+elD(d)+" no vamos a poder atenderte 🙏\n\nSi quieres, puedes reservar otro día u hora aquí: "+link()+"\n\n¡Gracias por entender!";
   if(k==="rec")return "¡Hola "+n+"! 👋 Te recordamos tu cita en "+B.name+" el "+d+"."+it+(B.addr&&!B.home?"\n📍 "+B.addr:"")+"\n\n¡Te esperamos!";
   if(k==="rev")return "¡Hola "+n+"! Gracias por confiar en "+B.name+" 🙌\n\nSi algo no te quedó perfecto, avísame y lo arreglamos.\n\nY si quedaste contento, ¿nos ayudas con una reseña en Google? Es 1 minuto y nos ayuda muchísimo a que más gente nos encuentre ⭐\n"+B.rev+"\n\n¡Muchas gracias!";
   if(k==="go")return "¡Hola "+n+"! 👋 Te escribo de "+B.name+". Ya voy en camino a tu cita, llego en unos "+etaFor(j)+" minutos. ¡Nos vemos!";
@@ -1116,6 +1166,7 @@ function openJob(j,pre){pre=pre||{};var nw=!j;j=j||{cli:pre.cli||"",tel:pre.tel|
   var showLoc=B.home||j.ubic||j.addr,qa="";
   if(!nw&&j.tel){qa+='<a class="btn sm ghost" href="tel:'+esc(telN(j.tel))+'">📞 Llamar</a>';
     if(active(j)&&j.st!=="Lista")qa+='<a class="btn sm wa" target="_blank" rel="noopener" data-wa="'+(j.st==="Por confirmar"?"conf":"rec")+'">'+(j.st==="Por confirmar"?"✅ Confirmar":"🔔 Recordar")+'</a>';
+    if(rejOk(j))qa+='<button class="btn sm ghost rej" id="jRej">✕ Rechazar</button>';
     if(B.home&&active(j)&&j.st!=="Lista")qa+='<a class="btn sm wa" target="_blank" rel="noopener" data-wa="go">🚗 En camino</a>';
     if(j.st==="Lista")qa+='<a class="btn sm wa" target="_blank" rel="noopener" data-wa="ty">🙌 Agradecer</a>'+(B.rev?'<a class="btn sm wa" target="_blank" rel="noopener" data-wa="rev">⭐ '+(j.rv?"Reseña pedida":"Pedir reseña")+'</a>':"")}
   if(!nw&&active(j))qa+='<button class="btn sm ghost" id="jPy">💰 '+(dueOf(j)?"Debe "+crc(dueOf(j)):paidOf(j)?"Pagos":"Cobrar")+'</button>';
@@ -1166,8 +1217,9 @@ function bindJob(){if($("jV"))$("jV").onchange=function(){J.vi=+this.value;$("jS
   if($("jDone"))$("jDone").onclick=function(){saveJob("Lista")};
   if($("jPy"))$("jPy").onclick=function(){var jj=J.j;closeSheet(true);setTimeout(function(){paySheet(jj)},250)};
   if($("jDel"))$("jDel").onclick=function(){if(!confirm("¿Eliminar esta cita?"))return;var cp=Object.assign({},J.j);delJob(J.j).then(function(){closeSheet();undoToast("Cita eliminada",function(){restoreJob(cp)})},function(e){$("jErr").textContent=errEs(e)})};
+  if($("jRej"))$("jRej").onclick=function(){rejSheet(J.j)};
   Array.prototype.forEach.call(document.querySelectorAll("#shC [data-wa]"),function(a){var k=a.dataset.wa,j=J.j;a.href=waUrl(j.tel,msgFor(k,j));
-    a.onclick=function(){if(k==="rev"&&!j.rv&&j._id){j.rv=1;db.doc("biz/"+BID+"/jobs/"+j._id).update({rv:1}).catch(function(){})}if(k==="conf"&&j.st==="Por confirmar")setTimeout(function(){db.doc("biz/"+BID+"/jobs/"+j._id).update({st:"Confirmada"});toast("Marcada como confirmada")},400)}})}
+    a.onclick=function(){if(k==="rev"&&!j.rv&&j._id){j.rv=1;db.doc("biz/"+BID+"/jobs/"+j._id).update({rv:1}).catch(function(){})}if(k==="conf")confJob(j)}})}
 function askRev(j){if(!B.rev||!j||!j.tel||j.rv)return;var id=j.id||j._id;
   sheet('<div style="text-align:center"><div style="font-size:44px">⭐</div><h2>¿Le pides la reseña a '+esc(first(j.cli))+'?</h2><p class="mute">Es el mejor momento: acaba de ver el resultado. Cada reseña te sube en Google Maps.</p></div><a class="btn wa" id="rvGo" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("rev",j)))+'">Pedir reseña por WhatsApp</a><button class="btn alt" id="rvNo">Ahora no</button>',
     function(){$("rvGo").onclick=function(){if(id)db.doc("biz/"+BID+"/jobs/"+id).update({rv:1}).catch(function(){});setTimeout(closeSheet,400)};$("rvNo").onclick=function(){closeSheet()}})}
@@ -1402,7 +1454,7 @@ function jSug(m){var el=$("jCs");if(!el)return;var q=$("jC").value.trim(),A=clie
   var L=m===1&&!q?A.slice().sort(function(a,b){return (isFijo(b)-isFijo(a))||String(a.cli).localeCompare(String(b.cli))}):A.map(function(c){var s=CITALY.fz(q,c.cli);var d=q.replace(/\D/g,"");if(d.length>=3&&String(c.tel||"").indexOf(d)>=0)s=Math.max(s,1);if(c.d&&c.d.pl&&q.length>=2&&String(c.d.pl).toLowerCase().replace(/[\s-]/g,"").indexOf(q.toLowerCase().replace(/[\s-]/g,""))>=0)s=Math.max(s,1);return {c:c,s:s}}).filter(function(o){return o.s>0}).sort(function(a,b){return b.s-a.s}).map(function(o){return o.c});
   if(m===0&&L.length===1&&String(L[0].cli).toLowerCase()===q.toLowerCase()){el.innerHTML="";el.dataset.on="";return}
   L=L.slice(0,m===1?60:6);el.dataset.on=m===1?"all":"q";
-  el.innerHTML=L.length?L.map(function(c,i){return '<button type="button" data-k="'+i+'"><span>'+esc(c.cli)+(c.tel?' <small>· '+esc(c.tel)+'</small>':'')+(c.d&&c.d.pl?' <small>· '+esc(c.d.pl)+'</small>':'')+'</span><small>'+(c.rdue!=null?"🔔 Le toca":isFijo(c)?"🔁 "+esc(cadaTxt(c.d.cada)):c.n?c.n+(c.n===1?" visita":" visitas"):"")+'</small></button>'}).join(""):(m===1?'<p class="mute small" style="margin:4px 0">Todavía no tienes clientes guardados. Toca <b>+ Nuevo</b>.</p>':"");
+  el.innerHTML=L.length?L.map(function(c,i){return '<button type="button" data-k="'+i+'"><span>'+esc(c.cli)+(c.tel?' <small>· '+esc(telF(c.tel))+'</small>':'')+(c.d&&c.d.pl?' <small>· '+esc(c.d.pl)+'</small>':'')+'</span><small>'+(c.rdue!=null?"🔔 Le toca":isFijo(c)?"🔁 "+esc(cadaTxt(c.d.cada)):c.n?c.n+(c.n===1?" visita":" visitas"):"")+'</small></button>'}).join(""):(m===1?'<p class="mute small" style="margin:4px 0">Todavía no tienes clientes guardados. Toca <b>+ Nuevo</b>.</p>':"");
   Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"),function(b){b.onclick=function(){jPick(L[+b.dataset.k])}})}
 function jPick(c){$("jC").value=c.cli||"";$("jT").value=c.tel||"";if($("jU")&&c.ubic){$("jU").value=c.ubic;updU()}if(c.n&&!$("jHow").value)$("jHow").value="Cliente que vuelve";
   jRpSet(c);
@@ -1619,7 +1671,15 @@ function confetti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)ret
   document.body.appendChild(w);setTimeout(function(){w.remove()},2200)}
 function appBeep(msg){try{var A=window.AudioContext||window.webkitAudioContext,c=new A(),t=c.currentTime;[880,1175,1480].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.0001,t+i*.16);g.gain.exponentialRampToValueAtTime(.25,t+i*.16+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.16+.15);o.start(t+i*.16);o.stop(t+i*.16+.16)})}catch(e){}try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}toast(msg);try{var n=(document.title.match(/^\((\d+)\)/)||[0,0])[1];document.title="("+(+n+1)+") "+document.title.replace(/^\(\d+\)\s*/,"")}catch(e){}}
 function saveBiz(p){var ok=p.hours?"hor":p.services?"svc":(p.logo!=null||p.color)?"look":null;if(ok&&!(B.onb&&B.onb[ok])){p.onb=Object.assign({},B.onb||{});p.onb[ok]=true;setTimeout(function(){cheer(ok)},500)}
-  Object.keys(p).forEach(function(k){B[k]=p[k]});var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit().catch(function(e){toast(errEs(e));throw e})}
+  Object.keys(p).forEach(function(k){B[k]=p[k]});
+  function lote(){var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit()}
+  /* Las reglas no dejan que pub muestre más de lo que da el plan (30 nov). Si el plan acaba de bajar y a la app todavía no le
+     llegó el cambio, ese guardado se rechaza: se lee subs otra vez y, si el plan cambió, se reintenta una vez con el plan nuevo. */
+  var k0=tier()+"|"+lim("vid");/* el plan con el que se armó este guardado (antes de mandar: el cambio puede llegar mientras tanto) */
+  return lote().catch(function(e){
+    if(!(e&&e.code==="permission-denied"&&BID))throw e;
+    return db.doc("subs/"+BID).get().then(function(d){SUB=d.exists?d.data():null;if(tier()+"|"+lim("vid")===k0)throw e;return lote()},function(){throw e})})
+  .catch(function(e){toast(errEs(e));throw e})}
 Array.prototype.forEach.call(document.querySelectorAll("[data-s]"),function(b){b.onclick=function(){openSet(b.dataset.s)}});
 $("out").onclick=$("payOut").onclick=function(){if(confirm("¿Cerrar sesión?"))auth.signOut()};
 function openSet(s){
@@ -1859,6 +1919,7 @@ function waPlan(){if(!SUB||SUB.demo===true||SUB.status==="suspended")return "";v
   if(SUB.status==="trial")return "prueba";if(tier()==="nitro")return "nitro";if(SUB.waauto===true)return "extra";return ""}
 function waCfg(){var w=B&&B.waAuto||{};return {on:w.on===true,conf:w.conf!==false,rem:w.rem!==false}}
 function waCall(path){return auth.currentUser.getIdToken().then(function(t){return fetch((C.pushUrl||"").replace(/\/push$/,"")+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken:t})})}).then(function(r){return r.json()})}
+var WA_ERR_S={tope:"se acabaron los mensajes de tu plan",tel:"ese número no tiene WhatsApp",error:"WhatsApp no lo aceptó",freno:"se llegó al máximo de hoy"}; // corto, para la tarjeta
 var WA_ERR={tope:"se acabaron los mensajes",tel:"el número del cliente no es válido o no tiene WhatsApp",error:"WhatsApp no lo aceptó",freno:"se llegó al máximo de mensajes de hoy"};
 /* Lo que contestó el cliente con los botones del recordatorio. Solo vale si la cita sigue en la misma fecha y hora. */
 function waAns(j){return (j.waA==="si"||j.waA==="no")&&j.waAd===j.date+" "+j.time?j.waA:""}
@@ -1868,7 +1929,7 @@ function waMarks(j){var o=[],c=!!j.waC,r=!!(j.waR&&j.waRd===j.date),a=waAns(j);i
 /* En la tarjeta de la agenda, corto (el detalle de la cita trae el texto completo) */
 function waMarkS(j){var a=waAns(j);if(a)return '<span class="wamk'+(a==="si"?"":" wbad")+'">'+(a==="si"?"✅ Confirmó que llega":"⚠️ Avisó que no puede llegar")+'</span>'; // lo que contestó el cliente es lo que más importa: va solo
   var m=waMarks(j),ok=m.filter(function(x){return x[0]}),bad=m.filter(function(x){return !x[0]})[0];
-  return (ok.length?'<span class="wamk">'+(ok.length>1?"✓ Confirmación y recordatorio enviados":esc(ok[0][1]))+'</span>':"")+(bad?'<span class="wamk wbad" title="'+esc(bad[1])+'">No salió el WhatsApp automático</span>':"")}
+  return (ok.length?'<span class="wamk">'+(ok.length>1?"✓ Confirmación y recordatorio enviados":esc(ok[0][1]))+'</span>':"")+(bad?'<span class="wamk wbad" title="'+esc(bad[1])+'">No salió el WhatsApp automático'+(WA_ERR_S[j.waE]?": "+WA_ERR_S[j.waE]:"")+'</span>'+(j.waE==="tel"&&active(j)?'<span class="wamk wfix">✏️ Corregir el número</span>':""):"")}
 function waaSheet(){var pl=waPlan(),A=C.addons&&C.addons.waauto||{n:"Recordatorios automáticos por WhatsApp",crc:2900,usd:5},U0=null;
   var prev='<div class="waP noi"><small>Así le llega a tu cliente:</small><div class="waB">Hola Ana, te recordamos tu cita en <b>'+esc(B.name||"tu negocio")+'</b>: mañana viernes 4 de diciembre a las 10:00 am. Toca <b>Confirmo</b> si vas a llegar o <b>No puedo ir</b> si no puedes. Este es un mensaje automático.<em>4:05 p. m.</em><span class="wbt" aria-hidden="true">↩ Confirmo</span><span class="wbt" aria-hidden="true">↩ No puedo ir</span></div></div>';
   var head='<h2>Recordatorios automáticos por WhatsApp</h2><p class="mute small" style="margin-top:-4px">Citaly le escribe solo a tu cliente: una confirmación cuando reserva y un recordatorio el día antes, con botones para que confirme o avise que no puede llegar. Salen del número de Citaly con el nombre de tu negocio, y lo que conteste te llega a vos.</p><p class="small" id="waaWeb" style="margin:0 0 4px">Sale para las citas que tus clientes reservan en tu página.</p>'+prev; // decisión del 30 nov: las citas que el dueño mete a mano no reciben nada automático
@@ -1878,7 +1939,7 @@ function waaSheet(){var pl=waPlan(),A=C.addons&&C.addons.waauto||{n:"Recordatori
       function(){$("waPl").onclick=function(){closeSheet();setTimeout(planSheet,250)}});return}
   var w=waCfg();
   function save(){var o={on:$("waaOn").checked,conf:$("waaC")?$("waaC").checked:w.conf,rem:$("waaR")?$("waaR").checked:w.rem},old=B.waAuto;w=o;B.waAuto=o;draw();render();
-    db.doc("biz/"+BID).set({waAuto:o},{merge:true}).then(function(){toast(o.on?"Recordatorios automáticos encendidos ✓":"Recordatorios automáticos apagados")},function(e){B.waAuto=old;w=waCfg();draw();render();toast(errEs(e))})}
+    db.doc("biz/"+BID).set({waAuto:o},{merge:true}).then(function(){if(B.slug)db.doc("pub/"+B.slug).update({waC:waPub(B)}).catch(function(){});toast(o.on?"Recordatorios automáticos encendidos ✓":"Recordatorios automáticos apagados")},function(e){B.waAuto=old;w=waCfg();draw();render();toast(errEs(e))})}
   function uso(){var max=U0&&U0.ok&&U0.plan?+U0.max||WA_MAX[pl]:WA_MAX[pl];return U0&&U0.ok&&U0.n!=null?(+U0.n||0)+" de "+max+(pl==="prueba"?" mensajes de tu prueba":" mensajes este mes"):"—"}
   function draw(){if(!$("waaBox"))return;var off=!!(U0&&U0.ok&&U0.live===false),lk=off&&!w.on;
     $("waaBox").innerHTML=(off?'<div class="warnbox" id="waaLive" style="margin-bottom:8px">🚧 Muy pronto: estamos terminando de conectar WhatsApp</div>':'')
@@ -1891,7 +1952,9 @@ function waaSheet(){var pl=waPlan(),A=C.addons&&C.addons.waauto||{n:"Recordatori
         var E={no_config:"Todavía estamos conectando WhatsApp. Probá más tarde.",plan:"Tu plan no incluye los recordatorios automáticos.",tope:"Ya se acabaron los mensajes de este mes.",limite:"Ya pediste 3 pruebas hoy. Probá mañana.",limite_prueba:"Ya te mandaste las 3 muestras que trae la prueba gratis.",ocupado:"Por hoy ya no se pueden mandar más muestras. Probá mañana.",tel:"Revisá el WhatsApp de tu negocio en «Mi negocio»: no es un número válido.",wa:"WhatsApp no aceptó el mensaje. Probá de nuevo en un rato.",sesion:"Tu sesión venció. Cerrá sesión y volvé a entrar.",negocio:"No encontramos tu negocio. Escribinos a soporte."};
         toast(j&&j.ok?"Listo ✓ te mandamos la prueba al WhatsApp "+(j.to||""):E[j&&j.error]||"No se pudo enviar la prueba. Probá de nuevo.");if(j&&j.ok)load()},
       function(){b.disabled=false;b.textContent="📩 Enviarme una prueba";toast("Sin conexión. Probá de nuevo.")})}}
-  function load(){waCall("/wa/uso").then(function(j){U0=j||null;draw()},function(){U0=null;draw()})}
+  function live(){if(!(U0&&U0.ok&&typeof U0.live==="boolean")||B.waLive===U0.live)return;var v=U0.live;B.waLive=v;
+    db.doc("biz/"+BID).set({waLive:v},{merge:true}).then(function(){if(B.slug)db.doc("pub/"+B.slug).update({waC:waPub(B)}).catch(function(){})},function(){})}
+  function load(){waCall("/wa/uso").then(function(j){U0=j||null;draw();live()},function(){U0=null;draw()})}
   sheet(head+'<div id="waaBox"></div>',function(){draw();load()})}
 /* ---------- Asistente con IA (30 nov): chat que hace cosas. Todo el chat vive en app/ia.js, que se baja SOLO la primera vez que se
    abre el asistente (no suma nada al abrir la app). Aquí queda lo poco que la Agenda necesita sin gastar IA ni leer Firestore:

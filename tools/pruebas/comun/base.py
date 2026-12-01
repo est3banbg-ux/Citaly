@@ -15,6 +15,9 @@ from playwright.sync_api import sync_playwright
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 FALSO = open(os.path.join(os.path.dirname(__file__), "firebase-falso.js"), encoding="utf-8").read()
+# Imitación de las reglas nuevas (30 nov) para lo que escribe el dueño en est/ (y pub/): va pegada al Firebase falso, en TODAS las
+# páginas; el admin y las páginas sin sesión no pasan por ella. window.__SIN_REGLAS = true la apaga.
+FALSO += "\n" + open(os.path.join(os.path.dirname(__file__), "reglas-dueno.js"), encoding="utf-8").read()
 # TEMA=laca (o perla): abre todas las páginas con ese tema premium de la app ya elegido, para correr
 # las pruebas de siempre con el tema puesto (python3 tools/pruebas/correr.py app, con TEMA=laca delante).
 TEMA = os.environ.get("TEMA")

@@ -14,6 +14,8 @@ Es opcional: sin esto, registrás el pago a mano en el panel (botón Cobrar).
 
 El plan se detecta por el nombre del producto en Polar (debe contener Arranque, Turbo o Nitro) y el cliente por su correo: tiene que ser el mismo con el que entra a Citaly. Si no coincide, el pago queda en Cobros → "Pagos de Polar sin cuenta".
 
+**Estado público (desde el 30 nov):** al activar el plan, el Worker escribe `subs/{negocio}` y `est/{negocio}` (`{status, until}`, la copia que leen las páginas sin sesión) en UNA escritura atómica (`:commit`). Si esa escritura falla, escribe `subs` como antes y después `est` aparte. Con el Worker viejo un pago deja `est` atrasado: por eso en `docs/SEGURIDAD-30nov.md` el Worker nuevo se pega ANTES de las reglas finales, y justo antes se vuelve a tocar «Sincronizar estado público» en el admin.
+
 
 ---
 ## Asistente con IA (ruta /ia del mismo Worker)

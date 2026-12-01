@@ -1229,7 +1229,12 @@ export default {
     const months = +((s.months || {}).integerValue || 0), until = s.until && s.until.timestampValue ? Date.parse(s.until.timestampValue) : 0;
     const left = !!(s.leftPromo || {}).booleanValue, promo = tier === PROMO.plan && !left && months < PROMO.months;
     const base = (s.demo || {}).booleanValue ? Date.now() : Math.max(Date.now(), until);
-    await patch(env, tk, "subs/" + bid, { plan: V("mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(promo ? PROMO.price : TIERS[tier]), months: V(months + 1), until: T(addMonth(base)) });
+    const nu = T(addMonth(base)), sf = { plan: V("mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(promo ? PROMO.price : TIERS[tier]), months: V(months + 1), until: nu };
+    /* subs y est/{bid} (estado público: copia de status/until que leen las páginas sin sesión) en UNA escritura atómica.
+       Si falla, como antes: subs solo y después est aparte (el admin tiene «Sincronizar estado público» por si acaso). */
+    const dn = (p) => `projects/${env.FB_PROJECT}/databases/(default)/documents/${p}`;
+    const w = await waCommit(env, tk, [{ update: { name: dn("subs/" + bid), fields: sf }, updateMask: { fieldPaths: Object.keys(sf) } }, { update: { name: dn("est/" + bid), fields: { status: V("active"), until: nu } } }]);
+    if (!w.ok) { await patch(env, tk, "subs/" + bid, sf); await patch(env, tk, "est/" + bid, { status: V("active"), until: nu }); }
     return new Response("plan activado");
   },
   // Cron de cada hora: correos automáticos y, después, recordatorios de WhatsApp. Si en Cloudflare se agrega un cron aparte

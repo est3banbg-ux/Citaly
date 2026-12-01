@@ -28,6 +28,29 @@ service cloud.firestore {
       return s.status != 'suspended' && s.until > request.time;
     }
     function str(v, max) { return v is string && v.size() <= max; }
+    // Campos opcionales: si vienen, con su tipo y tamaño
+    function opcStr(d, k, max) { return !(k in d) || str(d[k], max); }
+    function opcNum(d, k, lo, hi) { return !(k in d) || (d[k] is number && d[k] >= lo && d[k] <= hi); }
+    // Cita que crea un cliente SIN sesión desde la página de reservas (r/index.html, submit → mk): SOLO estas claves (30 nov).
+    // Siempre: id, cli, tel, items, lines, date, time, dur, sub, disc, fee, total, veh, ubic, addr, zone, zask, how, note,
+    // st, web, src, at. Con «Elegir con quién»: who (nombre) y wk (cupo 0–9). En el primer intento (link de «Mi cita»): tk.
+    // cli, tel, note, total, items, date, time, st y web se revisan en el create de jobs (como antes).
+    function citaWebOk(jid, d) {
+      return d.keys().hasOnly(['id', 'cli', 'tel', 'items', 'lines', 'date', 'time', 'dur', 'sub', 'disc', 'fee', 'total',
+            'veh', 'ubic', 'addr', 'zone', 'zask', 'how', 'note', 'st', 'web', 'src', 'at', 'who', 'wk', 'tk'])
+        && (!('id' in d) || d.id == jid)
+        && (!('lines' in d) || (d.lines is list && d.lines.size() <= 10))
+        && opcNum(d, 'dur', 0, 14400)
+        && opcNum(d, 'sub', -9999999, 9999999)
+        && opcNum(d, 'disc', -9999999, 9999999)
+        && opcNum(d, 'fee', -9999999, 9999999)
+        && opcNum(d, 'at', 0, 100000000000000)
+        && opcNum(d, 'wk', -1, 9)
+        && opcStr(d, 'veh', 200) && opcStr(d, 'ubic', 60) && opcStr(d, 'addr', 300) && opcStr(d, 'zone', 100)
+        && opcStr(d, 'how', 60) && opcStr(d, 'src', 20) && opcStr(d, 'who', 60)
+        && (!('zask' in d) || d.zask is bool)
+        && (!('tk' in d) || (d.tk is string && d.tk.size() >= 20 && d.tk.size() <= 40));
+    }
     // Cupos: slots/{dia_HHMM} es el cupo 1; {dia_HHMM_k} los siguientes. k debe ser menor que los cupos del negocio.
     function laneOk(bid, sid) {
       return sid.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}(_[1-9])?$')
@@ -61,6 +84,42 @@ service cloud.firestore {
               && citaTs(d.date, d.time) > request.time + duration.value(2, 'h')));
     }
 
+    // ===== Plan que puede mostrar la página pública (30 nov) =====
+    // MISMO cálculo que tier() de la app (app/index.html): sin subs → arranque; status 'trial' → nitro (la prueba gratis prueba
+    // todo, aunque esté vencida); tier arranque/turbo/nitro → ese; plan 'mensual' sin tier → arranque; lo demás → nitro.
+    function tierDe(s) {
+      return s.get('status', null) == 'trial' ? 'nitro'
+        : (s.get('tier', null) in ['arranque', 'turbo', 'nitro'] ? s.get('tier', null)
+        : (s.get('plan', null) == 'mensual' ? 'arranque' : 'nitro'));
+    }
+    function rango(t) { return t == 'nitro' ? 2 : (t == 'turbo' ? 1 : 0); }
+    // Lo que el dueño o su equipo escribe en pub/{slug} no puede dar más de lo que paga (los topes de la app: LIMS, svcMax de cfg.js,
+    // EST_MIN y FEAT): plan, fotos (3/8/12) y videos (6/12/24; 6 en la prueba), servicios (10/40/200), reseñas y preguntas (3/8/12),
+    // estilos de Turbo y Nitro, cupos (1 en Arranque, hasta 10), personas de «Elegir con quién» (5 en Turbo, 10 en Nitro), y en
+    // Arranque nada de pasos, «por qué elegirnos», domicilio, zonas, adelanto ni «Elegir con quién».
+    // Es «no más de», no «igual»: la app escribe el plan de abajo mientras su copia de subs no llega (registro, al abrir, pagos).
+    // getAfter: en el registro subs se crea en el mismo lote; en lo demás es lo mismo que get.
+    function pubPlanOk(d) {
+      let sp = /databases/$(database)/documents/subs/$(d.biz);
+      let s = existsAfter(sp) ? getAfter(sp).data : null;
+      let r = s == null ? 0 : rango(tierDe(s));
+      let prueba = s != null && s.get('status', null) == 'trial';
+      let w = d.get('web', {});
+      let cap = d.get('cap', {});
+      let lim = r == 2 ? 12 : (r == 1 ? 8 : 3);
+      return d.get('tier', '') in ['arranque', 'turbo', 'nitro'] && rango(d.tier) <= r
+        && cap.get('fot', 0) is number && cap.get('fot', 0) >= 1 && cap.get('fot', 0) <= lim
+        && cap.get('vid', -1) is number && cap.get('vid', -1) >= 0 && cap.get('vid', -1) <= (prueba ? 6 : (r == 2 ? 24 : (r == 1 ? 12 : 6)))
+        && d.get('services', []).size() <= (r == 2 ? 200 : (r == 1 ? 40 : 10))
+        && w.get('reviews', []).size() <= lim && w.get('faqs', []).size() <= lim
+        && (r >= 2 || !(w.get('estilo', '') in ['atrevido', 'elegante']))
+        && (r >= 1 || !(w.get('estilo', '') in ['glass', 'fresco']))
+        && d.get('lanes', 1) is number && d.get('lanes', 1) <= (r >= 1 ? 10 : 1)
+        && d.get('pros', []).size() <= (r == 2 ? 10 : (r == 1 ? 5 : 0))
+        && (r >= 1 || (!('steps' in w) && !('why' in w) && d.get('home', false) == false && d.get('zones', []).size() == 0
+                       && d.get('dep', null) == null && d.get('quien', false) == false));
+    }
+
     // Perfil público de cada negocio (lo lee la página de reservas)
     match /pub/{slug} {
       allow read: if true;
@@ -70,9 +129,10 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/biz/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/biz/$(request.auth.uid)).data.slug == slug
         && !exists(/databases/$(database)/documents/biz/$(request.auth.uid))
+        && pubPlanOk(request.resource.data)
       ));
       allow update: if isAdmin()
-        || (isOwner(resource.data.biz) && request.resource.data.biz == resource.data.biz);
+        || (isOwner(resource.data.biz) && request.resource.data.biz == resource.data.biz && pubPlanOk(request.resource.data));
       allow delete: if isAdmin();
 
       // Fotos de la página web del negocio
@@ -104,10 +164,33 @@ service cloud.firestore {
       allow delete: if isAdmin() || (verified() && resource.data.rol == 'equipo' && ownsBiz(resource.data.biz));
     }
 
-    // Mensualidad de cada negocio: la maneja el admin. Al registrarse, el negocio crea su prueba gratis (máx. 31 días).
-    match /subs/{bid} {
-      // Las páginas públicas leen un negocio a la vez (estado y vencimiento); listar todos es solo del admin
+    // Estado público de cada negocio (30 nov): est/{bid} = {status, until}, copia de subs/{bid}. Es lo único que leen
+    // las páginas sin sesión (reservas y web) para saber si el negocio está abierto; no trae datos personales.
+    // Escriben: el admin, el Worker (cuenta de servicio, no pasa por estas reglas) y el propio negocio (dueño o equipo,
+    // también en el lote del registro), pero el negocio SOLO una copia exacta de lo que dice subs/{bid} en ese momento.
+    function estFiel(bid) {
+      let d = request.resource.data;
+      let sp = /databases/$(database)/documents/subs/$(bid);
+      return isOwner(bid)
+        && d.keys().hasOnly(['status', 'until'])
+        && existsAfter(sp)
+        && estIgual(d, getAfter(sp).data);
+    }
+    function estIgual(d, s) {
+      return d.get('status', null) == s.get('status', null) && d.get('until', null) == s.get('until', null);
+    }
+    match /est/{bid} {
       allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() || estFiel(bid);
+      allow delete: if isAdmin();
+    }
+
+    // Mensualidad de cada negocio: la maneja el admin. Al registrarse, el negocio crea su prueba gratis (hasta 8 días).
+    match /subs/{bid} {
+      // Privado desde el 30 nov (trae el correo del dueño y lo que paga): solo el negocio (dueño o equipo) y el admin.
+      // Las páginas sin sesión leen est/{bid}. Ojo: get() dentro de estas reglas (subOk, estFiel) no depende de esto.
+      allow get: if isOwner(bid) || isAdmin();
       allow list: if isAdmin();
       allow write: if isAdmin();
       allow create: if selfSignup(bid)
@@ -174,6 +257,8 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/biz/$(bid)/holds/$(request.resource.data.tel)).data.job == jid
           // las marcas de los WhatsApp automáticos solo las escribe el Worker
           && !request.resource.data.keys().hasAny(['waA', 'waAt', 'waAd', 'waC', 'waR', 'waRd', 'waE', 'waRt', 'waRn'])
+          // solo lo que escribe la página de reservas, con tipos y tamaños sanos (30 nov)
+          && citaWebOk(jid, request.resource.data)
         );
       }
 
