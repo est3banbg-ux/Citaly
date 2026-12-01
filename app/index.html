@@ -1636,7 +1636,8 @@ function saveBiz(p){var ok=p.hours?"hor":p.services?"svc":(p.logo!=null||p.color
   function lote(){var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit()}
   /* Las reglas no dejan que pub muestre más de lo que da el plan (30 nov). Si el plan acaba de bajar y a la app todavía no le
      llegó el cambio, ese guardado se rechaza: se lee subs otra vez y, si el plan cambió, se reintenta una vez con el plan nuevo. */
-  return lote().catch(function(e){var k0=tier()+"|"+lim("vid");
+  var k0=tier()+"|"+lim("vid");/* el plan con el que se armó este guardado (antes de mandar: el cambio puede llegar mientras tanto) */
+  return lote().catch(function(e){
     if(!(e&&e.code==="permission-denied"&&BID))throw e;
     return db.doc("subs/"+BID).get().then(function(d){SUB=d.exists?d.data():null;if(tier()+"|"+lim("vid")===k0)throw e;return lote()},function(){throw e})})
   .catch(function(e){toast(errEs(e));throw e})}

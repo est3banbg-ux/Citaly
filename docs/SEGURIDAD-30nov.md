@@ -50,6 +50,8 @@ Si sale una lista de «Sin mensualidad», son negocios que nunca tuvieron plan: 
 ## Paso 4 · Revisar unas páginas (vos)
 Abrí 2 o 3 páginas de negocios reales y su «Reservar»: un negocio al día abre normal. Si tenés uno pausado, su página de reservas dice que no está recibiendo reservas, como siempre.
 
+Ojo: en este paso las páginas todavía se guían por la mensualidad de siempre, así que verlas bien no prueba el estado público. La prueba de verdad es esta: en el admin pausá tu negocio de prueba → **Revisar estado público** tiene que seguir diciendo «Todo al día ✓» → reactivalo.
+
 Opcional: admin → Más → Enlaces → **Revisar planes de las páginas**. Lista las páginas que hoy muestran más de lo que su plan permite. No hay que hacer nada: se arreglan solas la próxima vez que el dueño abra la app.
 
 ## Paso 5 · Esperar que se regeneren las páginas de los negocios
@@ -68,6 +70,8 @@ Cambio: cuando alguien paga con tarjeta (Polar), además de activar el plan escr
 
 **Revisar:** en el editor de Cloudflare buscá (Ctrl+F) `est/`: tiene que aparecer. El próximo pago con tarjeta debe dejar el negocio «Al día» como siempre.
 
+**Antes de pegar:** este archivo también trae los recordatorios automáticos de WhatsApp. Si todavía NO has pegado el Worker de los recordatorios, avisale a Claude antes de este paso (sin la llave de WhatsApp puesta no manda nada, pero mejor confirmarlo).
+
 **Si algo sale mal:** Cloudflare → el Worker → Implementaciones (Deployments) → volver a la versión anterior.
 Ojo: si ya tenés el disparador de WhatsApp `*/10 * * * *`, no lo toqués en este paso.
 
@@ -82,13 +86,24 @@ Estas sí cierran: la mensualidad queda privada, las citas solo traen lo de la p
 1. Abrí `firestore.rules` en GitHub y copiá TODO.
 2. https://console.firebase.google.com/project/citaly-cb101/firestore/rules → borrar → pegar → **Publicar**.
 
-**Revisar (en este orden, 5 minutos):**
-1. Abrí la página de reservas de tu negocio de prueba y hacé una reserva de prueba: tiene que entrar y verse en la app.
-2. En la app de tu negocio de prueba cambiá algo pequeño (por ejemplo la promo) y guardá: tiene que decir «Guardado».
-3. Abrí la página de un negocio real al día y su «Reservar»: abren normal.
-4. Admin → Más → Enlaces → Revisar estado público: «Todo al día ✓».
+Hacelo apenas termines el paso 7, sin dejar pasar horas.
 
-**Si algo sale mal:** en Firebase, historial de reglas → publicá otra vez las del **paso 1** (las de `docs/reglas-paso-1.rules`). Todo vuelve a funcionar como en el paso 4. Avisale a Claude qué pasó.
+**Si al tocar Publicar sale un error en rojo:** no se publicó nada y todo sigue igual. Pará ahí y mandale una captura a Claude.
+
+**Revisar (en este orden, unos 15 minutos).** Estas reglas nunca han corrido en el Firebase de verdad, solo en las pruebas de Claude. Por eso hay que probar lo más delicado con tu negocio de prueba:
+1. **Reserva sencilla:** abrí la página de reservas de tu negocio de prueba y hacé una reserva: tiene que entrar y verse en la app.
+2. **Guardar en la app:** en la app de tu negocio de prueba cambiá algo pequeño (por ejemplo la promo) y guardá: tiene que decir «Guardado».
+3. **Registro nuevo (el más importante):** en una ventana privada (incógnito), con otro correo de Google, registrá un negocio nuevo en `citalyapp.com/app/?nuevo=1`. Tiene que llegar a la pantalla de bienvenida. Borralo de una vez desde el admin (ficha → «Pausar o borrar» → Borrar negocio), antes de que le lleguen los correos automáticos. Ojo: a Meta le va a contar un registro de más en los anuncios; es solo ese.
+4. **Pausar:** en el admin (ficha → «Pausar o borrar») pausá tu negocio de prueba: su página de reservas tiene que decir que no está recibiendo reservas. Reactivalo: vuelve a abrir. Ojo: al reactivarlo queda «Activo»; si estaba en prueba gratis, la prueba se termina ahí (para un negocio de prueba no importa).
+5. **Plan Arranque** (hacelo después del 4, para que el negocio ya diga «Activo» y no «Prueba»; en prueba gratis cuenta como Nitro y no se probaría nada):
+   - Admin → ficha → Plan y cobros → «Cambiar plan o fecha» → Arranque, con una fecha que todavía no haya pasado.
+   - En la app, revisá que Ajustes → Mi plan diga **Arranque** y guardá un cambio pequeño: «Guardado».
+   - Ponelo en Turbo, guardá otra vez, y devolvelo al plan que tenía.
+6. **Reserva completa:** si tu negocio de prueba tiene domicilio con zonas, precio por vehículo o «Elegir con quién», hacé una reserva usando todo eso y después cancelala desde el link de «Mi cita».
+7. Abrí la página de un negocio real al día y su «Reservar»: abren normal.
+8. Admin → Más → Enlaces → Revisar estado público: «Todo al día ✓».
+
+**Si cualquiera de esos falla:** en Firebase, historial de reglas → publicá otra vez las del **paso 1** (las de `docs/reglas-paso-1.rules`). Todo vuelve a funcionar como en el paso 4. Avisale a Claude cuál falló.
 
 ---
 
@@ -97,6 +112,8 @@ Estas sí cierran: la mensualidad queda privada, las citas solo traen lo de la p
 2. Si el dueño abre su app, también se arregla solo.
 
 **Ojo:** si alguna vez cambiás una mensualidad a mano en la consola de Firebase (sin usar el admin), después tocá **Sincronizar estado público**. Los cambios hechos desde el admin, la app o el pago con tarjeta ya lo hacen solos.
+
+**Rutina:** una vez por semana, admin → Más → Enlaces → **Revisar estado público**. Si no dice «Todo al día ✓», tocá Sincronizar. (Pendiente: que el Worker lo revise solo todos los días.)
 
 ## Volver TODO atrás (si hiciera falta)
 El orden es al revés y es importante:

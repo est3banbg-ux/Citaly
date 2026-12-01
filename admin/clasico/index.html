@@ -453,7 +453,8 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
     var mon=E.plan==="trial"||E.plan==="mensual",sub=mon?{name:E.name,email:E.email,plan:E.plan,total:0,demo:false}:{name:E.name,email:E.email,plan:E.plan,total:E.total,demo:E.demo,until:FAR()};
     if(nw){sub.start=now;sub.status=E.plan==="trial"?"trial":"active";if(mon)sub.until=TS.fromMillis(Date.now()+(E.plan==="trial"?(C.trialDays||30)*864e5:31*864e5))}
     bt.set(db.doc("subs/"+bid),sub,{merge:true});
-    if(ce)bt.set(db.doc("est/"+bid),estTras(nw?null:SUBS[bid],sub));
+    /* est solo si este guardado cambia status o until (o es nuevo o no tenía subs): ver nucleo.js del admin nuevo */
+    if(ce&&(nw||!SUBS[bid]||"status" in sub||"until" in sub))bt.set(db.doc("est/"+bid),estTras(nw?null:SUBS[bid],sub));
     all.forEach(function(em){bt.set(db.doc("own/"+em),{biz:bid,rol:em===E.email?"dueño":"equipo",name:E.name})});
     (E.oldEmails||[]).forEach(function(em){if(all.indexOf(em)<0)bt.delete(db.doc("own/"+em))});
     if(nw&&!mon&&E.paidNow>0)bt.set(db.collection("payments").doc(),{biz:bid,name:E.name,amt:E.paidNow,at:Date.now(),type:"setup",plan:E.plan});

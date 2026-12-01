@@ -361,7 +361,9 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
     if(!nw){if(!SUBS[bid]){if(!E.demo)sub={name:E.name,email:E.email,plan:"trial",status:"trial",demo:false,start:now,until:TS.fromMillis(Date.now()+(C.trialDays||7)*864e5)}}
       else if(!E.planTouched||E.stale)sub={name:E.name,email:E.email}}
     bt.set(db.doc("subs/"+bid),sub,{merge:true});
-    if(ce)bt.set(db.doc("est/"+bid),estTras(nw?null:SUBS[bid],sub));
+    /* est solo se escribe si este guardado cambia status o until (o el negocio es nuevo o no tenía subs): si solo cambia el nombre,
+       no se toca, para no pisar con la copia vieja del admin el estado que acaba de dejar un pago con tarjeta. */
+    if(ce&&(nw||!SUBS[bid]||"status" in sub||"until" in sub))bt.set(db.doc("est/"+bid),estTras(nw?null:SUBS[bid],sub));
     all.forEach(function(em){bt.set(db.doc("own/"+em),{biz:bid,rol:em===E.email?"dueño":"equipo",name:E.name})});
     (E.oldEmails||[]).forEach(function(em){if(all.indexOf(em)<0)bt.delete(db.doc("own/"+em))});
     if(nw&&!mon&&E.paidNow>0)bt.set(db.collection("payments").doc(),{biz:bid,name:E.name,amt:E.paidNow,at:Date.now(),type:"setup",plan:E.plan});
