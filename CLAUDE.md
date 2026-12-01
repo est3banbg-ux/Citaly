@@ -31,7 +31,7 @@
 | Fotos / reseñas / preguntas (`LIMS`) | 12 | 3 | 8 | 12 |
 | Videos en la web (`LIMS.vid`) | **6** | 6 | 12 | 24 |
 | Estilos de página (`EST_MIN`) | todos | Clásico | + `glass`, `fresco` | + `atrevido`, `elegante` |
-| Asistente IA por día | 10 | 0 | 5 | 30 |
+| Asistente con IA, pedidos por día (rama `asistente-ia`; lo publicado hoy: 10 / 0 / 5 / 30) | 40 | 5 | 40 | 150 |
 | Temas premium de la app (Laca, Perla) | sí | con candado | sí | sí |
 | Elegir con quién (personas que el cliente puede escoger) | 10 | — | 5 | 10 |
 
@@ -53,7 +53,7 @@ En la app, `tier()` devuelve `nitro` durante la prueba; `lim("vid")` devuelve 6 
 | `tools/` | Generadores y pruebas (ver abajo). `seo-slugs.json`, `seo-lastmod.json`, `seo-noindex.json`, `og-hash.json`, `para-lastmod.json` |
 | `cfg.js` | Config compartida (`CITALY`): Firebase, planes, addons, `mods`, tipos de negocio, plantillas, portadas, íconos, `fz`, paletas |
 | `firestore.rules` | Reglas de Firestore. **Se pegan a mano en Firebase** (las publica Esteban) |
-| `docs/` | `OPERACION.md` (uptime, respaldos, Blaze), `GOOGLE-BUSINESS.md` (enlace de citas en GBP) |
+| `docs/` | `OPERACION.md` (uptime, respaldos, Blaze), `GOOGLE-BUSINESS.md` (enlace de citas en GBP), `ASISTENTE-IA.md` (contrato entre la app y el Worker del asistente con chat) |
 | `demo/`, `img/` | Demo GlassStudioCR; capturas, `img/ic/` (íconos de servicio en PNG), `img/planes/`, `og-citaly.png` |
 
 ### `cfg.js` en corto
@@ -84,7 +84,7 @@ En la app, `tier()` devuelve `nitro` durante la prueba; `lim("vid")` devuelve 6 
 | `own/{correo}` | Quién entra a qué negocio `{biz, rol: "dueño"/"equipo"}`. El dueño agrega/quita su equipo | |
 | `subs/{bid}` | Mensualidad: `plan` (`trial`/`mensual`), `tier`, `status` (`trial`/`active`/`suspended`), `until`, `months`, `leftPromo`, `demo`, `price` | lectura pública de uno; escribe admin; el registro crea la prueba |
 | `payments`, `adm`, `leads` | Pagos, notas/etiquetas internas, prospectos | solo admin |
-| `ia` | Conteo de usos del asistente por negocio y día | lo escribe el Worker (cuenta de servicio) |
+| `ia` | Conteo de pedidos del asistente por negocio y día; con el chat también `ia/_mes_AAAA-MM` (costo estimado del mes) | lo escribe el Worker (cuenta de servicio) |
 
 - Admin = el correo de `CITALY.admin` / `isAdmin()` en las reglas, con correo verificado.
 - Slugs reservados: lista `reservedSlug()` en las reglas = la de `app/index.html`. `tools/gen-seo.mjs` además reserva `tools`.
@@ -111,6 +111,16 @@ Rutas: `POST /` webhook de Polar `order.paid` (activa el plan por id de referenc
 - Pruebas: `tools/pruebas/worker/` (Node, corre el `worker.js` real con internet falso; el Firestore falso respeta `currentDocument.exists` en los PATCH), más las de app (`app/prueba_recordatorios_auto.py`) y reservas (`reservas/prueba_link_wa.py`, `reservas/prueba_link_wa_con_quien.py`, `reservas/prueba_marcas_wa_reglas.py`). `webhook/worker.min.js` es una copia exacta de `worker.js` (`cp`), como siempre.
 - **Al pasar a `main`: `git merge --squash`** y escribir el mensaje a mano. El commit `cecbe44` de la rama trae una línea `Novedad:` que anunciaría la función a todos los dueños; ponerla solo cuando WhatsApp ya esté conectado y probado. En ese momento quitar también «(próximamente)» del plan Nitro en `cfg.js` (y subir `cfg.js?v=`).
 - Falta para la versión 1.1: avisarle al cliente cuando el dueño cambia la cita, recordatorio 2 horas antes, cobro del extra desde la app. (WhatsApp automático para citas hechas a mano: por ahora NO, decisión del 30 nov.)
+
+### Asistente con IA: chat que hace cosas (rama `asistente-ia`, 30 nov · **sin publicar**)
+- Contrato completo en `docs/ASISTENTE-IA.md`; plan de producto en el doc del proyecto `claude/mejorar-ia-citaly.md`; propuesta aprobada: lienzo «Citaly · Asistente con IA (propuesta)» en claude.ai.
+- **La IA propone y la app ejecuta.** El Worker (`/ia`, `mode: "chat"`) solo habla con Claude: pone el texto del sistema y las herramientas (`IA_TOOLS`), valida el pedido con lista blanca, cobra el pedido de forma atómica (`iaPedido`: un pedido = un mensaje del dueño, hasta 5 vueltas) y lleva el costo del mes (`iaGasto`, freno `IA_MES_USD`, sub-tope de pruebas). No lee ni escribe citas.
+- En la app todo vive en `app/ia.js`, que se baja **solo al abrir el asistente** (regla 18). Las herramientas de leer corren sobre lo ya cargado; las de proponer dibujan una ficha y solo al tocar **Confirmar** usan el camino de siempre (`writeJob`, horas libres, guardar ajustes). Tres promesas que no se rompen: nada cambia sin Confirmar; **los teléfonos de los clientes nunca salen del teléfono del dueño** (las herramientas devuelven `ref` + nombre); nombres y notas son datos, no órdenes.
+- En la Agenda (solo en modo «Siempre a mano», `biz.iaUi` / `localStorage["citaly_ia"]`): tarjeta «Tu asistente» (un aviso calculado en el teléfono, sin gastar IA) y el acceso `#iaPill`. En «Solo cuando lo busque» queda solo en Ajustes. «Lo que tu asistente recuerda» = `biz.iaNotas`.
+- Topes por día: prueba 40, Arranque 5, Turbo 40, Nitro 150 (`IA_LIM` en el Worker = `IA_MAX` en la app = textos de `cfg.js`). Arranque ahora tiene asistente.
+- **Orden para publicar: primero el Worker (lo pega Esteban), después la app.** Con el Worker viejo la app nueva cae al menú de antes.
+- Pruebas: `tools/pruebas/app/prueba_asistente_*.py` (con `ia_ayuda.py`, que imita al Worker) y `tools/pruebas/worker/prueba_asistente_chat.py`.
+- Al pasar a `main`: `git merge --squash`, con la línea `Novedad:` solo cuando Esteban dé el visto bueno.
 
 ## 4. Infra
 - GitHub Pages: **push a `main` = publicado en ~60 s**. Dominio citalyapp.com (DNS en Hostinger, `CNAME`).

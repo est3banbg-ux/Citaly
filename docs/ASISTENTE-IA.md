@@ -13,7 +13,7 @@ Tres promesas que no se rompen:
 ## Pedido, vueltas y topes
 - **Pedido** = un mensaje del dueño. Cada pedido lleva un `turn` (id que crea la app). Un pedido puede dar varias **vueltas** (la IA pide una herramienta, la app la corre y vuelve a llamar): máximo `IA_VUELTAS = 5` llamadas por pedido. Solo la primera llamada de un `turn` cuenta como uso.
 - Topes por día (hora de Costa Rica), en el Worker `IA_LIM` y repetidos en la app `IA_MAX` para mostrarlos: prueba gratis **40**, Arranque **5**, Turbo **40**, Nitro **150**. La ayuda gratis (`mode: "ayuda"`) sigue aparte con 20. Los modos de antes (`desc`, `faq`, `resp`, `libre`) siguen funcionando y gastan del mismo contador de pedidos.
-- Freno del mes de toda la plataforma: el Worker suma el costo estimado en `ia/_mes_AAAA-MM`. Al 70 % del tope avisa por correo al admin una vez; al llegar al tope (`IA_MES_USD`, 90 si no está) el chat responde `pausa`.
+- Freno del mes de toda la plataforma: el Worker suma el costo estimado en `ia/_mes_AAAA-MM`. Al 70 % del tope avisa por correo al admin una vez; al llegar al tope (`IA_MES_USD`, 90 si no está) el chat responde `pausa`. Las pruebas gratis tienen su propio sub-tope (`IA_MES_PRUEBA_USD`, o el 40 % del tope): al llegar, solo ellas reciben `pausa`, para que nadie pueda apagarles el asistente a los planes pagos abriendo pruebas.
 
 ## `POST /ia` con `mode: "chat"`
 Pedido de la app:
@@ -29,7 +29,7 @@ Pedido de la app:
 - `messages`: máximo 24, el primero y el último de `role: "user"`. Bloques permitidos: `{type:"text",text}`, `{type:"tool_use",id,name,input}` (solo en `assistant`, con `name` de la lista de abajo) y `{type:"tool_result",tool_use_id,content}` (solo en `user`, `content` texto). Todo lo demás se rechaza con `datos`. Tamaño total: 24.000 caracteres.
 - Reglas finas que exige el Worker: cada `tool_use` lleva su `tool_result` (mismo id) en el mensaje `user` siguiente, y no hay `tool_result` sin su `tool_use` justo antes; dentro de un mensaje `user` los `tool_result` van antes del texto; los ids no se repiten; máximo 16 bloques por mensaje y 4.000 caracteres por entrada de herramienta. Al recortar el historial no se corta entre un `tool_use` y su `tool_result`.
 - El pedido de chat **no lleva `text`**. `ctx.hoy` (`AAAA-MM-DD`) y `ctx.hora` (`HH:MM`) bien escritos o sin mandar (el Worker usa la hora de Costa Rica); el día de la semana lo saca el Worker de `hoy`.
-- `ctx.ficha`: texto de hasta 3.000 caracteres que arma la app (servicios con precio y minutos, horario, reglas de reserva, plan, si atiende a domicilio, personas de «Elegir con quién»). `ctx.notas`: hasta 10 renglones de 140 caracteres («lo que tu asistente recuerda»).
+- `ctx.ficha`: texto de hasta 3.000 caracteres que arma la app (servicios con precio y minutos, tipos de vehículo si el precio cambia, horario, reglas de reserva, plan, si atiende a domicilio, personas de «Elegir con quién», el **link de reservas real** y las claves de `abrir_pantalla`). La IA solo puede usar ese link: nunca arma uno con el nombre del negocio. `ctx.notas`: hasta 10 renglones de 140 caracteres («lo que tu asistente recuerda»).
 - El texto del sistema y la lista de herramientas los pone **el Worker**. Nada de lo que mande la app puede cambiarlos; `ficha`, `notas` y los resultados de herramientas van marcados como datos.
 
 Respuesta:
@@ -53,10 +53,10 @@ Fechas `AAAA-MM-DD`, horas `HH:MM` de 24 h. Los resultados son texto corto (JSON
 | `clientes_para_reactivar` | `dias?` (60) | hasta 8: `ref`, `nombre`, `servicio`, `dias` sin venir. **Sin teléfono** |
 | `ver_ajustes` | — | horario por día, reglas de reserva (anticipación, días hacia adelante, horas fijas), domicilio |
 
-**De proponer (ficha con Confirmar; el resultado dice `confirmado`, `cancelado` o `error: …`):**
+**De proponer (ficha con Confirmar; el resultado dice `confirmado`, `cancelado` o `error: …`).** Al confirmar, la app compara la cita con la foto que tomó cuando salió la ficha: si cambió entretanto, no ejecuta y responde `error: la cita cambió mientras tanto`. Solo se confirma una ficha a la vez. Una cita fuera del horario no es error (el dueño puede agendarla a mano): la ficha lo avisa y el resultado dice `confirmado (fuera de horario)`. El choque de horas y cupos sí es error.
 | Nombre | Entrada |
 |---|---|
-| `proponer_cita` | `cliente_ref?`, `cliente_nombre?`, `telefono?` (solo si el dueño lo escribió), `servicios` (nombres), `dia`, `hora`, `quien?`, `nota?` |
+| `proponer_cita` | `cliente_ref?`, `cliente_nombre?`, `telefono?` (solo si el dueño lo escribió), `servicios` (nombres), `dia`, `hora`, `quien?`, `vehiculo?` (obligatorio en la práctica cuando el precio cambia según el vehículo: si falta, la app responde `error` para que la IA pregunte), `nota?` |
 | `proponer_mover_cita` | `cita_id`, `dia`, `hora` |
 | `proponer_estado_cita` | `cita_id`, `estado`: `Confirmada`, `Cancelada`, `No vino` |
 | `proponer_horas_fijas` | `horas` (lista `HH:MM`; lista vacía = volver a «cada 30 minutos») |
@@ -73,8 +73,8 @@ Fechas `AAAA-MM-DD`, horas `HH:MM` de 24 h. Los resultados son texto corto (JSON
 Plan y cobros de Citaly, borrar clientes o citas, equipo y permisos, marcar una cita como «Lista» (eso abre el cobro y lo hace el dueño), nada de otros negocios.
 
 ## Datos que guarda
-- Worker: `ia/{bid}_{día}` → `n` (pedidos), `t` (último `turn`), `r` (vueltas de ese `turn`), `ti`/`to` (tokens). `ia/_mes_AAAA-MM` → costo estimado del mes.
+- Worker: `ia/{bid}_{día}` → `n` (pedidos), las vueltas de los últimos `turn` (para que dos conversaciones a la vez no se cobren de más), `ti`/`to` (tokens). `ia/_mes_AAAA-MM` → costo estimado del mes (total y de pruebas gratis).
 - App: preferencias en `localStorage["citaly_ia"]` y `biz.iaUi` (`modo`: `mano` | `busca`, `avisos`, `voz`); notas en `biz.iaNotas`; lo que hizo el asistente esta semana (para la pantalla de subir de plan) en `localStorage`.
 
 ## Publicar (solo Esteban)
-Pegar `webhook/worker.js` en Cloudflare. Variables nuevas, todas opcionales: `IA_CHAT_MODEL`, `IA_MES_USD`. **Orden: primero el Worker, después la app.** Si la app nueva se topa con el Worker viejo (responde `{"error":"vacio"}` a un chat), muestra el asistente de antes.
+Pegar `webhook/worker.js` en Cloudflare. Variables nuevas, todas opcionales: `IA_CHAT_MODEL`, `IA_MES_USD`, `IA_MES_PRUEBA_USD`. **Orden: primero el Worker, después la app.** Si la app nueva se topa con el Worker viejo (responde `{"error":"vacio"}` a un chat), muestra el asistente de antes.
