@@ -13,7 +13,7 @@
 <meta property="og:title" content="MJ Auto Detailing · MJ AUTO DETAILING PROFESSIONAL DETAILERS"><meta property="og:description" content="Brindamos el mejor servicio en estética automotriz, tu vehículo se lo merece.">
 <meta property="og:image" content="https://citalyapp.com/mj-auto-detailing/og.jpg?v=d9b6b30572"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="MJ Auto Detailing">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="MJ Auto Detailing · MJ AUTO DETAILING PROFESSIONAL DETAILERS"><meta name="twitter:description" content="Brindamos el mejor servicio en estética automotriz, tu vehículo se lo merece."><meta name="twitter:image" content="https://citalyapp.com/mj-auto-detailing/og.jpg?v=d9b6b30572">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"AutomotiveBusiness","name":"MJ Auto Detailing","description":"Brindamos el mejor servicio en estética automotriz, tu vehículo se lo merece.","url":"https://citalyapp.com/mj-auto-detailing/","image":"https://citalyapp.com/mj-auto-detailing/og.jpg?v=d9b6b30572","telephone":"+50663398219","address":{"@type":"PostalAddress","streetAddress":"Santa Cruz Centro, Sagamad","addressCountry":"CR"},"knowsAbout":["Lavado Cerámico Premium","Pulido de Parabrisas + Cerámic Glass","Pulido de Faros Delantero","Pulido Abrillantado","Pulido Corrección de Pintura","Tratamiento Cerámico 2 Años","Tratamiento Cerámico 5 Años","Tratamiento Cerámico Completo 1 Año","Limpieza Profunda en Asientos","Limpieza Profunda Interior Completo","PPF Protección Pantalla de 7” / 10”","PPF Proteccion Pantalla de 10” / 15”"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"AutomotiveBusiness","name":"MJ Auto Detailing","description":"Brindamos el mejor servicio en estética automotriz, tu vehículo se lo merece.","url":"https://citalyapp.com/mj-auto-detailing/","image":"https://citalyapp.com/mj-auto-detailing/og.jpg?v=d9b6b30572","telephone":"+50663398219","address":{"@type":"PostalAddress","streetAddress":"Santa Cruz Centro, Sagamad","addressCountry":"CR"},"knowsAbout":["Lavado Cerámico Premium","Pulido de Parabrisas + Cerámic Glass","Pulido de Faros Delantero","Pulido Abrillantado","Pulido Corrección de Pintura","Tratamiento Cerámico 2 Años","Tratamiento Cerámico 5 Años","Tratamiento Cerámico Completo 1 Año","Limpieza Profunda Interior Completo","Lavado de Motor"]}</script>
 <meta name="theme-color" content="#1a1530">
 <link rel="icon" href="../favicon-32.png" id="fav">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -658,7 +658,7 @@ footer.cl-ft{text-align:left;margin-top:64px;padding:44px 0 34px;border-top:1px 
 </style>
 </head>
 <body>
-<div id="load" style="padding:120px 0"><div class="spin"></div><div style="max-width:620px;margin:28px auto 0;padding:0 18px;text-align:center"><h1 style="font-size:22px;margin:0 0 8px">MJ Auto Detailing</h1><p>Detailing · Santa Cruz Centro, Sagamad</p><p>Brindamos el mejor servicio en estética automotriz, tu vehículo se lo merece.</p><p><b>Servicios:</b> Lavado Cerámico Premium, Pulido de Parabrisas + Cerámic Glass, Pulido de Faros Delantero, Pulido Abrillantado, Pulido Corrección de Pintura, Tratamiento Cerámico 2 Años, Tratamiento Cerámico 5 Años, Tratamiento Cerámico Completo 1 Año, Limpieza Profunda en Asientos, Limpieza Profunda Interior Completo</p></div></div>
+<div id="load" style="padding:120px 0"><div class="spin"></div><div style="max-width:620px;margin:28px auto 0;padding:0 18px;text-align:center"><h1 style="font-size:22px;margin:0 0 8px">MJ Auto Detailing</h1><p>Detailing · Santa Cruz Centro, Sagamad</p><p>Brindamos el mejor servicio en estética automotriz, tu vehículo se lo merece.</p><p><b>Servicios:</b> Lavado Cerámico Premium, Pulido de Parabrisas + Cerámic Glass, Pulido de Faros Delantero, Pulido Abrillantado, Pulido Corrección de Pintura, Tratamiento Cerámico 2 Años, Tratamiento Cerámico 5 Años, Tratamiento Cerámico Completo 1 Año, Limpieza Profunda Interior Completo, Lavado de Motor</p></div></div>
 <div id="nf" hidden><h1>No encontramos esta página</h1><p class="mute">Revisa que el link esté bien escrito.</p><a class="btn" href="/" style="width:auto">Ir a Citaly</a></div>
 <div id="page" hidden></div>
 <div class="lb" id="lb" role="dialog" aria-modal="true"><button id="lbX" aria-label="Cerrar">✕</button><img id="lbI" alt=""><p id="lbP"></p></div>
@@ -689,9 +689,14 @@ var P=null,FOTOS=[],OPEN=false,db=null;
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
 if(!slug||!db)nf();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){nf();return}P=d.data();
   return Promise.all([
-    db.doc("subs/"+P.biz).get().then(function(s){var x=s.exists?s.data():null;OPEN=!!(x&&x.status!=="suspended"&&x.until&&x.until.toMillis()>Date.now()&&P.open!==false)}).catch(function(){OPEN=P.open!==false}),
+    estPub(P.biz).then(function(ok){OPEN=!!(ok&&P.open!==false)}),
     db.collection("pub/"+slug+"/fotos").orderBy("i").limit(Math.min(12,(P.cap&&+P.cap.fot)||12)).get().then(function(s){FOTOS=s.docs.map(function(x){return x.data()}).filter(function(f){return img(f.img)})}).catch(function(){FOTOS=[]})
   ]).then(render)}).catch(function(e){console.error(e);nf(true)});
+/* ¿El negocio está al día? Igual que en /r/: est/{negocio} (copia pública de status/until de subs, que ya no se lee sin sesión);
+   si falta o dice «cerrado», subs mientras las reglas lo dejen leer; si no se puede leer ninguno, abierto (las reglas frenan la cita igual). */
+function alDia(x){return !!x&&x.status!=="suspended"&&!!x.until&&typeof x.until.toMillis==="function"&&x.until.toMillis()>Date.now()}
+function estPub(bid){return db.doc("est/"+bid).get().then(function(d){return d.exists?d.data():null},function(){return null}).then(function(e){if(alDia(e))return true;
+  return db.doc("subs/"+bid).get().then(function(s){return alDia(s.exists?s.data():null)},function(){return !e})})}
 function nf(net){document.title=net?"Sin conexión · Citaly":"Página no encontrada · Citaly";$("load").hidden=true;$("nf").hidden=false;if(net)$("nf").querySelector("p").textContent="No se pudo cargar. Revisa tu internet y vuelve a intentar."}
 
 function bookUrl(){return "/r/?n="+slug+"&go=1"}
