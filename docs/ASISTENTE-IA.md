@@ -1,6 +1,6 @@
 # Asistente con IA (chat que hace cosas) · contrato entre la app y el Worker
 
-*Rama `asistente-ia`, 30 nov 2026. Etapa 1. Propuesta visual aprobada por Esteban: lienzo «Citaly · Asistente con IA (propuesta)» en claude.ai. Plan de producto: doc del proyecto `claude/mejorar-ia-citaly.md`.*
+*Publicado el 1 dic 2026 (etapa 1; se armó en la rama `asistente-ia`). Propuesta visual aprobada por Esteban: lienzo «Citaly · Asistente con IA (propuesta)» en claude.ai. Plan de producto: doc del proyecto `claude/mejorar-ia-citaly.md`.*
 
 ## Idea central
 **La IA propone y la app ejecuta.** El Worker solo habla con Claude: no lee ni escribe citas, clientes ni ajustes. Las herramientas corren en la app del dueño, con las mismas funciones que ya usan los botones (`writeJob`, las horas libres de siempre, guardar ajustes). Todo lo que cambia datos sale primero como una ficha con botón **Confirmar**. Sin cambios en `firestore.rules`.
@@ -53,7 +53,7 @@ Fechas `AAAA-MM-DD`, horas `HH:MM` de 24 h. Los resultados son texto corto (JSON
 | `clientes_para_reactivar` | `dias?` (60) | hasta 8: `ref`, `nombre`, `servicio`, `dias` sin venir. **Sin teléfono** |
 | `ver_ajustes` | — | horario por día, reglas de reserva (anticipación, días hacia adelante, horas fijas), domicilio |
 
-**De proponer (ficha con Confirmar; el resultado dice `confirmado`, `cancelado` o `error: …`).** Al confirmar, la app compara la cita con la foto que tomó cuando salió la ficha: si cambió entretanto, no ejecuta y responde `error: la cita cambió mientras tanto`. Solo se confirma una ficha a la vez. Una cita fuera del horario no es error (el dueño puede agendarla a mano): la ficha lo avisa y el resultado dice `confirmado (fuera de horario)`. El choque de horas y cupos sí es error.
+**De proponer (ficha con Confirmar; el resultado dice `confirmado`, `cancelado` o `error: …`).** Al confirmar, la app compara la cita con la foto que tomó cuando salió la ficha: si cambió entretanto, no ejecuta y responde `error: la cita cambió mientras tanto`. Solo se confirma una ficha a la vez. Una cita fuera del horario no es error (el dueño puede agendarla a mano): la ficha lo avisa y el resultado dice `confirmado (fuera de horario)`. El choque de horas y cupos sí es error. `proponer_estado_cita` usa los mismos caminos que los botones de la app y, cuando al cliente hay que avisarle (confirmar o rechazar una reserva de la página), deja en la ficha el botón «Avisarle por WhatsApp» y responde `confirmado (falta avisarle al cliente: …)`.
 | Nombre | Entrada |
 |---|---|
 | `proponer_cita` | `cliente_ref?`, `cliente_nombre?`, `telefono?` (solo si el dueño lo escribió), `servicios` (nombres), `dia`, `hora`, `quien?`, `vehiculo?` (obligatorio en la práctica cuando el precio cambia según el vehículo: si falta, la app responde `error` para que la IA pregunte), `nota?` |
@@ -73,7 +73,7 @@ Fechas `AAAA-MM-DD`, horas `HH:MM` de 24 h. Los resultados son texto corto (JSON
 Plan y cobros de Citaly, borrar clientes o citas, equipo y permisos, marcar una cita como «Lista» (eso abre el cobro y lo hace el dueño), nada de otros negocios.
 
 ## Datos que guarda
-- Worker: `ia/{bid}_{día}` → `n` (pedidos), las vueltas de los últimos `turn` (para que dos conversaciones a la vez no se cobren de más), `ti`/`to` (tokens). `ia/_mes_AAAA-MM` → costo estimado del mes (total y de pruebas gratis).
+- Worker: `ia/{bid}_{día}` → `n` (pedidos), `tv` = las vueltas de los últimos 4 `turn` (para que dos conversaciones a la vez no se cobren de más), `ti`/`to` (tokens). `ia/_mes_AAAA-MM` → costo estimado del mes (`u` = total, `up` = pruebas gratis, en millonésimas de dólar).
 - App: preferencias en `localStorage["citaly_ia"]` y `biz.iaUi` (`modo`: `mano` | `busca`, `avisos`, `voz`); notas en `biz.iaNotas`; lo que hizo el asistente esta semana (para la pantalla de subir de plan) en `localStorage`.
 
 ## Publicar (solo Esteban)
