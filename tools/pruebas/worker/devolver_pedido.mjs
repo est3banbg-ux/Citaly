@@ -1,4 +1,4 @@
-/* PENDIENTE (revisión 1 dic): iaDevolver regala el pedido entero cuando falla la PRIMERA llamada de un turn y otra llamada del
+/* Arreglado el 1 dic (lo encontró la segunda revisión): iaDevolver regalaba el pedido entero cuando falla la PRIMERA llamada de un turn y otra llamada del
    MISMO turn ya pasó encima. Pasos: A (turn T nuevo) cobra n=1, r=1; mientras A espera a Claude, B (mismo T) entra como vuelta r=2 y
    Claude le responde; Claude le falla a A → iaDevolver ve r=2 ≠ 1, sale del ciclo y cae en el «resta n» de respaldo → n=0 con T vivo
    (r=2) y con 4 vueltas más por delante. Un cliente que logre que Claude rechace A (o que tenga suerte con un 529) usa el asistente sin

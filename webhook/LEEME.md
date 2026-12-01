@@ -19,7 +19,7 @@ El plan se detecta por el nombre del producto en Polar (debe contener Arranque, 
 
 ---
 ## Asistente con IA (ruta /ia del mismo Worker)
-Lo usan los clientes en la app (Ajustes → Asistente con IA). Pedidos por día (hora de Costa Rica): prueba gratis 40, Arranque 5, Turbo 40, Nitro 150; la ayuda para usar la app, 20 aparte. Lo de antes (mejorar portada, preguntas frecuentes, respuestas) y el chat de abajo gastan del mismo contador.
+Lo usan los clientes en la app (botón ✨ de arriba, «Pedile algo a tu asistente» en la Agenda, o Ajustes → Asistente con IA). Pedidos por día (hora de Costa Rica): prueba gratis 40, Arranque 5, Turbo 40, Nitro 150; la ayuda para usar la app, 20 aparte. Lo de antes (mejorar portada, preguntas frecuentes, respuestas) y el chat de abajo gastan del mismo contador.
 
 1. Vuelve a pegar el `worker.js` nuevo en Cloudflare → Implementar.
 2. En el Worker → Variables y secretos agrega:
@@ -52,7 +52,7 @@ Usa `ANTHROPIC_API_KEY` y la cuenta de servicio que ya están. El correo del 70 
    Tiene que responder `{"error":"sesion"}`. Si responde `{"error":"vacio"}`, todavía está el código viejo: esperar un par de minutos y volver a probar (o repetir el paso 1).
 3. Recién ahí se publica la app.
 
-**Volver atrás:** pegar el `worker.js` anterior en Cloudflare → Implementar. La app nueva sigue funcionando con el asistente de antes. (Ojo: el Worker anterior no tiene el freno del mes ni los topes nuevos: Arranque vuelve a no tener asistente.)
+**Volver atrás:** pegar en Cloudflare el `worker.js` que estaba publicado justo antes del asistente, o sea **el de `main` del 30 nov en la noche (commit `ec4b904`, el que ya trae la seguridad)** → Implementar. No pegar uno más viejo: se perdería la seguridad del 30 nov (cobros de Polar y estado público). La app nueva sigue funcionando con el asistente de antes. (Ojo: el Worker anterior no tiene el freno del mes ni los topes nuevos: Arranque vuelve a no tener asistente.)
 
 ## Aviso por correo (respaldo)
 1. Crea cuenta gratis en resend.com → API Keys → Create (permiso "Sending access") y copia la llave.

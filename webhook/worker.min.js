@@ -406,10 +406,12 @@ async function iaPedido1(env, tk, path, bid, turn, max) {
    se logra, al menos se resta el pedido: puede regalar una vuelta, nunca cobra de más. turn = null: modos de antes (solo se resta n). */
 async function iaDevolver(env, tk, path, turn, p) {
   try {
+    let restar = !!p.nuevo;
     for (let i = 0; turn != null && i < 3; i++) {
       const d = await getU(env, tk, path); if (!d) break;
       const f = d.f, n = +((f.n || {}).integerValue || 0), L = iaTurnos(f), k = L.findIndex((x) => x.t === turn);
-      if (k < 0 || L[k].r !== p.r) break; // ya otra llamada del mismo turn pasó encima: no se toca la lista
+      if (k >= 0 && L[k].r !== p.r) { restar = false; break; } // otra llamada del mismo turn pasó encima y el turn sigue vivo: el pedido se queda cobrado (devolverlo lo regalaría entero)
+      if (k < 0) break; // el turn ya salió de la lista: solo se resta el pedido
       if (!p.nuevo) L[k].r--;
       else {
         L.splice(k, 1);
@@ -420,7 +422,7 @@ async function iaDevolver(env, tk, path, turn, p) {
       if (c.ok) return;
       if (!c.dup) break;
     }
-    if (p.nuevo) await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: "n", increment: { integerValue: "-1" } }], currentDocument: { exists: true } }]);
+    if (restar) await waCommit(env, tk, [{ update: { name: iaDoc(env, path), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: "n", increment: { integerValue: "-1" } }], currentDocument: { exists: true } }]);
   } catch (e) { console.log("ia devolver", String(e)); }
 }
 async function iaChat(req, env, b) {
