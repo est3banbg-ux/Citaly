@@ -6,7 +6,9 @@
      ni direcciones: un cliente va como ref (c1, c2…) y una cita como id (a1, a2…); solo esta app sabe a quién corresponden.
    - Herramientas de proponer: dibujan una ficha. SOLO al tocar Confirmar se ejecuta, por el mismo camino que el botón de siempre
      (writeJob con sus cupos y «Elegir con quién», saveBiz como Reglas de reserva, svcClean como Servicios y precios), y antes se
-     vuelve a revisar todo (la hora pudo ocuparse). A la IA le llega confirmado, cancelado o «error: motivo».
+     vuelve a revisar todo (la hora pudo ocuparse) y se compara con la FOTO de lo que mostró la ficha: si cambió, no se ejecuta.
+     Se ejecuta la propuesta de la ficha (no una recalculada) y solo una ficha a la vez. A la IA le llega confirmado (con un aviso
+     entre paréntesis si hace falta, p. ej. «fuera de horario»), cancelado o «error: motivo».
    - Todo texto que viene de la IA o de los datos se escribe escapado (esc). Los únicos enlaces son los que arma la app (waUrl).
    - Reglas del Worker (si no, responde «datos»): cada tool_use con su tool_result en el mensaje siguiente; en un mensaje del dueño
      los resultados van ANTES del texto; el primer mensaje que se manda es del dueño y con texto; máx. 24 mensajes y 24.000 caracteres;
@@ -15,7 +17,7 @@
 window.IA=(function(){
 "use strict";
 var VUELTAS=5,TOPE=21000,RES=2400,KC="citaly_ia_chat:",KS="citaly_ia_sem:",KU="citaly_ia_uso:";
-var S=null,PROP={},busy=false,REC=null,ESP=null;
+var S=null,PROP={},busy=false,REC=null,ESP=null,RUN=null,CALL=0;
 var FECHA=/^\d{4}-\d{2}-\d{2}$/,HORA=/^([01]\d|2[0-3]):[0-5]\d$/;
 var SV='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 var ICO={cal:SV+'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -52,7 +54,7 @@ function limHoy(){var l=S&&S.lim,u=usoHoy();return !!(l&&l.d===hoy()&&l.t===tier
 
 /* ---------- estado de la conversación ---------- */
 function nuevo(){return {b:BID,msgs:[],v:[],r:{c:{},cn:0,a:{},an:0},turn:"",vt:0,pend:null,lim:null,nota:"",draft:""}}
-function carga(){if(S&&S.b===BID)return;var o=null;try{o=JSON.parse(sessionStorage.getItem(KC+BID)||"null")}catch(e){}
+function carga(){if(S&&S.b===BID)return;if(S){CALL++;busy=false;RUN=null}var o=null;try{o=JSON.parse(sessionStorage.getItem(KC+BID)||"null")}catch(e){}
   if(o&&o.b===BID&&Array.isArray(o.msgs)&&Array.isArray(o.v)&&o.r){S=o;
     /* fichas de una conversación recargada: ya no se pueden confirmar (lo que se iba a ejecutar no se guarda) */
     S.v.forEach(function(x){if((x.k==="f")&&(x.st==="pend"||x.st==="run"))x.st="vieja";if(x.k==="f")delete x.undo});
@@ -82,6 +84,18 @@ function diaHora(d,h){d=String(d||"");h=String(h||"");if(!fechaOk(d))return "err
   if(d<hoy())return "error: ese día ya pasó";var a=abierto(d);if(!a)return "error: ese día el negocio está cerrado";
   if(tm(h)<tm(a.a)||tm(h)>=tm(a.b))return "error: "+h+" está fuera del horario de ese día ("+a.a+" a "+a.b+")";
   if(d===hoy()&&tm(h)<=ahoraMin())return "error: esa hora de hoy ya pasó";return ""}
+/* La hora de inicio cae en el horario, pero ¿la cita choca con el descanso, el cierre parcial de ese día, la última reserva o termina
+   después del cierre? No es error (el dueño puede agendar ahí a mano en «Nueva cita»): la ficha lo avisa y el resultado lo dice. */
+function fueraH(d,m,dur){var a=abierto(d);if(!a)return "";var e=m+dur,bk=B.brk,ci=(B.cierre||{})[d];
+  if(ci!=null&&+ci>0&&e>+ci*60)return "ese día cerrás a las "+h12(hm(+ci*60));
+  if(bk&&bk.a&&bk.b&&tm(bk.b)>tm(bk.a)&&m<tm(bk.b)&&e>tm(bk.a))return "cae en el descanso ("+h12(bk.a)+" a "+h12(bk.b)+")";
+  if(B.last&&HORA.test(B.last)&&m>tm(B.last))return "es después de la última reserva ("+h12(B.last)+")";
+  if(e>tm(a.b))return "termina después del cierre ("+h12(a.b)+")";return ""}
+function ojo(f){return f?"Queda fuera de tu horario: "+f+".":""}
+/* Después de guardar, la ficha espera a que la agenda (JOBS) ya muestre el cambio antes de soltar el candado: así la ficha siguiente
+   se revisa contra la agenda nueva (dos fichas a la misma hora no quedan encimadas). Máximo 2 s. */
+function refleja(f){return new Promise(function(ok){var t0=Date.now();(function mira(){var y=false;try{y=f()}catch(e){}if(y||Date.now()-t0>2000)ok();else setTimeout(mira,40)})()})}
+function jobAhora(id){return JOBS.filter(function(j){return j._id===id})[0]||null}
 /* resultado que cabe en el tope del Worker: mete de la lista lo que quepa */
 function cabe(o,k,L){var out=[];o[k]=out;for(var i=0;i<L.length;i++){out.push(L[i]);if(J(o).length>RES){out.pop();o.faltan=L.length-i;break}}return J(o)}
 
@@ -137,49 +151,81 @@ function vCita(i){var c=null,cli="",tel="";
   var e=diaHora(i.dia,i.hora);if(e)return e;var d=i.dia,h=i.hora,m=tm(h);
   var k=-1,pp=null;if(prosOn().length&&i.quien){pp=persona(i.quien);if(!pp)return sinPersona(i.quien);k=pp.k}
   var dur=durDe(sv.L);if(iaChoca(d,m,dur,{k:k,sv:sv.L}))return "error: a esa hora no hay espacio"+(pp?" con "+dato(pp.n,30):"")+". Revisá horas_libres";
-  var veh=modOn("vehiculo")&&(B.veh||[]).length?B.veh[0]:null,L=sv.L.map(function(s){return {n:s.n,p:C.vprice(s,veh)}}),tot=L.reduce(function(a,l){return a+(+l.p||0)},0),nota=lim(i.nota||"",400);
-  return {P:{cli:cli,tel:tel,ubic:c&&B.home?String(c.ubic||"").trim().slice(0,300):"",how:c&&c.n?"Cliente que vuelve":"",sv:sv.L.map(function(s){return s.n}),d:d,h:h,dur:dur,k:k,nota:nota,veh:veh?veh.n||"":"",L:L,tot:tot},
+  /* Precio según vehículo: igual que «Nueva cita» (que arranca con el primer tipo). Si algún servicio pedido cambia de precio según el
+     vehículo y hay más de un tipo, la IA TIENE que decir cuál (si no, el total saldría del primero sin que nadie lo eligiera). */
+  var VH=modOn("vehiculo")?(B.veh||[]):[],veh=null,opc=function(){return " (opciones: "+VH.map(function(v){return dato(v.n,30)}).join(", ")+")"};
+  if(VH.length){if(i.vehiculo!=null&&String(i.vehiculo).trim()){veh=VH.filter(function(v){return norm(v.n)===norm(i.vehiculo)})[0]||null;if(!veh)return "error: no hay un tipo de vehículo «"+lim(i.vehiculo,40)+"»"+opc()}
+    else if(VH.length>1&&sv.L.some(function(s){return s.vx}))return "error: preguntá el tipo de vehículo"+opc();else veh=VH[0]}
+  var L=sv.L.map(function(s){return {n:s.n,p:C.vprice(s,veh)}}),tot=L.reduce(function(a,l){return a+(+l.p||0)},0),nota=lim(i.nota||"",400),fu=fueraH(d,m,dur);
+  var P={cli:cli,tel:tel,ubic:c&&B.home?String(c.ubic||"").trim().slice(0,300):"",how:c&&c.n?"Cliente que vuelve":"",sv:sv.L.map(function(s){return s.n}),d:d,h:h,dur:dur,k:k,nota:nota,veh:veh?veh.n||"":"",L:L,tot:tot,fuera:!!fu};
+  /* foto: lo que la ficha le muestra al dueño. Al confirmar se vuelve a revisar todo y, si la foto ya no es la misma, no se guarda. */
+  return {P:P,foto:J([P.cli,P.tel,P.sv,P.d,P.h,P.dur,P.k,P.veh,L,P.tot,fu]),ojo:ojo(fu),
     rows:[["Cliente",cli+(tel?" · "+(tel.length===8?tel.slice(0,4)+" "+tel.slice(4):tel):"")],["Día",niceDay(d)],["Hora",h12(h)+" a "+h12(hm(m+dur))],[L.length>1?"Servicios":"Servicio",L.map(function(l){return l.n}).join(" + ")],
-      pp?["Atiende",pp.n]:prosOn().length?["Atiende","Quien esté libre"]:null,["Total",crc(tot)],nota?["Nota",nota]:null]}}
+      veh?["Vehículo",veh.n]:null,pp?["Atiende",pp.n]:prosOn().length?["Atiende","Quien esté libre"]:null,["Total",crc(tot)],nota?["Nota",nota]:null]}}
 /* Igual que «Guardar cita» de Nueva cita (saveJob): mismos campos, mismo writeJob (cupos, «Elegir con quién», slots) */
 function xCita(P){var now=Date.now(),id=String(now*100+Math.floor(Math.random()*100)),L=P.L,sub=Math.max(0,P.tot||0);
   var data={id:id,cli:P.cli.slice(0,60),tel:P.tel,items:L.map(function(l){return l.n}),lines:L,date:P.d,time:P.h,dur:P.dur,sub:sub,disc:0,fee:0,total:sub,
     veh:P.veh,ubic:P.ubic,addr:"",zone:"",how:P.how,note:P.nota,st:"Confirmada",web:false,src:"app",at:now,upd:now};
-  return writeJob(data,{},prosOn().length?P.k:null).then(function(){SEL=P.d;renderSoon();return {undo:id,cli:P.cli,d:P.d,h:P.h}})}
+  return writeJob(data,{},prosOn().length?P.k:null).then(function(){SEL=P.d;renderSoon();return refleja(function(){return !!jobAhora(id)})})
+    .then(function(){return {undo:id,cli:P.cli,d:P.d,h:P.h,fuera:P.fuera}})}
 function vMover(i){var j=citaDe(i.cita_id);if(!j)return "error: no encuentro esa cita (cita_id). Usá ver_agenda";
   if(j.st==="Lista")return "error: esa cita ya se atendió";if(!active(j))return "error: esa cita está "+String(j.st).toLowerCase();
   var e=diaHora(i.dia,i.hora);if(e)return e;if(i.dia===j.date&&i.hora===j.time)return "error: la cita ya está a esa hora";
-  var k=prosOn().length?wkOf(j):-1,sv=svcs((j.lines||[]).map(function(l){return l.n})).L;
-  if(iaChoca(i.dia,tm(i.hora),+j.dur||60,{k:k,sin:j._id,sv:sv}))return "error: a esa hora no hay espacio. Revisá horas_libres";
-  return {P:{id:j._id,d0:j.date,h0:j.time,d:i.dia,h:i.hora},rows:[["Cliente",j.cli||"Sin nombre"],["Antes",niceDay(j.date)+", "+h12(j.time)],["Ahora",niceDay(i.dia)+", "+h12(i.hora)],["Servicio",(j.items||[]).join(" + ")||"—"]]}}
-function xMover(P){var j0=JOBS.filter(function(j){return j._id===P.id})[0];if(!j0)return Promise.reject({m:"la cita ya no existe"});if(j0.date!==P.d0||j0.time!==P.h0)return Promise.reject({m:"la cita cambió mientras tanto"});
-  var d=Object.assign({},j0);delete d._id;d.id=d.id||j0._id;d.date=P.d;d.time=P.h;d.upd=Date.now();return writeJob(d,j0).then(function(){SEL=P.d;renderSoon()})}
+  var k=prosOn().length?wkOf(j):-1,sv=svcs((j.lines||[]).map(function(l){return l.n})).L,dur=+j.dur||60;
+  if(iaChoca(i.dia,tm(i.hora),dur,{k:k,sin:j._id,sv:sv}))return "error: a esa hora no hay espacio. Revisá horas_libres";
+  var fu=fueraH(i.dia,tm(i.hora),dur);
+  return {P:{id:j._id,st0:j.st,d0:j.date,h0:j.time,dur0:dur,d:i.dia,h:i.hora,fuera:!!fu},foto:J([j._id,j.st,j.date,j.time,dur,j.cli||"",i.dia,i.hora,fu]),ojo:ojo(fu),
+    rows:[["Cliente",j.cli||"Sin nombre"],["Antes",niceDay(j.date)+", "+h12(j.time)],["Ahora",niceDay(i.dia)+", "+h12(i.hora)],["Servicio",(j.items||[]).join(" + ")||"—"]]}}
+/* La cita tiene que seguir EXACTAMENTE como la mostró la ficha (P es la propuesta de cuando salió la ficha, no la recién revisada) */
+function igual(j,P){return j&&j.st===P.st0&&j.date===P.d0&&j.time===P.h0}
+function xMover(P){var j0=jobAhora(P.id);if(!j0)return Promise.reject({m:"la cita ya no existe"});if(!igual(j0,P)||(+j0.dur||60)!==P.dur0)return Promise.reject({m:"la cita cambió mientras tanto"});
+  var d=Object.assign({},j0);delete d._id;d.id=d.id||j0._id;d.date=P.d;d.time=P.h;d.upd=Date.now();
+  return writeJob(d,j0).then(function(){SEL=P.d;renderSoon();return refleja(function(){var n=jobAhora(P.id);return !n||n.date===P.d&&n.time===P.h})}).then(function(){return {fuera:P.fuera}})}
 function vEstado(i){var j=citaDe(i.cita_id);if(!j)return "error: no encuentro esa cita (cita_id). Usá ver_agenda";var st=String(i.estado||"");
   if(st==="Lista")return "error: «Lista» no se puede desde aquí: eso lo marca el dueño desde la cita, porque abre el cobro";
   if(["Confirmada","Cancelada","No vino"].indexOf(st)<0)return "error: estado Confirmada, Cancelada o No vino";if(j.st===st)return "error: la cita ya está "+st;
   if(j.st==="Lista")return "error: esa cita ya se atendió";
   if(!active(j)&&st==="Confirmada"&&iaChoca(j.date,tm(j.time),+j.dur||60,{k:prosOn().length?wkOf(j):-1,sin:j._id}))return "error: esa hora ya está ocupada por otra cita";
-  return {P:{id:j._id,st0:j.st,st:st},rows:[["Cliente",j.cli||"Sin nombre"],["Cita",niceDay(j.date)+", "+h12(j.time)],["Estado",j.st+" → "+st]]}}
-/* Igual que el selector de estado de la tarjeta de la cita */
-function xEstado(P){var j0=JOBS.filter(function(j){return j._id===P.id})[0];if(!j0)return Promise.reject({m:"la cita ya no existe"});if(j0.st!==P.st0)return Promise.reject({m:"la cita cambió mientras tanto"});
-  var d=Object.assign({},j0);delete d._id;d.id=d.id||j0._id;d.st=P.st;return writeJob(d,j0)}
+  /* Los botones de la app que hacen esto mismo abren WhatsApp: «Confirmar» de una reserva por confirmar (mensaje «conf») y «Rechazar»
+     de una reserva de la página (mensaje «rej»). Aquí no se abre solo (el toque de Confirmar es para guardar): la ficha lo avisa antes
+     y, ya guardado, deja el botón «Avisarle por WhatsApp» con el MISMO mensaje. */
+  var wa=telN(j.tel).length>=8?(j.st==="Por confirmar"&&st==="Confirmada"?"conf":st==="Cancelada"&&rejOk(j)?"rej":""):"";
+  return {P:{id:j._id,st0:j.st,d0:j.date,h0:j.time,st:st,wa:wa},foto:J([j._id,j.st,j.date,j.time,j.cli||"",st,wa]),
+    aviso:wa?"Al confirmar te dejo el mensaje listo para "+(wa==="conf"?"confirmarle":"avisarle")+" por WhatsApp, como el botón «"+(wa==="conf"?"Confirmar":"Rechazar")+"» de la cita.":"",
+    rows:[["Cliente",j.cli||"Sin nombre"],["Cita",niceDay(j.date)+", "+h12(j.time)],["Estado",j.st+" → "+st]]}}
+/* Igual que los botones de la app: «Por confirmar → Confirmada» = «Confirmar» de la cita (confJob: solo cambia el estado; las horas ya
+   estaban apartadas y las marcas del Worker no se tocan); lo demás = el selector de estado de la tarjeta (writeJob: libera o vuelve a
+   ocupar los bloques y avisa a «Mi cita»), que es también lo que hace «Rechazar» (rejJob). */
+function xEstado(P){var j0=jobAhora(P.id);if(!j0)return Promise.reject({m:"la cita ya no existe"});if(!igual(j0,P))return Promise.reject({m:"la cita cambió mientras tanto"});
+  var w;if(P.st0==="Por confirmar"&&P.st==="Confirmada")w=db.doc("biz/"+BID+"/jobs/"+P.id).update({st:"Confirmada"});
+  else{var d=Object.assign({},j0);delete d._id;d.id=d.id||j0._id;d.st=P.st;w=writeJob(d,j0)}
+  return w.then(function(){renderSoon();return refleja(function(){var n=jobAhora(P.id);return !n||n.st===P.st})}).then(function(){return P.wa?{wa:{k:P.wa,id:P.id}}:{}})}
 function vFijas(i){if(!Array.isArray(i.horas))return "error: horas tiene que ser una lista de HH:MM";var out=[];
   for(var q=0;q<i.horas.length;q++){var x=String(i.horas[q]).trim();if(!HORA.test(x))return "error: hora mal escrita «"+lim(x,8)+"» (HH:MM de 24 horas)";if(out.indexOf(x)<0)out.push(x)}
   out.sort();if(out.length>24)return "error: son máximo 24 horas";
   var ab=(B.hours||[]).filter(function(h){return h&&h.on}),fu=out.filter(function(x){return !ab.some(function(h){return tm(x)>=tm(h.a)&&tm(x)<tm(h.b)})});
   if(fu.length)return "error: "+fu.join(", ")+(fu.length>1?" están":" está")+" fuera del horario del negocio";
   var cur=(B.fixed||[]).slice().sort();if(cur.join()===out.join())return "error: las horas ya están así";
-  return out.length?{P:{h:out},txt:"Tus clientes solo van a poder reservar a estas horas:",hs:out.map(h12)}:{P:{h:[]},txt:"Tus clientes van a volver a poder reservar cada 30 minutos, como antes."}}
-/* Igual que «Guardar» en Reglas de reserva: mismas claves; lo demás queda como está */
-function xFijas(P){var fx=P.h;return saveBiz({lead:B.lead==null?2:+B.lead,ahead:+B.ahead||21,slot:fx.length?(+B.slot||30):30,fixed:fx,lanes:C.lanes(B)})}
+  /* lista vacía = volver a ofrecer horas «cada X», con el X que el negocio ya tenía guardado (la hoja Reglas de reserva lo conserva
+     mientras hay horas fijas), no 30 a la fuerza */
+  var sl=slotDe(),f=J([out,cur,sl]);
+  return out.length?{P:{h:out},foto:f,txt:"Tus clientes solo van a poder reservar a estas horas:",hs:out.map(h12)}:{P:{h:[]},foto:f,txt:"Tus clientes van a volver a poder reservar "+cadaTxt(sl)+", como antes."}}
+function slotDe(){return [30,60,90,120].indexOf(+B.slot)>=0?+B.slot:30}
+function cadaTxt(n){return n===60?"cada hora":n===90?"cada hora y media":n===120?"cada 2 horas":"cada "+n+" minutos"}
+/* Igual que «Guardar» en Reglas de reserva: mismas claves; lo demás queda como está (slot: el que ya tenía, como hace la hoja) */
+function xFijas(P){var fx=P.h;return saveBiz({lead:B.lead==null?2:+B.lead,ahead:+B.ahead||21,slot:fx.length?(+B.slot||30):slotDe(),fixed:fx,lanes:C.lanes(B)})}
 function vServ(i){var n=lim(i.servicio,80),s=n?svcPor(n):null,pr=i.precio==null||i.precio===""?null:Math.round(+i.precio),mi=i.minutos==null||i.minutos===""?null:+i.minutos;
   if(!n)return "error: falta el nombre del servicio";if(pr!=null&&!(pr>=0&&pr<=1e8))return "error: precio inválido";if(mi!=null&&!(mi>0&&mi<=1440))return "error: duración inválida";
   var dd=mi==null?null:DURS.reduce(function(a,b){return Math.abs(b-mi)<Math.abs(a-mi)?b:a},DURS[0]);
   if(s){var ch=[];if(pr!=null&&pr!==Math.round(+s.p||0))ch.push(["Precio",crc(s.p)+" → "+crc(pr)]);if(dd!=null&&dd!==(+s.d||60))ch.push(["Duración",durTxt(+s.d||60)+" → "+durTxt(dd)]);
-    if(!ch.length)return "error: el servicio ya tiene ese precio y esa duración";return {P:{id:s.id,n:s.n,p:pr,d:dd},tit:"Cambiar servicio",rows:[["Servicio",s.n]].concat(ch)}}
+    if(!ch.length)return "error: el servicio ya tiene ese precio y esa duración";
+    /* con precios propios por vehículo («Precio final por tamaño»), esos precios no cambian: solo el base (y los que salen de base + extra) */
+    var vp=pr!=null&&s.vx&&(s.vp||[]).some(function(x){return x&&+x.p>0});
+    return {P:{id:s.id,n:s.n,p:pr,d:dd},foto:J([s.id,s.n,+s.p||0,+s.d||60,s.vp||null,pr,dd]),tit:"Cambiar servicio",rows:[["Servicio",s.n]].concat(ch),
+      ojo:vp?"Este servicio tiene precios propios por vehículo ("+(s.vp||[]).filter(function(x){return x&&+x.p>0}).map(function(x){return x.n+" "+crc(x.p)}).join(", ")+"): esos no cambian, solo el precio base.":""}}
   var mx=(C.plans[tier()]||{}).svcMax||999;if((B.services||[]).length>=mx)return "error: el plan "+C.plans[tier()].n+" permite "+mx+" servicios y ya tiene "+(B.services||[]).length;
   if(pr==null)return "error: falta el precio del servicio nuevo (puede ser 0 si es por cotizar); preguntale al dueño";
-  return {P:{nuevo:true,n:n,p:pr,d:dd||60},tit:"Servicio nuevo",rows:[["Servicio",n],["Precio",crc(pr)],["Duración",durTxt(dd||60)]]}}
+  return {P:{nuevo:true,n:n,p:pr,d:dd||60},foto:J([n,pr,dd,(B.services||[]).length]),tit:"Servicio nuevo",rows:[["Servicio",n],["Precio",crc(pr)],["Duración",durTxt(dd||60)]]}}
 /* Igual que «Guardar servicios» (svcClean + saveBiz); un servicio nuevo nace con el ícono del rubro */
 function xServ(P){var L=(B.services||[]).map(function(s){return Object.assign({},s)}),mx=(C.plans[tier()]||{}).svcMax||999;
   if(P.nuevo){if(svcPor(P.n))return Promise.reject({m:"ese servicio ya existe"});if(L.length>=mx)return Promise.reject({m:"el plan permite "+mx+" servicios"});L.push({id:"s"+Date.now(),n:P.n,p:P.p,d:P.d,ic:(C.types[B.type]||{}).ico||"✨"})}
@@ -187,14 +233,15 @@ function xServ(P){var L=(B.services||[]).map(function(s){return Object.assign({}
   return saveBiz({services:svcClean(L)})}
 function vNota(i){var t=lim(i.texto,140),L=Array.isArray(B.iaNotas)?B.iaNotas:[];if(!t)return "error: la nota está vacía";
   if(tieneTel(t))return "error: no guardo teléfonos ni correos en las notas";if(L.indexOf(t)>=0)return "error: esa nota ya está guardada";
-  if(L.length>=10)return "error: ya hay 10 notas guardadas; el dueño puede borrar alguna en Ajustes → Asistente con IA";return {P:{t:t},txt:t}}
+  if(L.length>=10)return "error: ya hay 10 notas guardadas; el dueño puede borrar alguna en Ajustes → Asistente con IA";return {P:{t:t},foto:J([t]),txt:t}}
 function xNota(P){var L=(Array.isArray(B.iaNotas)?B.iaNotas:[]).concat([P.t]).slice(-10);return db.doc("biz/"+BID).set({iaNotas:L},{merge:true}).then(function(){B.iaNotas=L})}
-var PROPON={proponer_cita:{v:vCita,x:xCita,c:"cita",tit:"Nueva cita",b:"Confirmar cita",ok:"Agendada",ic:"cal"},
-  proponer_mover_cita:{v:vMover,x:xMover,c:"cambio",tit:"Mover cita",b:"Confirmar cambio",ok:"Cita movida",ic:"cal"},
-  proponer_estado_cita:{v:vEstado,x:xEstado,c:"cambio",tit:"Cambiar estado",b:"Confirmar",ok:"Estado cambiado",ic:"cal"},
-  proponer_horas_fijas:{v:vFijas,x:xFijas,c:"cambio",tit:"Cambiar Reglas de reserva",b:"Confirmar cambio",ok:"Cambio guardado",ic:"clock"},
-  proponer_servicio:{v:vServ,x:xServ,c:"cambio",tit:"Servicio",b:"Confirmar",ok:"Cambio guardado",ic:"tag"},
-  guardar_nota:{v:vNota,x:xNota,c:"cambio",tit:"Recordar esto",b:"Guardar",ok:"Lo voy a recordar",ic:"pin"}};
+/* cm = el motivo cuando la foto de la ficha ya no calza al confirmar */
+var PROPON={proponer_cita:{v:vCita,x:xCita,c:"cita",tit:"Nueva cita",b:"Confirmar cita",ok:"Agendada",ic:"cal",cm:"la cita cambió mientras tanto"},
+  proponer_mover_cita:{v:vMover,x:xMover,c:"cambio",tit:"Mover cita",b:"Confirmar cambio",ok:"Cita movida",ic:"cal",cm:"la cita cambió mientras tanto"},
+  proponer_estado_cita:{v:vEstado,x:xEstado,c:"cambio",tit:"Cambiar estado",b:"Confirmar",ok:"Estado cambiado",ic:"cal",cm:"la cita cambió mientras tanto"},
+  proponer_horas_fijas:{v:vFijas,x:xFijas,c:"cambio",tit:"Cambiar Reglas de reserva",b:"Confirmar cambio",ok:"Cambio guardado",ic:"clock",cm:"las reglas de reserva cambiaron mientras tanto"},
+  proponer_servicio:{v:vServ,x:xServ,c:"cambio",tit:"Servicio",b:"Confirmar",ok:"Cambio guardado",ic:"tag",cm:"el servicio cambió mientras tanto"},
+  guardar_nota:{v:vNota,x:xNota,c:"cambio",tit:"Recordar esto",b:"Guardar",ok:"Lo voy a recordar",ic:"pin",cm:"las notas cambiaron mientras tanto"}};
 
 /* ---------- de MOSTRAR (no cambian nada) ---------- */
 function telDe(x){var j=x.a?citaDe(x.a):null,c=!j&&x.c?cliDe(x.c):null;return telN(j?j.tel:c?c.tel:"")}
@@ -218,10 +265,13 @@ function ficha(){var PR=prosOn(),fx=B.fixed||[],L=[];
   L.push("Reglas de reserva: anticipación mínima "+(B.lead==null?2:+B.lead)+" h; hasta "+(+B.ahead||21)+" días hacia adelante; "+(fx.length?"solo a horas fijas: "+fx.join(", "):"horas cada "+(+B.slot||30)+" min")+"; "+lanesPub(B)+" cliente(s) a la misma hora; reservas en línea "+(B.open!==false?"abiertas":"pausadas")+".");
   L.push("A domicilio: "+(B.home&&can("dom")?"sí"+((B.zones||[]).length?" (zonas: "+B.zones.map(function(z){return dato(z.n,30)}).join(", ")+")":""):"no")+".");
   if(PR.length)L.push("Elegir con quién (personas que atienden): "+PR.map(function(p){return dato(p.n,30)+(p.days.length&&p.days.length<7?" ("+p.days.map(function(d){return DS[d]}).join(" ")+")":"")}).join(", ")+".");
-  if(modOn("vehiculo")&&(B.veh||[]).length)L.push("Precio según vehículo: "+B.veh.map(function(v){return dato(v.n,25)+(+v.x?" +₡"+(+v.x):"")}).join(", ")+".");
+  var VH=modOn("vehiculo")?(B.veh||[]):[];
+  if(VH.length)L.push("Tipos de vehículo (campo vehiculo de proponer_cita): "+VH.map(function(v){return dato(v.n,25)+(+v.x?" (+₡"+(+v.x)+")":"")}).join(", ")+"."+(VH.length>1&&(B.services||[]).some(function(s){return s.vx})?" Los servicios con * cambian de precio según el vehículo: para esos, preguntá cuál es antes de proponer la cita.":""));
+  /* el link de verdad, el mismo de «Mi link» (link()): la IA no tiene que armar uno con el nombre del negocio */
+  if(B.slug)L.push("Link de reservas: "+link());
   L.push("Pantallas para abrir_pantalla (clave = nombre): "+claves().map(function(k){return k[0]+" = "+k[1]}).join("; ")+".");
   var rest=L.join("\n"),head="Servicios (nombre · precio · minutos):\n",room=2980-rest.length-head.length,S2=(B.services||[]),out=[],n=0;
-  for(var q=0;q<S2.length;q++){var x="- "+dato(S2[q].n,60)+" · ₡"+Math.round(+S2[q].p||0)+" · "+(+S2[q].d||60)+" min";if(n+x.length+1>room-24){out.push("- (y "+(S2.length-q)+" más)");break}out.push(x);n+=x.length+1}
+  for(var q=0;q<S2.length;q++){var x="- "+dato(S2[q].n,60)+(VH.length&&S2[q].vx?"*":"")+" · ₡"+Math.round(+S2[q].p||0)+" · "+(+S2[q].d||60)+" min";if(n+x.length+1>room-24){out.push("- (y "+(S2.length-q)+" más)");break}out.push(x);n+=x.length+1}
   return (head+(out.join("\n")||"- (sin servicios)")+"\n"+rest).slice(0,3000)}
 function ctx(){var n=new Date();return {name:lim(B.name,60),type:lim((C.types[B.type]||{}).n||"",40),hoy:ymd(n),hora:hm(n.getHours()*60+n.getMinutes()),ficha:ficha(),notas:(Array.isArray(B.iaNotas)?B.iaNotas:[]).slice(-10).map(function(t){return lim(t,140)}).filter(Boolean)}}
 function conTexto(m){return m&&m.role==="user"&&(typeof m.content==="string"||Array.isArray(m.content)&&m.content.some(function(b){return b.type==="text"}))}
@@ -241,22 +291,27 @@ function post(body){return auth.currentUser.getIdToken().then(function(tk){body.
 function turno(){return ("t"+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+"xxxxxxxxxxxxxxxx").slice(0,24)}
 
 /* ---------- el ciclo: pedido → vueltas (herramientas) → respuesta ---------- */
-function enviar(t){t=String(t||"").trim();if(!t||busy||limHoy())return;if(S.v.some(function(x){return x.st==="run"}))return;
+function enviar(t){t=String(t||"").trim();if(!t||busy||limHoy()||guardando())return;
   var tr=[];if(S.pend){S.pend.ids.forEach(function(id){if(S.pend.res[id]==null){S.pend.res[id]="cancelado";var it=item(id);if(it&&it.st==="pend")it.st="cambio"}tr.push({type:"tool_result",tool_use_id:id,content:String(S.pend.res[id]).slice(0,RES)})});S.pend=null}
-  var tx=(S.nota?S.nota+"\n\n":"")+t.slice(0,1500),last=S.msgs[S.msgs.length-1],esp;
+  /* la «Nota de la app» (después de un Deshacer) va UNA sola vez, con este mensaje (si el pedido falla, deshace() la devuelve) */
+  var nota=S.nota||"",tx=(nota?nota+"\n\n":"")+t.slice(0,1500),last=S.msgs[S.msgs.length-1],esp;S.nota="";
   if(!tr.length&&last&&last.role==="user"){last.content=(typeof last.content==="string"?[{type:"text",text:last.content}]:last.content).concat([{type:"text",text:tx}]);esp={i:S.msgs.length-1,mez:1}}
   else{S.msgs.push({role:"user",content:tr.length?tr.concat([{type:"text",text:tx}]):tx});esp={i:S.msgs.length-1}}
-  S.v.push({k:"u",t:t});esp.v=S.v.length-1;esp.t=t;S.esp=esp;S.turn=turno();S.vt=0;S.draft="";
+  /* Reintentar lo mismo después de una falla de red: el pedido pudo llegar al Worker (y contarse) aunque la respuesta se perdió.
+     Mismo texto = mismo turn, y el Worker no lo cuenta dos veces. Con otro texto es otro pedido. */
+  S.v.push({k:"u",t:t});esp.v=S.v.length-1;esp.t=t;esp.nota=nota;S.esp=esp;S.turn=S.rt&&S.rt.t===t&&S.rt.turn?S.rt.turn:turno();S.rt=null;S.vt=0;S.draft="";
   var ta=$("iaT");if(ta){ta.value="";ta.placeholder="Escribí o dictá tu pedido";alto()}
   guarda();llamar()}
 /* el pedido no llegó a la IA (no se cobró): se saca de la conversación y lo escrito vuelve al campo */
 function deshace(esp){var m=S.msgs[esp.i];if(m){if(esp.mez){if(Array.isArray(m.content))m.content=m.content.filter(function(b,ix,a){return !(b.type==="text"&&ix===a.length-1)})}
     else{S.msgs.splice(esp.i,1);var tr=Array.isArray(m.content)?m.content.filter(function(b){return b.type==="tool_result"}):[];
       if(tr.length){S.pend={ids:tr.map(function(b){return b.tool_use_id}),res:{}};tr.forEach(function(b){S.pend.res[b.tool_use_id]=b.content})}}}
-  if(S.v[esp.v]&&S.v[esp.v].k==="u")S.v.splice(esp.v,1);S.draft=esp.t||"";S.turn="";S.vt=0}
+  if(S.v[esp.v]&&S.v[esp.v].k==="u")S.v.splice(esp.v,1);S.draft=esp.t||"";if(esp.nota&&!S.nota)S.nota=esp.nota;S.turn="";S.vt=0}
+/* CALL: número de la llamada en curso. Si mientras tanto se cerró sesión o cambió el negocio (reset) o la conversación, la respuesta
+   vieja se ignora y busy no queda trabado. */
 function llamar(){if(S.vt>=VUELTAS){falla("vueltas");return}
-  busy=true;draw();var bid=BID;
-  post({mode:"chat",turn:S.turn,messages:paraEnviar(),ctx:ctx()}).then(function(j){if(bid!==BID)return;busy=false;
+  busy=true;draw();var my=++CALL,S0=S;
+  post({mode:"chat",turn:S.turn,messages:paraEnviar(),ctx:ctx()}).then(function(j){if(my!==CALL||S!==S0)return;busy=false;
     if(j&&(j.error==="vacio"||(j.ok&&!Array.isArray(j.content)))){viejo();return}
     if(!j||!j.ok){falla(j&&j.error||"ia",j);return}
     S.vt++;S.esp=null;uso(j.max,j.left);
@@ -268,21 +323,22 @@ function llamar(){if(S.vt>=VUELTAS){falla("vueltas");return}
     S.pend={ids:TU.map(function(b){return String(b.id)}),res:{}};
     TU.forEach(function(b){var r=corre(b);if(r!=null)S.pend.res[String(b.id)]=String(r).slice(0,RES)});
     guarda();draw(true);sigue()},
-  function(){if(bid!==BID)return;busy=false;falla("red")})}
+  function(){if(my!==CALL||S!==S0)return;busy=false;falla("red")})}
 function corre(b){var n=b.name,i=b.input&&typeof b.input==="object"?b.input:{};
   try{if(LEER[n])return LEER[n](i);if(n==="preparar_whatsapp")return vWa(String(b.id),i);if(n==="abrir_pantalla")return vAbrir(String(b.id),i);
     var V=PROPON[n];if(!V)return "error: herramienta desconocida";var r=V.v(i);if(typeof r==="string")return r;
-    PROP[b.id]={n:n,i:i};S.v.push({k:"f",id:String(b.id),n:n,tit:r.tit||V.tit,rows:r.rows?r.rows.filter(Boolean):null,txt:r.txt||"",hs:r.hs||null,st:"pend"});return null}
+    /* se guarda la propuesta TAL COMO la vio el dueño (P) y su foto: Confirmar ejecuta esto, no lo que se recalcule después */
+    PROP[b.id]={n:n,i:i,P:r.P,foto:r.foto||""};S.v.push({k:"f",id:String(b.id),n:n,tit:r.tit||V.tit,rows:r.rows?r.rows.filter(Boolean):null,txt:r.txt||"",hs:r.hs||null,ojo:r.ojo||"",aviso:r.aviso||"",st:"pend"});return null}
   catch(e){return "error: no se pudo ("+lim(e&&e.message||e,60)+")"}}
 /* cuando todas las herramientas de esa vuelta tienen resultado, se manda la siguiente vuelta (mismo pedido) */
 function sigue(){var P=S.pend;if(!P)return;if(P.ids.some(function(id){return P.res[id]==null})){guarda();draw();return}
   S.msgs.push({role:"user",content:P.ids.map(function(id){return {type:"tool_result",tool_use_id:id,content:String(P.res[id]).slice(0,RES)}})});S.pend=null;guarda();llamar()}
 function resuelve(id,res){if(S.pend&&S.pend.ids.indexOf(id)>=0&&S.pend.res[id]==null){S.pend.res[id]=res;sigue()}else{guarda();draw()}}
-var ERRS={limite:"",vueltas:"Este pedido necesitó demasiados pasos. Probá pedirlo más simple o en partes.",pausa:"El asistente está en pausa por hoy. Mañana vuelve a estar disponible.",
+var ERRS={limite:"",vueltas:"Este pedido necesitó demasiados pasos. Probá pedirlo más simple o en partes.",pausa:"El asistente está en pausa por ahora. Ya le avisamos al equipo de Citaly.",
   sesion:"Tu sesión venció. Cerrá sesión y volvé a entrar.",plan:"Tu plan está vencido o en pausa. Activalo en «Mi plan» para seguir usando el asistente.",
   datos:"No pude armar bien este pedido. Empezá una conversación nueva y pedímelo otra vez.",no_config:"El asistente todavía no está listo. Probá más tarde.",
   red:"Sin conexión. Revisá tu internet y probá de nuevo.",ia:"El asistente no respondió esta vez. Probá de nuevo en un ratito."};
-function falla(code,j){var pri=!!S.esp;if(pri){deshace(S.esp);S.esp=null}
+function falla(code,j){var e=S.esp,pri=!!e;if(pri){var tu=S.turn;deshace(e);S.esp=null;if(code==="red")S.rt={t:e.t||"",turn:tu}}
   if(code==="limite"){S.lim={d:hoy(),t:tier(),max:j&&j.max||iaLim(),q:S.draft};uso(j&&j.max||iaLim(),0);S.v.push({k:"lim"})}
   else{var t=ERRS[code]||ERRS.ia,r=code==="red"||code==="ia"||!ERRS[code]?(pri?"send":"call"):code==="datos"?"new":code==="plan"?"plan":"";S.v.push({k:"e",t:t,r:r})}
   guarda();draw(true);var ta=$("iaT");if(ta&&S.draft){ta.value=S.draft;alto()}}
@@ -290,15 +346,36 @@ function falla(code,j){var pri=!!S.esp;if(pri){deshace(S.esp);S.esp=null}
 function viejo(){if(S.esp){deshace(S.esp);S.esp=null}guarda();try{sessionStorage.setItem("citaly_ia_viejo","1")}catch(e){}renderSoon();iaSheet()}
 
 /* ---------- fichas: Confirmar / Cambiar algo / Cancelar ---------- */
-function confirma(id){var it=item(id),pr=PROP[id];if(!it||it.st!=="pend"||!pr||busy)return;var V=PROPON[pr.n],r=V.v(pr.i);
+/* RUN = la ficha que se está guardando. Una sola a la vez: mientras tanto los botones de las demás fichas quedan deshabilitados
+   (dos Confirmar seguidos a la misma hora dejaban dos citas encimadas: la segunda se revisaba antes de que la primera existiera). */
+function guardando(){return RUN!=null}
+/* Confirmar: se revisa TODO otra vez y se compara con la foto de lo que mostró la ficha. Si algo cambió (el cliente canceló o movió la
+   cita desde «Mi cita», otra cita tomó la hora, cambió un precio…), no se ejecuta. Si calza, se ejecuta la propuesta de la ficha. */
+function confirma(id){var it=item(id),pr=PROP[id];if(!it||it.st!=="pend"||!pr||busy||guardando())return;var V=PROPON[pr.n],r=V.v(pr.i),S0=S;
+  if(typeof r!=="string"&&r.foto!==pr.foto)r="error: "+V.cm;
   if(typeof r==="string"){it.st="err";it.msg=r.replace(/^error:\s*/,"");toast("No se hizo: "+it.msg);resuelve(id,r);return}
-  it.st="run";draw();
-  V.x(r.P).then(function(o){it.st="ok";cuenta(V.c);if(o&&o.undo){it.undo=o.undo;it.uc=o.cli;it.ud=o.d;it.uh=o.h}resuelve(id,"confirmado")},
-    function(e){it.st="err";it.msg=e&&e.m||errEs(e)||"no se pudo guardar";resuelve(id,"error: "+it.msg)})}
-function cancela(id){var it=item(id);if(!it||it.st!=="pend"||busy)return;it.st="no";resuelve(id,"cancelado")}
-function deshaz(id){var it=item(id),j=it&&it.undo?JOBS.filter(function(x){return x._id===it.undo})[0]:null;if(!it||!j)return;it.st="run";draw();
-  delJob(j).then(function(){it.st="deshecha";delete it.undo;cuenta("cita",-1);S.nota="(Nota de la app: el dueño deshizo la cita de "+dato(it.uc,40)+" del "+it.ud+" a las "+it.uh+"; esa cita ya no existe.)";guarda();draw();toast("Cita borrada")},
-    function(e){it.st="ok";draw();toast(errEs(e))})}
+  RUN=id;it.st="run";draw();
+  Promise.resolve().then(function(){return V.x(pr.P)}).then(function(o){if(S!==S0)return;RUN=null;it.st="ok";cuenta(V.c);o=o||{};
+      if(o.undo){it.undo=o.undo;it.uc=o.cli;it.ud=o.d;it.uh=o.h;it.ut=Date.now();setTimeout(function(){if(S===S0&&$("iaL"))draw()},UNDO_MS+400)}
+      if(o.wa)it.wa=o.wa;
+      resuelve(id,"confirmado"+(o.fuera?" (fuera de horario)":o.wa?" (falta avisarle al cliente: el dueño tiene en la ficha el botón «Avisarle por WhatsApp»)":""))},
+    function(e){if(S!==S0)return;RUN=null;it.st="err";it.msg=e&&e.m||errEs(e)||"no se pudo guardar";resuelve(id,"error: "+it.msg)})}
+function cancela(id){var it=item(id);if(!it||it.st!=="pend"||busy||guardando())return;it.st="no";resuelve(id,"cancelado")}
+/* «Deshacer» una cita que agendó el asistente: solo mientras siga EXACTAMENTE como se creó (Confirmada, mismo día y hora, sin cobros ni
+   «Lista») y durante 10 minutos. Borra por el mismo camino que «Eliminar cita» (delJob) y deja su «Deshacer» de siempre (undoToast →
+   restoreJob). Si ya no aplica, el botón no sale; si quedó dibujado de antes, no hace nada. */
+var UNDO_MS=10*60e3;
+function undoJob(it){if(!it||!it.undo||!PROP[it.id]||Date.now()-(+it.ut||0)>UNDO_MS)return null;var j=jobAhora(it.undo);
+  return j&&j.st==="Confirmada"&&j.date===it.ud&&j.time===it.uh&&!j.doneAt&&!(paidOf(j)>0)?j:null}
+function deshaz(id){var it=item(id);if(!it||it.st!=="ok"||busy||guardando())return;var j=undoJob(it),S0=S;
+  if(!j){if(it.undo){delete it.undo;guarda();draw();toast("Esa cita ya cambió: si querés borrarla, abrila en la agenda")}return}
+  var cp=Object.assign({},j),nota="(Nota de la app: el dueño deshizo la cita de "+dato(it.uc,40)+" del "+it.ud+" a las "+it.uh+"; esa cita ya no existe.)";
+  RUN=id;it.st="run";draw();
+  delJob(j).then(function(){if(S!==S0)return;RUN=null;it.st="deshecha";delete it.undo;cuenta("cita",-1);S.nota=nota;guarda();draw();
+      undoToast("Cita eliminada",function(){restoreJob(cp);if(S!==S0)return;cuenta("cita");it.st="ok";
+        /* si la nota todavía no salió, se quita; si ya salió, la IA se entera de que la cita volvió */
+        S.nota=S.nota===nota?"":"(Nota de la app: el dueño recuperó la cita de "+dato(it.uc,40)+" del "+it.ud+" a las "+it.uh+"; la cita sigue en la agenda.)";guarda();draw()})},
+    function(e){if(S!==S0)return;RUN=null;it.st="ok";draw();toast(errEs(e))})}
 
 /* ---------- pantalla ---------- */
 function css(){if($("iaCss"))return;var s=document.createElement("style");s.id="iaCss";s.textContent=[
@@ -321,6 +398,9 @@ function css(){if($("iaCss"))return;var s=document.createElement("style");s.id="
   ":root .iaU,:root .iaA{max-width:86%;padding:10px 14px;font-size:16px;line-height:1.4;overflow-wrap:anywhere;animation:iaIn .26s var(--ios-e) both}",
   ":root .iaU{align-self:flex-end;border-radius:20px 20px 6px 20px}.iaU{background:var(--acc);color:var(--accink)}",
   ":root .iaA{align-self:flex-start;border-radius:20px 20px 20px 6px}.iaA{background:var(--card);color:var(--ink)}",
+  /* Tiempos (regla 18): la hoja del chat sube y se va con las duraciones de siempre (bloque «rendimiento» de ios.css: .34/.24 s);
+     cada burbuja o ficha entra en .26 s, lo mismo que tarda en irse un grupo de Ajustes, y los toques responden en .16 s. Nada dura
+     más que las hojas. Los tres puntitos de «escribiendo» son un ciclo de 1,1 s (no una transición: se repiten mientras se espera). */
   "@keyframes iaIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
   "@keyframes iaDot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}",
   ":root .iaDots{display:flex;gap:5px;padding:14px 16px}:root .iaDots i{width:7px;height:7px;border-radius:50%;animation:iaDot 1.1s infinite}.iaDots i{background:var(--mute)}",
@@ -344,6 +424,7 @@ function css(){if($("iaCss"))return;var s=document.createElement("style");s.id="
   ":root .iaErr{align-self:stretch;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:16px;padding:10px 12px;font-size:15px}.iaErr{background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--ink)}",
   ":root .iaErr span{flex:1 1 180px}:root .iaErr .btn{flex:none;width:auto}",
   ":root .iaMut{margin:0;font-size:13px}.iaMut{color:var(--mute)}",
+  ":root .iaOj{margin:0;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.35}.iaOj{background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--ink)}",
   /* estado vacío */
   ":root .iaE{display:flex;flex-direction:column;gap:10px}:root .iaEt{margin:0;font-size:26px;font-weight:700;letter-spacing:-.5px}:root .iaEs{margin:0 0 4px;font-size:15px}.iaEs{color:var(--mute)}",
   ":root .iaSg{min-height:56px;border:0;border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:12px;text-align:left;font-size:16px;line-height:1.3;cursor:pointer;font-family:inherit;transition:transform .16s var(--ios-e)}",
@@ -394,16 +475,23 @@ function ejHoras(){var h=(B.hours||[]).filter(function(x){return x&&x.on})[0];if
 function sugs(){var s=ejServ();return [["cal",s?"Agendame un cliente mañana a las 2, "+s:"Agendame un cliente mañana a las 2"],["num","¿Cuánto llevo este mes?"],["clock","Que solo me agenden a las "+ejHoras()],["users","¿A quién le escribo para llenar mañana?"]]}
 function vacioH(){return '<div class="iaE"><h3 class="iaEt">¿Qué hacemos hoy?</h3><p class="iaEs">Pedímelo como se lo dirías a una persona. Antes de cambiar algo, siempre te pregunto.</p>'
   +sugs().map(function(x){return '<button type="button" class="iaSg" data-q="'+esc(x[1])+'">'+ICO[x[0]]+'<span>'+esc(x[1])+'</span></button>'}).join("")
+  +'<button type="button" class="iaSg" data-w="resp">'+ICO.chat+'<span>Responder a un cliente (pegás lo que te escribió)</span></button>'
   +'<p class="iaEh">También te ayudo con tu página</p><div class="iaOld">'+[["all","🚀","Armar mi página completa","Frase, descripción y preguntas frecuentes en un toque"],["desc","✍️","Mejorar mi portada","Frase y descripción de tu página web"],["faq","❓","Crear preguntas frecuentes","5 preguntas con respuesta, listas para tu web"]]
     .map(function(o){return '<button type="button" class="set" data-old="'+o[0]+'"><span class="ic">'+o[1]+'</span><span class="m"><b>'+o[2]+'</b><span>'+o[3]+'</span></span>›</button>'}).join("")+'</div></div>'}
 function fichaH(x){var V=PROPON[x.n]||{},h='<div class="iaFi" data-fid="'+esc(x.id)+'"><div class="iaFt">'+(ICO[V.ic]||ICO.spark)+'<span>'+esc(x.tit)+'</span></div>';
   if(x.txt)h+='<p class="iaFx">'+esc(x.txt)+'</p>';
   if(x.rows&&x.rows.length)h+='<dl class="iaRw">'+x.rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'}).join("")+'</dl>';
   if(x.hs)h+='<div class="iaHs">'+x.hs.map(function(t){return '<span>'+esc(t)+'</span>'}).join("")+'</div>';
-  if(x.st==="pend")h+='<div class="iaBt"><button type="button" class="btn" data-f="ok"'+(busy?" disabled":"")+'>'+esc(V.b||"Confirmar")+'</button>'+(x.n==="proponer_horas_fijas"?'<button type="button" class="btn alt" data-f="abre">Abrir el ajuste</button>':'<button type="button" class="btn alt" data-f="cambia">Cambiar algo</button>')+'</div><button type="button" class="link iaNo" data-f="no">Cancelar</button>';
+  if(x.ojo)h+='<p class="iaOj" role="note"><b>Ojo:</b> '+esc(x.ojo)+'</p>';
+  if(x.aviso&&x.st==="pend")h+='<p class="iaMut">'+esc(x.aviso)+'</p>';
+  var off=busy||guardando()?" disabled":"";
+  if(x.st==="pend")h+='<div class="iaBt"><button type="button" class="btn" data-f="ok"'+off+'>'+esc(V.b||"Confirmar")+'</button>'+(x.n==="proponer_horas_fijas"?'<button type="button" class="btn alt" data-f="abre"'+off+'>Abrir el ajuste</button>':'<button type="button" class="btn alt" data-f="cambia"'+off+'>Cambiar algo</button>')+'</div><button type="button" class="link iaNo" data-f="no"'+off+'>Cancelar</button>';
   else if(x.st==="run")h+='<div class="iaSt">Guardando…</div>';
   else{var ok=x.st==="ok",lb=ok?V.ok:x.st==="no"?"Cancelada por vos":x.st==="cambio"?"Sin confirmar: pediste otra cosa":x.st==="vieja"?"Esta ficha es de antes: ya no se puede confirmar. Pedímelo otra vez si todavía lo querés.":x.st==="deshecha"?"Deshecha: la cita se borró":"No se hizo: "+(x.msg||"");
-    h+='<div class="iaSt'+(ok?" ok":x.st==="err"?" err":"")+'">'+(ok?ICO.ok:x.st==="err"?ICO.x:"")+'<span>'+esc(lb)+'</span></div>'+(ok&&x.undo&&PROP[x.id]&&JOBS.some(function(j){return j._id===x.undo})?'<button type="button" class="link iaNo" data-f="undo">Deshacer</button>':"")}
+    h+='<div class="iaSt'+(ok?" ok":x.st==="err"?" err":"")+'">'+(ok?ICO.ok:x.st==="err"?ICO.x:"")+'<span>'+esc(lb)+'</span></div>';
+    /* el aviso por WhatsApp que el botón manual habría abierto (Confirmar o Rechazar), con el mismo mensaje y la cita como está ahora */
+    var wj=ok&&x.wa?jobAhora(x.wa.id):null;if(wj&&telN(wj.tel).length>=8)h+='<a class="btn wa" data-fw="1" target="_blank" rel="noopener" href="'+esc(waUrl(wj.tel,msgFor(x.wa.k,wj)))+'">'+(x.wa.ok?"Abrir WhatsApp otra vez":"Avisarle por WhatsApp")+'</a>';
+    if(ok&&undoJob(x))h+='<button type="button" class="link iaNo" data-f="undo"'+off+'>Deshacer</button>'}
   return h+'</div>'}
 function waH(x,i){var t=telDe(x),u=t.length>=8?waUrl(t,x.msg):"";
   return '<div class="iaFi" data-wi="'+i+'"><div class="iaFt">'+ICO.chat+'<span>Mensaje para '+esc(first(x.nom)||"tu cliente")+'</span></div><label class="iaSr" for="iaWt'+i+'">Mensaje para '+esc(x.nom)+'</label><textarea class="iaWt" id="iaWt'+i+'" data-wt="'+i+'" maxlength="1000">'+esc(x.msg)+'</textarea>'
@@ -421,30 +509,36 @@ function itemH(x,i){if(x.k==="u")return '<div class="iaU">'+txt(x.t)+'</div>';if
   if(x.k==="e")return '<div class="iaErr" role="alert"><span>'+esc(x.t)+'</span>'+(x.r?'<button type="button" class="btn sm alt" data-r="'+esc(x.r)+'">'+(x.r==="new"?"Conversación nueva":x.r==="plan"?"Ver mi plan":"Reintentar")+'</button>':"")+'</div>';return ""}
 function draw(nuevoTxt){var L=$("iaL");if(!L||!S)return;var lim0=limHoy(),u=usoHoy(),max=iaLim();
   L.innerHTML=(S.v.length?S.v.map(itemH).join(""):vacioH())+(busy?'<div class="iaA iaDots"><span class="iaSr">Escribiendo</span><i></i><i></i><i></i></div>':"");
-  L.scrollTop=L.scrollHeight;
+  L.scrollTop=S.v.length?L.scrollHeight:0;   /* sin conversación se ve desde arriba («¿Qué hacemos hoy?»), aunque en un celular chico no quepa todo */
   $("iaQ").textContent=lim0?"Quedan 0 hoy":u?"Quedan "+u.left+" hoy":max+" al día";
   $("iaNw").hidden=!S.v.length;
   var hayF=S.v.some(function(x){return x.k==="f"&&(x.st==="pend"||x.st==="run")});
-  $("iaS").innerHTML=S.v.length&&!busy&&!lim0&&!hayF?[["Agendar una cita","Quiero agendar una cita"],["Mis números","¿Cuánto llevo este mes?"],["Mis horas","¿A qué horas pueden reservar mis clientes?"],["Llenar mañana","¿A quién le escribo para llenar mañana?"]].map(function(c){return '<button type="button" class="chip" data-q="'+esc(c[1])+'">'+esc(c[0])+'</button>'}).join(""):"";
+  $("iaS").innerHTML=S.v.length&&!busy&&!lim0&&!hayF?'<button type="button" class="chip" data-w="resp">Responder a un cliente</button>'+[["Agendar una cita","Quiero agendar una cita"],["Mis números","¿Cuánto llevo este mes?"],["Mis horas","¿A qué horas pueden reservar mis clientes?"],["Llenar mañana","¿A quién le escribo para llenar mañana?"]].map(function(c){return '<button type="button" class="chip" data-q="'+esc(c[1])+'">'+esc(c[0])+'</button>'}).join(""):"";
   $("iaS").hidden=!$("iaS").innerHTML;
   var ta=$("iaT");ta.disabled=lim0;ta.placeholder=lim0?"Mañana se renuevan tus pedidos":ta.placeholder==="Mañana se renuevan tus pedidos"?"Escribí o dictá tu pedido":ta.placeholder;
   if(lim0&&S.lim.q&&!ta.value)ta.value=S.lim.q;
   $("iaGo").disabled=busy||lim0;$("iaMic").hidden=!vozOk();$("iaMic").disabled=lim0;
   if(nuevoTxt){var a=S.v.filter(function(x){return x.k==="a"||x.k==="e"}).pop();if(a)$("iaLive").textContent=a.t}}
+/* «Responder a un cliente» (el modo «resp» del asistente de antes): solo deja escrito el comienzo en el campo, sin enviar, para que el
+   dueño pegue lo que le escribió el cliente */
+var RESP="Respondele a este cliente: ";
+function escribe(){var t=$("iaT");if(!t||t.disabled)return;if(t.value.indexOf(RESP)!==0)t.value=RESP+t.value.trim();S.draft=t.value;alto();try{t.focus();t.setSelectionRange(t.value.length,t.value.length)}catch(e){}}
 function alto(){var t=$("iaT");if(!t)return;t.style.height="44px";if(t.value)t.style.height=Math.min(132,Math.max(44,t.scrollHeight))+"px"}
 function enlaza(){$("iaBk").onclick=function(){closeSheet()};
-  $("iaNw").onclick=function(){if(busy)return;if(S.v.some(function(x){return x.st==="run"}))return;S=nuevo();PROP={};guarda();draw();$("iaT").value="";alto()};
+  $("iaNw").onclick=function(){if(busy||guardando())return;S=nuevo();PROP={};guarda();draw();$("iaT").value="";alto()};
   $("iaFm").onsubmit=function(e){e.preventDefault();enviar($("iaT").value)};
   $("iaT").oninput=function(){alto();S.draft=this.value};
   $("iaT").onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();enviar(this.value)}};
   $("iaMic").onclick=dictar;
-  $("iaS").onclick=function(e){var b=e.target.closest("[data-q]");if(b)enviar(b.dataset.q)};
+  $("iaS").onclick=function(e){var b=e.target.closest("[data-q],[data-w]");if(!b)return;if(b.dataset.w==="resp")escribe();else enviar(b.dataset.q)};
   var L=$("iaL");
   L.onclick=function(e){var b=e.target.closest("button,a");if(!b)return;var d=b.dataset;
     if(d.q!=null){enviar(d.q);return}
     if(d.old){iaSheet(d.old);return}
+    if(d.fw){var fx=item(b.closest("[data-fid]").dataset.fid);if(fx&&fx.wa){if(!fx.wa.ok)cuenta("msg");fx.wa.ok=1;guarda();setTimeout(draw,50)}return}
+    if(d.w==="resp"){escribe();return}
     if(d.f){var id=b.closest("[data-fid]").dataset.fid;if(d.f==="ok")confirma(id);else if(d.f==="no")cancela(id);else if(d.f==="undo")deshaz(id);
-      else if(d.f==="abre")irA("res");else if(d.f==="cambia"){var t=$("iaT");t.placeholder="Decime qué cambiamos";t.focus()}return}
+      else if(guardando())return;else if(d.f==="abre")irA("res");else if(d.f==="cambia"){var t=$("iaT");t.placeholder="Decime qué cambiamos";t.focus()}return}
     if(d.wa!=null){var x=S.v[+d.wa];if(x){if(x.st!=="abierto")cuenta("msg");x.st="abierto";guarda();setTimeout(draw,50)}return}
     if(d.wr){cuenta("msg");return}
     if(d.p){irA(d.p);return}
@@ -477,7 +571,7 @@ function ajusteH(){var p=iaPref(),u=usoHoy(),max=iaLim(),up=arriba()[0],voz=!!(w
     +'<p class="mute small">Se renuevan cada día.'+(up?" Con "+esc(C.plans[up].n)+" tenés "+IA_MAX[up]+" al día.":"")+'</p></div>'
     +'<button type="button" class="btn" id="iaAb">✨ Abrir el asistente</button>'
     +'<h3 class="iaAh">Lo que tu asistente recuerda</h3><div class="card iaAc" id="iaNs">'+(N.length?N.map(function(t,i){return '<div class="iaNr"><span>'+esc(t)+'</span><button type="button" class="ib2" data-nx="'+i+'" aria-label="Borrar esta nota">✕</button></div>'}).join(""):'<p class="mute small" style="margin:12px 0">Todavía no le pediste que recuerde nada. Decile, por ejemplo: «acordate de que los sábados cierro a las 2».</p>')+'</div>'
-    +'<p class="iaTr"><span aria-hidden="true">🔒</span><span>El asistente solo ve los datos de tu negocio, nunca ve los teléfonos de tus clientes y no cambia nada sin que vos lo confirmés.</span></p></div>'}
+    +'<p class="iaTr"><span aria-hidden="true">🔒</span><span>El asistente solo ve los datos de tu negocio, no ve los teléfonos de tus clientes (salvo que vos se los escribás en el chat) y no cambia nada sin que vos lo confirmés.</span></p></div>'}
 function ajuste(){css();sheet('<h2>Asistente con IA</h2><div id="iaAjB">'+ajusteH()+'</div>',function(){
   var box=$("iaAjB");function re(){box.innerHTML=ajusteH()}
   box.onclick=function(e){var b=e.target.closest("button");if(!b)return;
@@ -487,5 +581,8 @@ function ajuste(){css();sheet('<h2>Asistente con IA</h2><div id="iaAjB">'+ajuste
       db.doc("biz/"+BID).set({iaNotas:L},{merge:true}).then(function(){B.iaNotas=L;re();toast("Nota borrada")},function(x){b.disabled=false;toast(errEs(x))})}};
   box.onchange=function(e){var t=e.target;if(t.dataset.pr){var o={};o[t.dataset.pr]=t.checked;setPref(o)}}})}
 
-return {open:open,ajuste:ajuste,_estado:function(){return S}};
+/* Al cerrar sesión o cambiar de negocio (stop() en index.html): se borra la conversación de ese negocio, se suelta la llamada que estaba
+   esperando (su respuesta se ignora) y la ficha que se estaba guardando. */
+function reset(bid){try{if(bid)sessionStorage.removeItem(KC+bid)}catch(e){}CALL++;busy=false;RUN=null;S=null;PROP={};stopVoz()}
+return {open:open,ajuste:ajuste,reset:reset,_estado:function(){return S}};
 })();

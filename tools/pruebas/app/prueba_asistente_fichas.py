@@ -8,7 +8,7 @@
 - Conversación recargada: la ficha vieja ya no se puede confirmar y el pedido siguiente sigue cumpliendo las reglas del Worker."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from ia_ayuda import Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, escrituras_citas, R, T, U, HOY, MAN, html_mal, esperar, SERV
+from ia_ayuda import valida_worker, Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, escrituras_citas, R, T, U, HOY, MAN, html_mal, esperar, SERV
 
 def ult_biz(b, p, op=None):
     w = [x for x in b.escrituras(p, "biz/U1") if x[1] == "biz/U1" and (op is None or x[0] == op)]
@@ -93,12 +93,14 @@ with Banco() as b:
     b.ok("[6] Arranque con 10 servicios: «error: el plan Arranque permite 10 servicios» y sin ficha", "permite 10" in (resultado(p, "s5") or "") and sin_ficha(p), resultado(p, "s5"))
     p.context.close()
 
-    # ---------- 6) estado de una cita: referencia con el selector de la tarjeta ----------
-    p = abrir(b, d, u, "prueba")
-    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"h3\"]');s.value='Confirmada';s.dispatchEvent(new Event('change',{bubbles:true}))}"); p.wait_for_timeout(600)
+    # ---------- 6) estado de una cita: referencia con «Confirmar» de la tarjeta (Laura es una reserva de la página por confirmar) ----------
+    NOABRE = "window.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)e.preventDefault()},false);"
+    p = abrir(b, d, u, "prueba", antes=NOABRE)
+    REF_WA = p.evaluate("()=>document.querySelector('#dayList [data-cf=\"h3\"]').getAttribute('href')")
+    p.evaluate("()=>document.querySelector('#dayList [data-cf=\"h3\"]').click()"); p.wait_for_timeout(800)
     REF_ST = [w for w in escrituras_citas(b, p)]
     p.context.close()
-    p = abrir(b, d, u, "prueba")
+    p = abrir(b, d, u, "prueba", antes=NOABRE)
     cola(p, R(U("e1", "ver_agenda", desde=HOY, hasta=HOY)),
          "function(b){var r=JSON.parse(window.__TR(b,'e1'));var c=r.citas.filter(function(x){return x.cliente==='Laura Mora'})[0];window.__IDL=c.id;window.__IDJ=r.citas.filter(function(x){return x.cliente==='José Vargas'})[0].id;return {ok:true,content:[{type:'tool_use',id:'e2',name:'proponer_estado_cita',input:{cita_id:c.id,estado:'Confirmada'}},{type:'tool_use',id:'e3',name:'proponer_estado_cita',input:{cita_id:c.id,estado:'Lista'}},{type:'tool_use',id:'e4',name:'proponer_estado_cita',input:{cita_id:'a99',estado:'Cancelada'}}],stop:'tool_use',max:40,left:38,vuelta:2}}",
          R(T("Listo, confirmada.")))
@@ -111,8 +113,11 @@ with Banco() as b:
          (resultado(p, "e3"), resultado(p, "e4")))
     W = escrituras_citas(b, p)
     sa = lambda L: [(x[0], x[1], {k: v for k, v in x[2].items() if not ("/slots/" in x[1] and k == "at")}) for x in L]
-    b.ok("[6] estado: Confirmar escribe lo mismo que el selector de la tarjeta", sa(W) == sa(REF_ST) and W and W[0][2]["st"] == "Confirmada", [(x, y) for x, y in zip(W, REF_ST) if x != y] or (len(W), len(REF_ST)))
-    b.ok("[6] estado: la IA recibe confirmado, cada herramienta con su resultado en el mismo pedido", resultado(p, "e2") == "confirmado" and not mal(p), mal(p))
+    b.ok("[6] estado: Confirmar escribe lo mismo que «Confirmar» de la tarjeta (solo el estado: las horas ya estaban apartadas)", sa(W) == sa(REF_ST) and W and W[0][2] == {"st": "Confirmada"}, [(x, y) for x, y in zip(W, REF_ST) if x != y] or (len(W), len(REF_ST), W[:2]))
+    b.ok("[6] estado: la IA recibe confirmado con el aviso del WhatsApp pendiente, cada herramienta con su resultado en el mismo pedido",
+         (resultado(p, "e2") or "").startswith("confirmado (falta avisarle al cliente") and not mal(p), (resultado(p, "e2"), mal(p)))
+    wa = p.evaluate("()=>{var a=document.querySelector('#iaL a[data-fw]');return a?[a.textContent,a.getAttribute('href')]:null}")
+    b.ok("[6] estado: ya confirmada, la ficha deja «Avisarle por WhatsApp» con el MISMO mensaje del botón «Confirmar» de la tarjeta", wa and wa[0] == "Avisarle por WhatsApp" and wa[1] == REF_WA, (wa, REF_WA))
 
     # ---------- 6) mover una cita ----------
     cola(p, "function(b){return {ok:true,content:[{type:'tool_use',id:'m1',name:'proponer_mover_cita',input:{cita_id:window.__IDJ,dia:'" + MAN + "',hora:'16:00'}},{type:'tool_use',id:'m2',name:'proponer_mover_cita',input:{cita_id:window.__IDJ,dia:'" + MAN + "',hora:'20:00'}}],stop:'tool_use',max:40,left:37,vuelta:1}}",
@@ -222,3 +227,4 @@ with Banco() as b:
     b.ok("[quién] Confirmar escribe lo mismo que «Nueva cita» con Ana elegida (mismo cupo _1, who y wk)", norm(W1) == norm(W0) and any(x[1].endswith("_1") for x in W1 if "/slots/" in x[1]), (norm(W1), norm(W0)))
     b.ok("[quién] sin errores", not p.errs and not mal(p), (p.errs, mal(p)))
     p.context.close()
+    valida_worker(b, "fichas")

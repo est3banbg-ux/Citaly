@@ -12,7 +12,7 @@ textos peligrosos y fallas. El Worker es de mentira (ia_ayuda.WORKER) y revisa c
 13. Más de 5 vueltas, error «ia», sin conexión, pausa y sesión: mensaje claro y lo escrito no se pierde."""
 import json, os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(__file__))
-from ia_ayuda import (Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, escrituras_citas, espera,
+from ia_ayuda import (valida_worker, Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, escrituras_citas, espera,
                       R, T, U, HOY, MAN, PRIVADO, TELS, cita, fecha, html_mal, esperar)
 
 SIN = lambda w: {k: v for k, v in w.items() if k not in ("id", "at", "upd")}
@@ -205,10 +205,11 @@ with Banco() as b:
     toca(p, '[data-r="call"]')
     rq = pedidos(p)
     b.ok("[13] …reintenta el MISMO pedido (mismo turn) y sigue", "tu horario es de 7 a 6" in conversacion(p) and rq[-1]["turn"] == rq[-2]["turn"], [x["turn"] for x in rq[-3:]])
-    for code, frase in (("pausa", "en pausa por hoy"), ("sesion", "Tu sesión venció"), ("plan", "vencido o en pausa"), ("no_config", "todavía no está listo")):
+    for code, frase in (("pausa", "en pausa por ahora"), ("sesion", "Tu sesión venció"), ("plan", "vencido o en pausa"), ("no_config", "todavía no está listo")):
         cola(p, {"__st": 503, "error": code})
         manda(p, "Hola " + code)
         b.ok("[13] error «%s»: «%s» y lo escrito queda" % (code, frase), frase in conversacion(p) and p.evaluate("()=>document.getElementById('iaT').value") == "Hola " + code)
         p.evaluate("()=>{document.getElementById('iaT').value=''}")
     b.ok("[13] ningún pedido rompió las reglas del Worker y sin errores de JS", not mal(p) and not p.errs and not html_mal(p), (mal(p), p.errs, html_mal(p)[:2]))
     p.context.close()
+    valida_worker(b, "chat")

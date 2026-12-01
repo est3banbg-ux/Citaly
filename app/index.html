@@ -722,7 +722,8 @@ function enter(u){U=u;show("load");
     if(!u.email||(pw&&!u.emailVerified)){signup();return}
     return db.doc("own/"+u.email.toLowerCase()).get().then(function(o){if(!o.exists||!o.data().biz){signup();return}BID=o.data().biz;ROL=o.data().rol||"equipo";start()})
   }).catch(function(e){console.error(e);show("auth");$("aErr").textContent=errEs(e)})}
-function stop(){UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
+/* el asistente con IA olvida la conversación de este negocio y suelta lo que estuviera esperando (cerrar sesión o cambiar de negocio) */
+function stop(){try{if(window.IA&&IA.reset)IA.reset(BID);else if(BID)sessionStorage.removeItem("citaly_ia_chat:"+BID)}catch(e){}UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[]}
 
 /* ---------- ACCESO ---------- */
 var aNew=false;
@@ -1968,7 +1969,7 @@ var IA_JS=null,IA_MAL=false;
 function iaViejo(){try{return sessionStorage.getItem("citaly_ia_viejo")==="1"}catch(e){return false}}
 function iaMano(){return !!C.iaUrl&&!IA_MAL&&!iaViejo()&&iaPref().modo!=="busca"}
 function iaLoad(){if(window.IA)return Promise.resolve(window.IA);if(IA_JS)return IA_JS;
-  IA_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="ia.js?v=1";x.onload=function(){if(window.IA)ok(window.IA);else ko()};x.onerror=function(){x.remove();ko()};document.body.appendChild(x)});
+  IA_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="ia.js?v=2";x.onload=function(){if(window.IA)ok(window.IA);else ko()};x.onerror=function(){x.remove();ko()};document.body.appendChild(x)});
   IA_JS.catch(function(){IA_JS=null;IA_MAL=true;renderSoon()});return IA_JS}
 function iaOpen(q){if(!C.iaUrl||iaViejo()){iaSheet();return}iaLoad().then(function(I){I.open(q)},function(){iaSheet()})}
 function iaAjuste(){if(!C.iaUrl){iaSheet();return}iaLoad().then(function(I){I.ajuste()},function(){iaSheet()})}

@@ -10,7 +10,7 @@
     estilo (repaso_estilo.js) en claro, oscuro, Laca y Perla."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from ia_ayuda import Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, R, T, U, HOY, MAN, cita, html_mal, esperar, fecha
+from ia_ayuda import valida_worker, Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, R, T, U, HOY, MAN, cita, html_mal, esperar, fecha
 
 REVISA = open(os.path.join(os.path.dirname(__file__), "repaso_estilo.js"), encoding="utf-8").read()
 MAN_PC = cita("m1", "Laura Mora", "88112207", MAN, "08:00", "Encerado", "Por confirmar", dur=60, web=True, src="web")
@@ -228,3 +228,4 @@ with Banco() as b:
         b.ok("[12 · %s · 360] el ajuste sin defectos de estilo" % tema, not defectos(p), defectos(p))
         b.ok("[12 · %s · 360] sin errores de JS ni HTML roto" % tema, not p.errs and not html_mal(p) and not mal(p), (p.errs, html_mal(p)[:2]))
         p.context.close()
+    valida_worker(b, "modos")

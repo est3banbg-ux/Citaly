@@ -56,9 +56,14 @@
     /* botón con texto que mide cero */
     todos.forEach(function(e){if(e.matches("button,.btn")&&e.getClientRects().length&&txt(e)){var r=e.getBoundingClientRect();if((r.width<1||r.height<1)&&cs(e).visibility!=="hidden")m(R,"cero",nom(e))}});
     /* tocables montados uno sobre otro */
-    var T=V.filter(function(e){return e.matches(TOC)&&cs(e).pointerEvents!=="none"&&!e.closest(".ajPg:not(.on)")}),RS=T.map(function(e){return e.getBoundingClientRect()});
+    /* se mide la parte que SE VE: lo que quedó corrido fuera de una lista con scroll (p. ej. la conversación del asistente, bajo su
+       encabezado) está recortado y no se monta encima de nada */
+    function visR(e){var r=e.getBoundingClientRect(),o={left:r.left,top:r.top,right:r.right,bottom:r.bottom};
+      for(var x=e.parentElement;x&&x!==document.body;x=x.parentElement){var xc=cs(x);if(xc.overflowX!=="visible"||xc.overflowY!=="visible"){var q=x.getBoundingClientRect();
+        o.left=Math.max(o.left,q.left);o.top=Math.max(o.top,q.top);o.right=Math.min(o.right,q.right);o.bottom=Math.min(o.bottom,q.bottom)}}return o}
+    var T=V.filter(function(e){return e.matches(TOC)&&cs(e).pointerEvents!=="none"&&!e.closest(".ajPg:not(.on)")}),RS=T.map(visR);
     for(var i=0;i<T.length;i++)for(var j=i+1;j<T.length;j++){if(T[i].contains(T[j])||T[j].contains(T[i]))continue;var a=inter(RS[i],RS[j]);
-      if(a>6&&a>.04*Math.min(RS[i].width*RS[i].height,RS[j].width*RS[j].height))m(R,"encima",nom(T[i])+" ⟷ "+nom(T[j]))}
+      if(a>6&&a>.04*Math.min(Math.max(0,RS[i].right-RS[i].left)*Math.max(0,RS[i].bottom-RS[i].top),Math.max(0,RS[j].right-RS[j].left)*Math.max(0,RS[j].bottom-RS[j].top)))m(R,"encima",nom(T[i])+" ⟷ "+nom(T[j]))}
     /* días de la semana en un renglón */
     [].forEach.call(raiz.querySelectorAll(".zd"),function(z){var d=[].filter.call(z.querySelectorAll("[data-d]"),vis);if(d.length===7){var t=d.map(function(x){return Math.round(x.getBoundingClientRect().top)});
       if(Math.max.apply(null,t)-Math.min.apply(null,t)>2)m(R,"dias",nom(z)+": los 7 días van en "+(new Set(t)).size+" renglones")}});

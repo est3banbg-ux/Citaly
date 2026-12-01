@@ -8,6 +8,9 @@
 - demo(): negocio inventado «Detailing Demo» con clientes que tienen teléfono, correo y dirección (para revisar que nada de eso
   salga hacia el Worker), citas viejas (para reactivar), de hoy y de mañana.
 - R / T / U: arman respuestas del Worker. cola(p, ...), manda(p, texto), espera(p), resultado(p, id_herramienta).
+- CUERPOS / valida_worker(b, que): cada pedido que la app manda queda también en CUERPOS (de todas las páginas de la prueba, aunque
+  se recarguen); al final de cada prueba valida_worker los pasa por el worker.js REAL (tools/pruebas/worker/valida_pedidos.mjs).
+  La revisión de __IAVAL de arriba es una copia a mano y puede quedarse atrás: la que manda es la del Worker real.
 """
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -38,7 +41,7 @@ window.__IAVAL=function(b){var e=[],M=b.messages,tot=0,vistos={};
   var x=b.ctx||{};if(x.hoy&&!/^\d{4}-\d{2}-\d{2}$/.test(x.hoy))e.push("hoy");if(x.hora&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.hora))e.push("hora");
   if(String(x.ficha||"").length>3000)e.push("ficha de "+String(x.ficha).length);if(!Array.isArray(x.notas||[])||(x.notas||[]).length>10||(x.notas||[]).some(function(n){return typeof n!=="string"||n.length>140}))e.push("notas");
   return e};
-(function(){var f=window.fetch;window.fetch=function(u,o){if(/workers\.dev\/ia$/.test(String(u))){var raw=String(o&&o.body||""),b=JSON.parse(raw);window.__IARAW.push(raw);window.__IAREQ.push(b);
+(function(){var f=window.fetch;window.fetch=function(u,o){if(/workers\.dev\/ia$/.test(String(u))){var raw=String(o&&o.body||""),b=JSON.parse(raw);window.__IARAW.push(raw);window.__IAREQ.push(b);if(window.__iaGuarda)try{window.__iaGuarda(raw)}catch(e){};
     var mal=b.mode==="chat"?window.__IAVAL(b):[];if(mal.length){window.__IAMAL.push(mal);return Promise.resolve(new Response('{"error":"datos"}',{status:400,headers:{"content-type":"application/json"}}))}
     var r=window.__IAQ.length?window.__IAQ.shift():{ok:true,content:[{type:"text",text:"Listo."}],stop:"end_turn",max:40,left:39,vuelta:1};
     if(typeof r==="function")r=r(b);if(r==="red")return Promise.reject(new TypeError("Failed to fetch"));
@@ -118,8 +121,12 @@ def cola(p, *items):
         p.evaluate("()=>{window.__IAQ.push(" + (x if isinstance(x, str) and x != "red" else json.dumps(x)) + ")}")
 
 
+CUERPOS = []  # TODO lo que la app le mandó al Worker en esta prueba (todas las páginas, también después de recargar)
+
+
 def abrir(b, datos, usuario, plan="prueba", ancho=400, antes="", alto=850):
     p = abrir_app(b, datos, usuario, plan, ancho=ancho, antes=WORKER + antes)
+    p.expose_function("__iaGuarda", lambda raw: CUERPOS.append(raw))
     if alto != 850:
         p.set_viewport_size({"width": ancho, "height": alto})
     return p
@@ -146,6 +153,7 @@ def toca(p, sel, idx=-1):
     """Toca el botón `sel` dentro del chat (por defecto el último que haya)."""
     ok = p.evaluate("([s,i])=>{var L=document.querySelectorAll('#iaL '+s);var e=L[i<0?L.length+i:i];if(!e)return false;e.click();return true}", [sel, idx])
     p.wait_for_timeout(150)
+    esperar(p, "()=>!(window.IA&&IA._estado()&&IA._estado().v.some(function(x){return x.st==='run'}))", 3000)  # la ficha terminó de guardarse
     espera(p)
     return ok
 
@@ -169,3 +177,40 @@ def conversacion(p):
 
 def escrituras_citas(b, p):
     return [w for w in b.escrituras(p, "biz/U1/") if "/jobs/" in w[1] or "/slots/" in w[1]]
+
+
+VALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "worker", "valida_pedidos.mjs")
+
+
+def valida_worker(b, que):
+    """Al final de cada prueba: pasa TODOS los pedidos de chat que la app mandó (CUERPOS) por el worker.js REAL
+    (tools/pruebas/worker/valida_pedidos.mjs, lo mantiene el ingeniero del Worker). Ninguno puede dar «datos».
+    Si ese archivo no está, lo avisa y no cuenta como revisión (la copia a mano de las reglas, __IAVAL, sigue revisando)."""
+    import subprocess, tempfile
+    cuerpos = []
+    for raw in CUERPOS:
+        try:
+            x = json.loads(raw)
+        except Exception:
+            x = raw  # algo que ni siquiera es JSON: que el Worker lo rechace
+        if not isinstance(x, dict) or x.get("mode") == "chat":
+            cuerpos.append(x)
+    if not os.path.exists(VALIDA):
+        print("⏭️  %s: valida_pedidos.mjs no está (tools/pruebas/worker/); %d pedidos de chat sin pasar por el Worker real" % (que, len(cuerpos)))
+        return None
+    if not cuerpos:
+        return b.ok("%s: hubo pedidos de chat para revisar con el Worker real" % que, False)
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+        json.dump(cuerpos, f, ensure_ascii=False)
+    try:
+        r = subprocess.run(["node", VALIDA, f.name], capture_output=True, text=True, timeout=300)
+        try:
+            res = json.loads(r.stdout or "[]")
+        except Exception:
+            res = []
+        malos = [x for x in res if x.get("error") == "datos"]
+        return b.ok("%s: los %d pedidos de chat que mandó la app pasan el validador del Worker real (ninguno da «datos»)" % (que, len(cuerpos)),
+                    r.returncode == 0 and len(res) == len(cuerpos) and not malos,
+                    (r.returncode, malos[:3], (r.stderr or "")[-300:]))
+    finally:
+        os.unlink(f.name)
