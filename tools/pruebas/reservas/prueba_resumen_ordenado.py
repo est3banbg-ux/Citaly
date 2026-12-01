@@ -43,6 +43,10 @@ with Banco() as b:
     p = b.abrir("/r/?n=prueba", datos, antes=reloj()); activar_reglas(p)
     reservar(p, [0], D1, "09:00", nombre="Ana Pérez", tel="88887777")
     t = p.inner_text("#okWaT")
-    b.ok("Con confirmación automática: «¡Listo!» avisa que le llega el WhatsApp y no promete confirmar a mano", "te llega un WhatsApp" in t and "te confirmamos por ahí mismo" not in t, t)
+    b.ok("Con confirmación automática: «¡Listo!» avisa del WhatsApp sin asegurarlo y no promete confirmar a mano", "Te debería llegar un WhatsApp" in t and "te confirmamos por ahí mismo" not in t, t)
+    b.ok("Con confirmación automática: el botón de avisar sigue siendo el principal (grande y verde)", p.evaluate("()=>{var c=document.getElementById('okWa').classList;return c.contains('big')&&c.contains('wa')}"))
     b.ok("Con confirmación automática: el botón de avisar sigue ahí por si no llega", p.locator("#okWa").is_visible() and "phone=506" in (p.get_attribute("#okWa", "href") or ""))
     b.ok("Con confirmación automática: sin errores de JS", not p.errs, p.errs[:3])
+    h = p.evaluate("()=>[fhR('23:00',120),fhR('16:00',600),fhR('09:00',0),fhR('09:00',undefined),fhR('09:00',45),fhR('12:30',90)]")
+    b.ok("Horas: pasar de medianoche da «1:00 am», sin duración solo la hora de inicio",
+         h == ["11:00 pm a 1:00 am", "4:00 pm a 2:00 am", "9:00 am", "9:00 am", "9:00 am a 9:45 am", "12:30 pm a 2:00 pm"], h)

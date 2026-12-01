@@ -407,7 +407,7 @@ function crq(n){return +n>0?crc(n):"Por cotizar"}
 function crc(n){return "₡"+Math.round(n||0).toLocaleString("es-CR")}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fhL(s){var m=tm(s),h=Math.floor(m/60);return (h%12||12)+":"+pad(m%60)+" "+(h<12?"am":"pm")} // 9:00 am (siempre con minutos)
-function fhR(t,d){return fhL(t)+" a "+fhL(hm(tm(t)+(+d||60)))} // 9:00 am a 11:00 am
+function fhR(t,d){d=+d;return d>0?fhL(t)+" a "+fhL(hm((tm(t)+d)%1440)):fhL(t)} // 9:00 am a 11:00 am (si pasa de medianoche, 1:00 am; sin duración, solo la hora)
 function Cap(x){return String(x).replace(/^./,function(c){return c.toUpperCase()})}
 function telF(v){var n=telN(v);return n.length===8?n.slice(0,4)+" "+n.slice(4):String(v||"")} // 6320 4942: así un dedazo se nota
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return (h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":"")}
@@ -761,7 +761,7 @@ function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
 function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
   $("okT").textContent=P.name+" recibió tu reserva.";
-  if(P.waC===true){$("okWaT").textContent="En un momento te llega un WhatsApp con los datos de tu cita. Si no te llega, toca el botón y avísanos.";$("okWa").classList.remove("big","wa");$("okWa").classList.add("alt")}
+  if(P.waC===true)$("okWaT").textContent="Te debería llegar un WhatsApp con los datos de tu cita. Si en unos minutos no te llega, toca el botón y avísanos."; // el botón sigue igual de grande: el WhatsApp automático puede no salir (topes, número)
   $("okS").innerHTML='<b>'+Cap(niceDay(S.day))+'</b><br><b class="hr">'+fhR(S.t,durReal())+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>'+(S.pw?'<br><span class="mute" id="okWho">Te atiende '+esc(S.pw.n)+'</span>':"");
   $("okWa").href=waUrl(P.wa,waText());
   var f=function(m){return S.day.replace(/-/g,"")+"T"+hm(m).replace(":","")+"00"};
@@ -787,7 +787,7 @@ function openMine(){setTimeout(function(){Array.prototype.forEach.call(document.
 function mcWho(){MC._p=null;MC._pn="";if(!C.prosAll||!P.quien||!(+MC.at>=+P.quienAt))return;
   db.collection("biz/"+BID+"/slots").where("job","==",String(MC.job)).get().then(function(sn){var ks={};sn.forEach(function(d){if(String((d.data()||{}).job)===String(MC.job))ks[C.proLane(d.id)]=1});var a=Object.keys(ks);if(a.length!==1)return;
     var p=C.prosAll(P).filter(function(x){return x.k===+a[0]})[0];if(!p||!(+MC.at>=+p.at))return;MC._pn=p.n;MC._p=proOf(p.k);var g=$("mGo");if($("mdays")){if(!g||g.textContent==="Confirmar el cambio")renderMDays()}else if(!$("cY")&&!$("mOk")&&$("mcb").querySelector(".sumc"))renderMine()},function(){})}
-function mcSum(){return '<div class="card sumc" style="text-align:left;margin:14px 0"><div class="li"><span class="cu">📅 '+Cap(niceDay(MC.date))+'<b class="hr">'+fhR(MC.time,MC.dur)+'</b></span></div>'
+function mcSum(){return '<div class="card sumc" style="text-align:left;margin:14px 0"><div class="li"><span class="cu">📅 '+Cap(niceDay(MC.date))+'<b class="hr">'+fhR(MC.time,MC.dur||60)+'</b></span></div>'
   +'<div class="li"><span>✨ '+esc((MC.items||[]).join(" + ")||"Tu cita")+'</span><span>'+durTxt(+MC.dur||60)+'</span></div>'+(MC.zone?'<div class="li"><span>🗺️ '+esc(MC.zone)+'</span></div>':'')+(MC._pn?'<div class="li" id="mcWho"><span>🙋 Te atiende</span><span>'+esc(MC._pn)+'</span></div>':'')
   +'<div class="li"><b>Total</b><b>'+crc(MC.total)+'</b></div></div>'}
 function renderMine(){var left=atMs(MC.date,MC.time)-Date.now(),can=MC.st==="activa"&&left>12*36e5,hi='<p class="mute" style="margin:2px 0 0">Hola '+esc(String(MC.cli).split(" ")[0])+' 👋</p>';

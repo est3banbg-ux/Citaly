@@ -900,8 +900,10 @@ function prosOn(b){b=b||B;return b&&can("quien")?C.pros({quien:b.quien,pros:C.pr
    activas (pausas), solo esas personas (para no ofrecer la misma hora 3 veces con 1 persona); apagado, los cupos de siempre. */
 function lanesPub(b){if(b&&b.quien&&can("quien")){if(prosOn(b).length)return Math.max(1,C.proLanes(b));return Math.max(1,C.prosAll(b).slice(0,proLim()).filter(function(p){return !p.off}).length)}return can("cupos")?C.lanes(b):1}
 function pubOf(b){return {biz:BID,tier:tier(),cap:{fot:lim("fot"),vid:lim("vid")},web:pubWeb(b.web),mods:b.mods||{},veh:b.veh||[],name:b.name,type:b.type,wa:b.wa,addr:b.addr||"",color:b.color,logo:b.logo||"",services:(b.services||[]).slice(0,(C.plans[tier()]||{}).svcMax||999),hours:b.hours||null,open:b.open!==false,ahead:b.ahead||21,lead:b.lead==null?2:b.lead,slot:b.slot||30,fixed:Array.isArray(b.fixed)?b.fixed.slice(0,24):[],lanes:lanesPub(b),unit:C.unidades.some(function(u){return u[0]===b.unit})?b.unit:"",quien:prosOn(b).length>0,quienAt:+b.quienAt||0,pros:prosOn(b).length?C.prosAll(b).slice(0,proLim()):[],brk:b.brk||null,last:b.last||"",tagline:b.tagline||"",blurb:b.blurb||"",promo:b.promo||"",showPrices:b.showPrices!==false,askHow:b.askHow!==false,home:can("dom")&&!!b.home,zones:can("dom")?(b.zones||[]):[],cierre:b.cierre||{},dep:can("dep")?(b.dep||null):null,ntf:b.ntf||"",waC:waPub(b)}}
-/* ¿La confirmación por WhatsApp le sale sola al cliente al reservar? Lo usa la página de reservas para el texto de «¡Listo!». */
-function waPub(b){var w=b&&b.waAuto||{};return w.on===true&&w.conf!==false&&!!waPlan()}
+/* ¿La confirmación por WhatsApp le sale sola al cliente al reservar? Lo usa la página de reservas para el texto de «¡Listo!».
+   biz.waLive = lo último que dijo /wa/uso sobre si WhatsApp ya está conectado para este negocio (salida por etapas, WA_SOLO):
+   se guarda al abrir la hoja de recordatorios. Sin ese «sí», la página no promete nada. */
+function waPub(b){var w=b&&b.waAuto||{};return w.on===true&&w.conf!==false&&b.waLive===true&&!!waPlan()}
 
 /* ---------- ARRANQUE ---------- */
 var PAGO_OK=/[?&]pago=ok/.test(location.search);
@@ -984,7 +986,7 @@ function renderAg(){renderHero();renderMonthGrid();renderDaySum();renderCierre()
     return '<div class="jc fade st-'+esc(j.st)+'"><div class="job st-'+esc(j.st)+'" data-id="'+esc(j._id)+'"><div class="t">'+fh(j.time)+'<small>'+fh(end)+'</small></div><div class="m"><b>'+esc(j.cli||"Sin nombre")+'</b><span>'+esc((j.items||[]).join(" + ")||"—")+'</span>'+(j.zone||locOf(j)?'<span>📍 '+esc(j.zone||j.addr||"Ubicación guardada")+'</span>':"")+(prosOn().length&&active(j)&&j.st!=="Lista"&&wkOf(j)<0?'<span class="jwho no">👤 Sin asignar'+(j.who?" (antes: "+esc(String(j.who).slice(0,40))+")":"")+'</span>':j.who?'<span class="jwho">👤 '+esc(String(j.who).slice(0,40))+'</span>':"")+(j.note?'<span>📝 '+esc(j.note)+'</span>':"")+waMarkS(j)+'</div><div class="r">'+crc(j.total)+pill(j.st)+'</div></div>'
      +(act&&j.st!=="Lista"&&locOf(j)?mapThumb(locOf(j),true):"")
      +'<div class="ja">'+(j.tel?'<a class="btn sm alt" href="tel:'+esc(telN(j.tel))+'">📞 Llamar</a>'+(j.st!=="Lista"?'<a class="btn sm wa" target="_blank" rel="noopener"'+(j.st==="Por confirmar"?' data-cf="'+esc(j._id)+'"':"")+' href="'+esc(waUrl(j.tel,msgFor(j.st==="Por confirmar"?"conf":"rec",j)))+'">💬 '+(j.st==="Por confirmar"?"Confirmar":"Recordar")+'</a>':""):"")
-     +(rejOk(j)?'<a class="btn sm alt rej" target="_blank" rel="noopener" data-rj="'+esc(j._id)+'" href="'+esc(waUrl(j.tel,msgFor("rej",j)))+'">✕ Rechazar</a>':"")
+     +(rejOk(j)?'<button class="btn sm alt rej" data-rj="'+esc(j._id)+'">✕ Rechazar</button>':"")
      +(j.tel&&B.home&&act&&j.st!=="Lista"?'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("go",j)))+'">🚗 En camino</a>':"")
      +(j.tel&&j.st==="Lista"?'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("ty",j)))+'">⭐ Agradecer</a>':"")
      +(active(j)?'<button class="btn sm alt" data-py="'+esc(j._id)+'">'+(j.st==="Lista"?(dueOf(j)?'⏳ Debe '+crc(dueOf(j)):'✅ Pagado'):paidOf(j)?'💰 Adelanto '+crc(paidOf(j)):'💰 Cobrar')+'</button>':"")
@@ -994,7 +996,7 @@ function renderAg(){renderHero();renderMonthGrid();renderDaySum();renderCierre()
   var jb=function(id){return JOBS.find(function(x){return x._id===id})};
   Array.prototype.forEach.call(document.querySelectorAll("#dayList .job"),function(el){el.onclick=function(ev){openJob(jb(el.dataset.id));if(ev&&ev.target&&ev.target.closest&&ev.target.closest(".wfix"))setTimeout(function(){var t=$("jT");if(t){t.scrollIntoView({block:"center"});t.focus();t.select()}},380)}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-cf]"),function(a){a.onclick=function(){confJob(jb(a.dataset.cf))}});
-  Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-rj]"),function(a){a.onclick=function(ev){if(!rejJob(jb(a.dataset.rj)))ev.preventDefault()}});
+  Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-rj]"),function(a){a.onclick=function(){rejSheet(jb(a.dataset.rj))}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-ed]"),function(b){b.onclick=function(){openJob(jb(b.dataset.ed))}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-py]"),function(b){b.onclick=function(){paySheet(jb(b.dataset.py))}});
   Array.prototype.forEach.call(document.querySelectorAll("#dayList [data-st]"),function(e){e.onchange=function(){var j0=jb(e.dataset.st),d=Object.assign({},j0);delete d._id;d.id=d.id||j0._id;d.st=e.value;writeJob(d,j0).then(function(){if(e.value==="Lista"&&!Array.isArray(j0.pays)){var jj=Object.assign({},j0,{st:"Lista"});setTimeout(function(){paySheet(jj,true)},200)}toast(e.value==="Lista"?"¡Atendida! 💸":"Estado: "+e.value);if(e.value==="Lista"&&j0.st!=="Lista")setTimeout(function(){askFijo(d,function(){whenFree(function(){askRev(d)})})},900)},function(er){toast(errEs(er));renderAg()})}});
@@ -1103,16 +1105,32 @@ function legMin(j){var a=prevJob(j),b=llOf(j);return a&&b?travelMinLL(llOf(a),b)
 function etaFor(j){var m=legMin(j);return m?Math.max(10,m):20}
 /* «Confirmar» (tarjeta y detalle): abre WhatsApp con el mensaje listo y la cita pasa sola a Confirmada. Solo cambia el estado
    (update, no writeJob): las horas ya estaban apartadas y las marcas wa* del Worker no se tocan. */
-function confJob(j){if(!j||!j._id||j.st!=="Por confirmar")return;setTimeout(function(){db.doc("biz/"+BID+"/jobs/"+j._id).update({st:"Confirmada"}).then(function(){toast("Marcada como confirmada")},function(e){toast(errEs(e))})},400)}
-/* «Rechazar»: solo para reservas que entraron por la página y siguen por confirmar. Abre WhatsApp con un mensaje amable,
-   la cita pasa a Cancelada y la hora queda libre (writeJob borra sus bloques y avisa al link «Mi cita»). Devuelve false si el dueño se arrepiente. */
+function jNow(id){for(var i=0;i<JOBS.length;i++)if(JOBS[i]._id===id)return JOBS[i];return null} // la cita como está AHORA (el detalle abierto guarda una copia vieja)
+function confJob(j){if(!j||!j._id||j.st!=="Por confirmar")return;var id=j._id;
+  setTimeout(function(){var n=jNow(id);if(!n||n.st!=="Por confirmar")return; // el cliente la canceló o movió mientras tanto: no se confirma a ciegas
+    db.doc("biz/"+BID+"/jobs/"+id).update({st:"Confirmada"}).then(function(){toast("Marcada como confirmada")},function(e){toast(errEs(e))})},400)}
+/* «Rechazar»: solo para reservas que entraron por la página y siguen por confirmar. El primer toque abre una hoja con el mensaje;
+   el botón «Sí» de la hoja ES el enlace a WhatsApp (un toque nuevo: el navegador solo deja abrir otra app unos 5 s después de un toque,
+   y con un confirm() de por medio la cita se cancelaba sin que WhatsApp se abriera). La cita pasa a Cancelada y la hora queda libre
+   (writeJob borra sus bloques y avisa al link «Mi cita»). Siempre se usa la cita como está ahora, no la copia del detalle. */
 function rejOk(j){return !!(j&&j.web===true&&j.st==="Por confirmar"&&j.tel)}
-function rejJob(j,then){if(!rejOk(j))return false;if(!confirm("¿Rechazar la reserva de "+(j.cli||"este cliente")+"? La cita se cancela y la hora queda libre."))return false;
-  var d=Object.assign({},j);delete d._id;d.id=d.id||j._id;d.st="Cancelada";
-  setTimeout(function(){writeJob(d,j).then(function(){toast("Reserva rechazada · la hora quedó libre");if(then)then()},function(e){toast(errEs(e))})},400);return true}
+function rejSheet(j0){var id=j0&&j0._id,j=id&&jNow(id);if(!rejOk(j)){toast("Esta reserva ya cambió");return}
+  var m=msgFor("rej",j);
+  sheet('<h2>¿Rechazar esta reserva?</h2><p class="small" style="margin-top:-4px"><b>'+esc(j.cli||"Cliente")+'</b> · '+esc(niceDay(j.date))+', '+esc(fh(j.time))+'</p>'
+    +'<p class="mute small">La cita se cancela y la hora queda libre. Se abre WhatsApp con este mensaje para avisarle:</p>'
+    +'<div class="card noi" id="rejM" style="box-shadow:none;white-space:pre-wrap;font-size:14px;margin:0 0 14px">'+esc(m)+'</div>'
+    +'<a class="btn wa" id="rejGo" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,m))+'">Sí, rechazar y avisar por WhatsApp</a>'
+    +'<button class="btn ghost" id="rejNo" style="margin-top:8px">No, dejarla</button>',
+    function(){$("rejNo").onclick=function(){closeSheet()};
+      $("rejGo").onclick=function(ev){var a=this;if(a.dataset.go||!rejOk(jNow(id))){ev.preventDefault();if(!a.dataset.go){toast("Esta reserva ya cambió");closeSheet()}return}a.dataset.go="1";rejJob(id)}})}
+function rejJob(id){setTimeout(function(){var n=jNow(id);closeSheet();if(!rejOk(n))return;
+    var d=Object.assign({},n);delete d._id;d.id=d.id||id;d.st="Cancelada";
+    writeJob(d,n).then(function(){toast("Reserva rechazada · la hora quedó libre")},function(e){toast(errEs(e))})},400)}
+/* «el mañana, martes…» suena mal: con hoy/mañana no va el artículo */
+function elD(d){return (/^(hoy|mañana|ayer),/.test(d)?"":"el ")+d}
 function msgFor(k,j){var n=first(j.cli),d=j.date?niceDay(j.date).toLowerCase()+" a las "+fh(j.time):"",it=(j.items||[]).length?"\n\n"+j.items.join(" + "):"";
-  if(k==="conf"){var wc=waCfg();return "¡Hola "+n+"! 👋 Te confirmamos tu cita en "+B.name+" el "+d+"."+it+(+j.total>0?"\n💰 Total: "+crc(j.total):"")+(B.addr&&!B.home?"\n📍 "+B.addr:"")+(j.web===true&&wc.on&&wc.rem&&waPlan()?"\n\nEl día antes te llega un recordatorio por WhatsApp.":"")+"\n\n¡Te esperamos!"}
-  if(k==="rej")return "¡Hola "+n+"! 👋 Te escribo de "+B.name+". Qué pena, para el "+d+" no vamos a poder atenderte 🙏\n\nSi quieres, puedes reservar otro día u hora aquí: "+link()+"\n\n¡Gracias por entender!";
+  if(k==="conf"){var wc=waCfg();return "¡Hola "+n+"! 👋 Te confirmamos tu cita en "+B.name+" "+elD(d)+"."+it+(+j.total>0?"\n💰 Total: "+crc(j.total):"")+(B.addr&&!B.home?"\n📍 "+B.addr:"")+(j.web===true&&wc.on&&wc.rem&&waPlan()&&B.waLive===true&&j.date>=addD(ymd(new Date()),2)?"\n\nEl día antes te llega un recordatorio por WhatsApp.":"")+"\n\n¡Te esperamos!"}
+  if(k==="rej")return "¡Hola "+n+"! 👋 Te escribo de "+B.name+". Qué pena, para "+elD(d)+" no vamos a poder atenderte 🙏\n\nSi quieres, puedes reservar otro día u hora aquí: "+link()+"\n\n¡Gracias por entender!";
   if(k==="rec")return "¡Hola "+n+"! 👋 Te recordamos tu cita en "+B.name+" el "+d+"."+it+(B.addr&&!B.home?"\n📍 "+B.addr:"")+"\n\n¡Te esperamos!";
   if(k==="rev")return "¡Hola "+n+"! Gracias por confiar en "+B.name+" 🙌\n\nSi algo no te quedó perfecto, avísame y lo arreglamos.\n\nY si quedaste contento, ¿nos ayudas con una reseña en Google? Es 1 minuto y nos ayuda muchísimo a que más gente nos encuentre ⭐\n"+B.rev+"\n\n¡Muchas gracias!";
   if(k==="go")return "¡Hola "+n+"! 👋 Te escribo de "+B.name+". Ya voy en camino a tu cita, llego en unos "+etaFor(j)+" minutos. ¡Nos vemos!";
@@ -1133,7 +1151,7 @@ function openJob(j,pre){pre=pre||{};var nw=!j;j=j||{cli:pre.cli||"",tel:pre.tel|
   var showLoc=B.home||j.ubic||j.addr,qa="";
   if(!nw&&j.tel){qa+='<a class="btn sm ghost" href="tel:'+esc(telN(j.tel))+'">📞 Llamar</a>';
     if(active(j)&&j.st!=="Lista")qa+='<a class="btn sm wa" target="_blank" rel="noopener" data-wa="'+(j.st==="Por confirmar"?"conf":"rec")+'">'+(j.st==="Por confirmar"?"✅ Confirmar":"🔔 Recordar")+'</a>';
-    if(rejOk(j))qa+='<a class="btn sm ghost rej" target="_blank" rel="noopener" data-wa="rej" id="jRej">✕ Rechazar</a>';
+    if(rejOk(j))qa+='<button class="btn sm ghost rej" id="jRej">✕ Rechazar</button>';
     if(B.home&&active(j)&&j.st!=="Lista")qa+='<a class="btn sm wa" target="_blank" rel="noopener" data-wa="go">🚗 En camino</a>';
     if(j.st==="Lista")qa+='<a class="btn sm wa" target="_blank" rel="noopener" data-wa="ty">🙌 Agradecer</a>'+(B.rev?'<a class="btn sm wa" target="_blank" rel="noopener" data-wa="rev">⭐ '+(j.rv?"Reseña pedida":"Pedir reseña")+'</a>':"")}
   if(!nw&&active(j))qa+='<button class="btn sm ghost" id="jPy">💰 '+(dueOf(j)?"Debe "+crc(dueOf(j)):paidOf(j)?"Pagos":"Cobrar")+'</button>';
@@ -1184,8 +1202,9 @@ function bindJob(){if($("jV"))$("jV").onchange=function(){J.vi=+this.value;$("jS
   if($("jDone"))$("jDone").onclick=function(){saveJob("Lista")};
   if($("jPy"))$("jPy").onclick=function(){var jj=J.j;closeSheet(true);setTimeout(function(){paySheet(jj)},250)};
   if($("jDel"))$("jDel").onclick=function(){if(!confirm("¿Eliminar esta cita?"))return;var cp=Object.assign({},J.j);delJob(J.j).then(function(){closeSheet();undoToast("Cita eliminada",function(){restoreJob(cp)})},function(e){$("jErr").textContent=errEs(e)})};
+  if($("jRej"))$("jRej").onclick=function(){rejSheet(J.j)};
   Array.prototype.forEach.call(document.querySelectorAll("#shC [data-wa]"),function(a){var k=a.dataset.wa,j=J.j;a.href=waUrl(j.tel,msgFor(k,j));
-    a.onclick=function(ev){if(k==="rej"){if(!rejJob(j,function(){closeSheet()}))ev.preventDefault();return}if(k==="rev"&&!j.rv&&j._id){j.rv=1;db.doc("biz/"+BID+"/jobs/"+j._id).update({rv:1}).catch(function(){})}if(k==="conf")confJob(j)}})}
+    a.onclick=function(){if(k==="rev"&&!j.rv&&j._id){j.rv=1;db.doc("biz/"+BID+"/jobs/"+j._id).update({rv:1}).catch(function(){})}if(k==="conf")confJob(j)}})}
 function askRev(j){if(!B.rev||!j||!j.tel||j.rv)return;var id=j.id||j._id;
   sheet('<div style="text-align:center"><div style="font-size:44px">⭐</div><h2>¿Le pides la reseña a '+esc(first(j.cli))+'?</h2><p class="mute">Es el mejor momento: acaba de ver el resultado. Cada reseña te sube en Google Maps.</p></div><a class="btn wa" id="rvGo" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("rev",j)))+'">Pedir reseña por WhatsApp</a><button class="btn alt" id="rvNo">Ahora no</button>',
     function(){$("rvGo").onclick=function(){if(id)db.doc("biz/"+BID+"/jobs/"+id).update({rv:1}).catch(function(){});setTimeout(closeSheet,400)};$("rvNo").onclick=function(){closeSheet()}})}
@@ -1910,7 +1929,9 @@ function waaSheet(){var pl=waPlan(),A=C.addons&&C.addons.waauto||{n:"Recordatori
         var E={no_config:"Todavía estamos conectando WhatsApp. Probá más tarde.",plan:"Tu plan no incluye los recordatorios automáticos.",tope:"Ya se acabaron los mensajes de este mes.",limite:"Ya pediste 3 pruebas hoy. Probá mañana.",limite_prueba:"Ya te mandaste las 3 muestras que trae la prueba gratis.",ocupado:"Por hoy ya no se pueden mandar más muestras. Probá mañana.",tel:"Revisá el WhatsApp de tu negocio en «Mi negocio»: no es un número válido.",wa:"WhatsApp no aceptó el mensaje. Probá de nuevo en un rato.",sesion:"Tu sesión venció. Cerrá sesión y volvé a entrar.",negocio:"No encontramos tu negocio. Escribinos a soporte."};
         toast(j&&j.ok?"Listo ✓ te mandamos la prueba al WhatsApp "+(j.to||""):E[j&&j.error]||"No se pudo enviar la prueba. Probá de nuevo.");if(j&&j.ok)load()},
       function(){b.disabled=false;b.textContent="📩 Enviarme una prueba";toast("Sin conexión. Probá de nuevo.")})}}
-  function load(){waCall("/wa/uso").then(function(j){U0=j||null;draw()},function(){U0=null;draw()})}
+  function live(){if(!(U0&&U0.ok&&typeof U0.live==="boolean")||B.waLive===U0.live)return;var v=U0.live;B.waLive=v;
+    db.doc("biz/"+BID).set({waLive:v},{merge:true}).then(function(){if(B.slug)db.doc("pub/"+B.slug).update({waC:waPub(B)}).catch(function(){})},function(){})}
+  function load(){waCall("/wa/uso").then(function(j){U0=j||null;draw();live()},function(){U0=null;draw()})}
   sheet(head+'<div id="waaBox"></div>',function(){draw();load()})}
 /* ---------- Asistente con IA (límite diario por plan; corre en el servidor de Citaly) ---------- */
 var IA_MAX={turbo:5,nitro:30};
