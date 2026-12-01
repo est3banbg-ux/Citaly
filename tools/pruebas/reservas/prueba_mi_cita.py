@@ -12,7 +12,7 @@ with Banco() as b:
     datos = con_cita(D2, "09:00", 60)
     p = abrir_cita(b, datos)
     t = txt(p, "#mcb")
-    b.ok("Ver: muestra saludo, día, hora, servicio y total", "Hola Ana" in t and "10 de enero" in t and "9 am" in t and "Lavado básico" in t and "₡8 000" in t, t[:200])
+    b.ok("Ver: muestra saludo, día, hora, servicio y total", "Hola Ana" in t and "10 de enero" in t and "9:00 am a 10:00 am" in t and "Lavado básico" in t and "₡8 000" in t, t[:200])
     b.ok("Ver: ofrece cambiar y cancelar", p.locator("#mcMove").is_visible() and p.locator("#mcCancel").is_visible())
 
     # Cambiar a otro día
@@ -26,7 +26,7 @@ with Banco() as b:
     b.ok("Cambiar: 'Mi cita' queda con el nuevo día y sigue activa", m["date"] == D3 and m["time"] == "10:00" and m["st"] == "activa", m)
     b.ok("Cambiar: las reglas reales lo aceptarían", not negado(p), negado(p))
     p.click("#mOk"); p.wait_for_timeout(300)
-    b.ok("Cambiar: 'Ver mi cita' muestra la hora nueva", "10 am" in txt(p, "#mcb") and "11 de enero" in txt(p, "#mcb"), txt(p, "#mcb")[:120])
+    b.ok("Cambiar: 'Ver mi cita' muestra la hora nueva", "10:00 am a 11:00 am" in txt(p, "#mcb") and "11 de enero" in txt(p, "#mcb"), txt(p, "#mcb")[:120])
 
     # Cambiar dentro del mismo día, encima de su propia hora (9:00 -> 9:30 con 60 min)
     p = abrir_cita(b, con_cita(D2, "09:00", 60))

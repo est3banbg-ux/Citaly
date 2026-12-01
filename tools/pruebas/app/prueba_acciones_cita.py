@@ -73,7 +73,7 @@ MARCAS = r"""()=>{var W=innerWidth,o={};['CF','AD','ST'].forEach(function(id){va
     return [x.textContent.trim(),r.width>0&&r.height>0&&r.left>=cr.left-0.5&&r.right<=cr.right+0.5&&r.right<=W+0.5&&x.scrollWidth<=x.clientWidth+1]})}});return o}"""
 MARCAS_OK = {"CF": {"who": "👤 Luis", "wa": [["✅ Confirmó que llega", True]]},
              "AD": {"who": "👤 Sin asignar", "wa": [["⚠️ Avisó que no puede llegar", True]]},
-             "ST": {"who": "👤 Sin asignar", "wa": [["No salió el WhatsApp automático", True]]}}
+             "ST": {"who": "👤 Sin asignar", "wa": [["No salió el WhatsApp automático: ese número no tiene WhatsApp", True], ["✏️ Corregir el número", True]]}}
 
 # Revisa las filas de botones que se ven. tipo: "grid" = además cuadrícula pareja (tarjetas y «Próxima»).
 REVISA = r"""(sel)=>{

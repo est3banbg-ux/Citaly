@@ -221,7 +221,7 @@ with Banco() as b:
     b.ok("[agenda] tarjeta: «⚠️ Avisó que no puede llegar», como aviso", p.evaluate(K, "712") == ["⚠️ Avisó que no puede llegar"] and p.evaluate("()=>document.querySelector('.job[data-id=\"712\"] .wamk').classList.contains('wbad')"), p.evaluate(K, "712"))
     b.ok("[agenda] tarjeta: marca corta de confirmación", p.evaluate(K, "701") == ["✓ Confirmación automática enviada"], p.evaluate(K, "701"))
     b.ok("[agenda] tarjeta: las dos en una línea", p.evaluate(K, "702") == ["✓ Confirmación y recordatorio enviados"], p.evaluate(K, "702"))
-    b.ok("[agenda] tarjeta: aviso corto cuando no salió", p.evaluate(K, "704") == ["No salió el WhatsApp automático"] and p.evaluate(K, "705") == ["✓ Confirmación automática enviada", "No salió el WhatsApp automático"], [p.evaluate(K, "704"), p.evaluate(K, "705")])
+    b.ok("[agenda] tarjeta: aviso corto CON el motivo cuando no salió (30 nov), y «Corregir el número» si fue el número", p.evaluate(K, "704") == ["No salió el WhatsApp automático: se acabaron los mensajes de tu plan"] and p.evaluate(K, "705") == ["✓ Confirmación automática enviada", "No salió el WhatsApp automático: ese número no tiene WhatsApp", "✏️ Corregir el número"], [p.evaluate(K, "704"), p.evaluate(K, "705")])
     b.ok("[agenda] tarjeta: sin marca si el recordatorio era de otra fecha", p.evaluate(K, "703") == [])
     b.ok("[cita] siguen los botones manuales de WhatsApp", p.evaluate("()=>document.querySelector('.job[data-id=\"702\"]').closest('.jc').querySelector('.ja .btn.wa').textContent.indexOf('Recordar')>=0"))
     p.evaluate("()=>openJob(JOBS.find(x=>x._id==='705'))"); p.wait_for_timeout(400)
