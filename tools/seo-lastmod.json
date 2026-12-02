@@ -28,8 +28,8 @@
   "d": "2026-12-01"
  },
  "cleancar": {
-  "h": "44ae346921d67cfbef2d6f304c0bf4ddbcaeba78",
-  "d": "2026-12-01"
+  "h": "6ecd45f1149a266bb86fa367516e0df97601d72e",
+  "d": "2026-12-02"
  },
  "ema-s-garage-detailing": {
   "h": "34220ccb6f26d8b86a9a4240b83760410065193f",
@@ -156,8 +156,8 @@
   "d": "2026-12-01"
  },
  "details-pro": {
-  "h": "eaef4d9f23889f5729b54e1376cd88ef01e038bb",
-  "d": "2026-12-01"
+  "h": "2888ae613beb152b38c9b513dea9017891561826",
+  "d": "2026-12-02"
  },
  "taller-calderon-enderezado-y-pintura-de": {
   "h": "2ea9c9d74d1d361831276864344fdd88b27d17a7",
@@ -198,5 +198,13 @@
  "platanitos-vendo-platanitos-a-650": {
   "h": "ad912dd286c6267bb3888a4a5592763c2a8fe150",
   "d": "2026-12-01"
+ },
+ "anthony": {
+  "h": "f2a88c6772d4f517e5dd97b58b06564db04bc61d",
+  "d": "2026-12-02"
+ },
+ "black-sheep-detailing": {
+  "h": "efa8105512d1f7dd3ce88ebd316b15427481ebac",
+  "d": "2026-12-02"
  }
 }
