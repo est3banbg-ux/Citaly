@@ -513,7 +513,7 @@ function estPub(bid){return db.doc("est/"+bid).get().then(function(d){return d.e
   return db.doc("subs/"+bid).get().then(function(s){return alDia(s.exists?s.data():null)},function(){return !e})})}
 function notFound(net){$("load").hidden=true;$("nf").hidden=false;if(net)$("nf").querySelector("p").textContent="No se pudo cargar. Revisa tu internet y vuelve a intentar."}
 
-function init(open){setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=false;skin();
+function init(open){pxInit();setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=false;skin();
   document.title=P.name+" · Reserva tu cita";
   var lg=P.logo?'<img alt="" src="'+esc(C.safeImg(P.logo))+'">':C.autoLogo?'<img alt="" src="'+esc(C.autoLogo(P))+'">':esc(P.name.charAt(0).toUpperCase());$("lg").innerHTML=$("lg2").innerHTML=lg;
   var cv=C.coverOf?C.coverOf(P.type,(P.web||{}).cover,900,P.color):"";if(cv){$("cov").innerHTML='<img alt="" src="'+esc(cv)+'" onerror="this.parentNode.hidden=true">';$("cov").hidden=false}
@@ -534,7 +534,18 @@ function init(open){setTimeout(function(){Array.prototype.forEach.call(document.
   if((P.zones||[]).length)$("zones").innerHTML='<select id="zsel" aria-label="Zona"><option value="-1">'+(un()?"Elige tu zona…":"Elige dónde está tu vehículo…")+'</option>'+P.zones.map(function(z,i){return '<option value="'+i+'">'+esc(z.n)+" · "+(z.ask?"consultar":z.fee?"+"+crc(z.fee):"gratis")+'</option>'}).join("")+'<option value="-2">Mi zona no aparece en la lista</option></select><div class="zok" id="zok" hidden></div>';else $("zW").hidden=true;
   if(P.askHow!==false)$("how").innerHTML=HOW.map(function(h){return '<button class="chip" data-h="'+esc(h)+'" aria-pressed="false">'+esc(h)+'</button>'}).join("");else $("howW").hidden=true;
   if(/[?&]go=1/.test(location.search))start();else reveal()}
-function start(){memFill();$("land").hidden=true;$("flow").hidden=false;$("bar").hidden=false;show(0)}
+function start(){memFill();$("land").hidden=true;$("flow").hidden=false;$("bar").hidden=false;show(0);
+  if(!PXI){PXI=true;pxEv("InitiateCheckout",{content_category:String(P.type||"")})}}
+/* Píxel de Meta DEL NEGOCIO (3 dic): si el dueño (cualquier plan) pegó el número de su píxel en Ajustes → Avisos y conexiones,
+   esta página le avisa a SU píxel: PageView al abrir, InitiateCheckout al empezar a reservar y Schedule al terminar (con el total).
+   Nunca se manda nombre ni teléfono del cliente. Sin `pub.px` válido no se carga nada (todo igual que antes).
+   El eventID de Schedule es la cita (`cz-<id>`): sirve para que Meta no cuente doble si algún día se agrega Conversions API. */
+var PX="",PXI=false,PXD=false;
+function pxId(){var v=String(P&&P.px||"");return /^\d{10,20}$/.test(v)?v:""}
+function pxInit(){var id=pxId();if(!id)return;try{
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq("init",id);PX=id;fbq("trackSingle",id,"PageView")}catch(e){}}
+function pxEv(ev,d,o){if(!PX||!window.fbq)return;try{fbq("trackSingle",PX,ev,d||{},o||{})}catch(e){}}
 $("go1").onclick=$("go2").onclick=$("stk").onclick=start;
 (function(){var g=$("go1"),k=$("stk");function f(){var on=!$("land").hidden&&!g.hidden&&g.getBoundingClientRect().bottom<0&&$("flow").hidden;k.hidden=!on;document.body.classList.toggle("hasstk",on)}addEventListener("scroll",f,{passive:true});addEventListener("resize",f);setInterval(f,600)})();
 
@@ -766,6 +777,7 @@ function depBox(){var d=P.dep;if(!d||!d.tel){return}var amt=+d.amt||0,box=$("okD
 function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n"+(un()?un().ic:"🚙")+" "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+(S.pw?"\n🙋 Con "+S.pw.n:"")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
 function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
+  if(!PXD){PXD=true;try{pxEv("Schedule",{value:+total()||0,currency:"CRC",content_name:picked().map(function(s){return s.n}).join(" + ").slice(0,100)},{eventID:"cz-"+S.job})}catch(e){}}
   $("okT").textContent=P.name+" recibió tu reserva.";
   if(P.waC===true)$("okWaT").textContent="Te debería llegar un WhatsApp con los datos de tu cita. Si en unos minutos no te llega, toca el botón y avísanos."; // el botón sigue igual de grande: el WhatsApp automático puede no salir (topes, número)
   $("okS").innerHTML='<b>'+Cap(niceDay(S.day))+'</b><br><b class="hr">'+fhR(S.t,durReal())+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>'+(S.pw?'<br><span class="mute" id="okWho">Te atiende '+esc(S.pw.n)+'</span>':"");
