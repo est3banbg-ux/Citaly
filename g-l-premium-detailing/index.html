@@ -687,11 +687,15 @@ var WA_SVG='<svg class="wasvg" viewBox="0 0 24 24" fill="currentColor" aria-hidd
 var slug=(new URLSearchParams(location.search).get("n")||"g-l-premium-detailing").toLowerCase().replace(/[^a-z0-9-]/g,"");
 var P=null,FOTOS=[],OPEN=false,db=null;
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
-if(!slug||!db)nf();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){nf();return}P=d.data();
+if(!slug||!db)nf();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){nf();return}P=d.data();pxInit();
   return Promise.all([
     estPub(P.biz).then(function(ok){OPEN=!!(ok&&P.open!==false)}),
     db.collection("pub/"+slug+"/fotos").orderBy("i").limit(Math.min(12,(P.cap&&+P.cap.fot)||12)).get().then(function(s){FOTOS=s.docs.map(function(x){return x.data()}).filter(function(f){return img(f.img)})}).catch(function(){FOTOS=[]})
   ]).then(render)}).catch(function(e){console.error(e);nf(true)});
+/* Píxel de Meta DEL NEGOCIO (3 dic): igual que en /r/ (misma validación). Aquí solo PageView (autoConfig apagado); los eventos de reservar salen en /r/. */
+function pxInit(){var id=String(P&&P.px||"");if(!/^\d{10,20}$/.test(id))return;try{
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq("set","autoConfig",false,id);fbq("init",id);fbq("trackSingle",id,"PageView")}catch(e){}}
 /* ¿El negocio está al día? Igual que en /r/: est/{negocio} (copia pública de status/until de subs, que ya no se lee sin sesión);
    si falta o dice «cerrado», subs mientras las reglas lo dejen leer; si no se puede leer ninguno, abierto (las reglas frenan la cita igual). */
 function alDia(x){return !!x&&x.status!=="suspended"&&!!x.until&&typeof x.until.toMillis==="function"&&x.until.toMillis()>Date.now()}
