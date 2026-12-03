@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, abrir_app, html_mal, ts, dia, abierta
 
 D = dia(1)
-CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf rev faq plan".split()
+CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf px rev faq plan".split()
 VIEJO = {"name": "Lavacar Viejo", "slug": "viejo", "type": "lavacar", "wa": "88887777", "color": "#2f8cff",
          "services": [{"n": "Lavado", "p": "8000", "d": "60"}, {"n": "Pulido sin precio"}, {"n": "Encerado", "p": 5000, "d": 45, "ic": ""}]}
 CASOS = {

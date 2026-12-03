@@ -27,7 +27,7 @@ from ayuda import Banco, negocio, abrir_app, html_mal
 
 HOY = datetime.date.today()
 TEMA = os.environ.get("TEMA")
-CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf rev faq plan nov welcome quien unit".split()
+CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf px rev faq plan nov welcome quien unit".split()
 EXTRAS = [("equipo", "()=>document.getElementById('teamRow').click()"), ("insumos", "()=>document.getElementById('insRow').click()"),
           ("cierre de caja", "()=>cierreSheet(ymd(new Date()))"), ("nuevo cliente", "()=>cliForm(null)"), ("varios clientes", "()=>cliBulk()"),
           ("nueva cita", "()=>openJob(null,{})"), ("editar cita", "()=>{var j=JOBS.filter(j=>j.st==='Por confirmar')[0]||JOBS[0];if(j)openJob(j)}"),
