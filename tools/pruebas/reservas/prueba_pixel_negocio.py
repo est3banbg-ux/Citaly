@@ -33,6 +33,9 @@ with Banco() as b:
     b.ok("Con píxel: se carga el script de Meta", p.evaluate(SCRIPT))
     b.ok("Con píxel: init con el número del negocio", cola and ["init", PX] in [c[:2] for c in cola], cola)
     b.ok("Con píxel: PageView al abrir (una vez)", eventos(cola) == ["PageView"], cola)
+    orden = [c[:2] for c in cola or []]
+    b.ok("Con píxel: eventos automáticos de Meta apagados (autoConfig false) antes de init",
+         ["set", "autoConfig"] in orden and orden.index(["set", "autoConfig"]) < orden.index(["init", PX]) and cola[orden.index(["set", "autoConfig"])][2:] == [False, PX], cola)
 
     # 2) Reserva completa: InitiateCheckout y Schedule una sola vez cada uno
     reservar(p, [0], D1, "09:00", nombre="Ana Pérez", tel="8888 7777")
@@ -49,6 +52,20 @@ with Banco() as b:
     b.ok("Nunca se manda el nombre ni el teléfono del cliente", "Ana" not in todo and "8888" not in todo and "7777" not in todo, todo[:300])
     b.ok("Reserva con píxel: las reglas reales aceptarían todas las escrituras", not negado(p), negado(p))
     b.ok("Reserva con píxel: sin errores de JS", not p.errs, p.errs[:3])
+
+    # 2b) El campo trampa de bots (#website) no es una reserva: no manda Schedule
+    p = b.abrir("/r/?n=prueba", con_px(), antes=reloj()); activar_reglas(p)
+    ir_a_servicios(p); elegir_servicios(p, [0]); siguiente(p, 600); elegir_dia_hora(p, D1, "10:00"); siguiente(p); llenar_datos(p); siguiente(p)
+    p.evaluate("()=>{document.getElementById('website').value='http://spam.test'}")
+    confirmar(p)
+    b.ok("Bot (campo trampa): no se guarda cita y no se manda Schedule", len(jobs(p)) == 0 and "Schedule" not in eventos(p.evaluate(COLA)), [len(jobs(p)), p.evaluate(COLA)])
+
+    # 2c) Consultorio (tipo salud): Schedule sin el nombre del servicio
+    d = con_px(); d["pub/prueba"]["type"] = "salud"; d["biz/U1"]["type"] = "salud"
+    p = b.abrir("/r/?n=prueba", d, antes=reloj()); activar_reglas(p)
+    reservar(p, [0], D1, "11:00")
+    sc = [c for c in (p.evaluate(COLA) or []) if c[0] == "trackSingle" and c[2] == "Schedule"]
+    b.ok("Salud: Schedule con total pero sin nombre del servicio", len(sc) == 1 and sc[0][3].get("value") == 8000 and "content_name" not in sc[0][3], sc)
 
     # 3) Volver a empezar no repite InitiateCheckout
     p = b.abrir("/r/?n=prueba", con_px(), antes=reloj())
@@ -94,6 +111,7 @@ with Banco() as b:
 
     # 8) La web del negocio: solo PageView
     p = b.abrir("/w/?n=prueba", con_px(), antes=reloj(), espera=1800)
+    b.ok("Web con píxel: autoConfig apagado antes de init", (lambda o: ["set", "autoConfig"] in o and o.index(["set", "autoConfig"]) < o.index(["init", PX]))([c[:2] for c in p.evaluate(COLA) or []]), p.evaluate(COLA))
     b.ok("Web con píxel: init y PageView", eventos(p.evaluate(COLA)) == ["PageView"] and ["init", PX] in [c[:2] for c in p.evaluate(COLA) or []], p.evaluate(COLA))
     b.ok("Web con píxel: sin errores de JS", not p.errs, p.errs[:3])
     p = b.abrir("/w/?n=prueba", con_px(tier="arranque"), antes=reloj(), espera=1800)

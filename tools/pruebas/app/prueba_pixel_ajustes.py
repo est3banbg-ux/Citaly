@@ -33,7 +33,7 @@ with Banco() as b:
         r = p.evaluate("async()=>{try{await saveBiz({promo:'Algo'});return 'ok'}catch(e){return String(e&&e.code||e)}}")
         b.ok("%s: guardar otra cosa deja el píxel publicado" % plan, r == "ok" and p.evaluate(PUB) == PX, [r, p.evaluate(PUB)])
         p.evaluate("()=>openSet('px')"); esperar(p, "()=>!!document.getElementById('pxX')")
-        b.ok("%s: la hoja muestra el número guardado" % plan, p.input_value("#pxI") == PX)
+        b.ok("%s: la hoja muestra el número guardado y avisa de la coincidencia avanzada" % plan, p.input_value("#pxI") == PX and "coincidencia avanzada" in p.evaluate("()=>document.getElementById('shC').textContent"))
         p.click("#pxX"); esperar(p, "()=>!document.getElementById('sh').classList.contains('on')"); p.wait_for_timeout(300)
         b.ok("%s: «Quitar el píxel» lo borra de biz y de pub" % plan, p.evaluate(BIZ) == "" and p.evaluate(PUB) == "", [p.evaluate(BIZ), p.evaluate(PUB)])
         b.ok("%s: HTML bien cerrado y sin errores de JS" % plan, not html_mal(p) and not p.errs, [html_mal(p)[:1], p.errs[:2]])
@@ -45,6 +45,15 @@ with Banco() as b:
     r = p.evaluate("async()=>{try{await saveBiz({promo:'Algo'});return 'ok'}catch(e){return String(e&&e.code||e)}}")
     b.ok("Con biz.px: al guardar queda publicado en pub", r == "ok" and p.evaluate(PUB) == PX and not p.evaluate(NEG), [r, p.evaluate(PUB), p.evaluate(NEG)])
     b.ok("Con biz.px: sin errores de JS", not p.errs, p.errs[:2])
+
+    # Si guardar falla al quitar, el botón vuelve a servir y se ve el error
+    datos, u = negocio(px=PX)
+    p = abrir_app(b, datos, u, plan="turbo", espera=2500)
+    p.evaluate("()=>openSet('px')"); esperar(p, "()=>!!document.getElementById('pxX')")
+    p.evaluate("()=>{window.__saveBiz0=saveBiz;saveBiz=function(){return Promise.reject({code:'unavailable'})}}")
+    p.click("#pxX"); p.wait_for_timeout(300)
+    b.ok("Quitar con error: el botón se puede tocar otra vez y se ve el error", not p.evaluate("()=>document.getElementById('pxX').disabled") and p.inner_text("#pxE") != "", p.inner_text("#pxE"))
+    b.ok("Quitar con error: sin errores de JS sin atrapar", not p.errs, p.errs[:2])
 
     # Buscador de Ajustes
     datos, u = negocio()

@@ -1808,11 +1808,11 @@ function pxSheet(){var v=pxOk(B.px)?String(B.px):"";
     +'<p class="mute small" style="margin-top:6px">Lo encontrás en Meta → <b>Administrador de eventos</b> → tu píxel (conjunto de datos). Son unos 15 o 16 números.</p>'
     +'<details style="margin-top:10px"><summary class="small"><b>¿Qué se le envía a Meta?</b></summary><ul class="small" style="padding-left:18px;line-height:1.6;margin:8px 0 0">'
     +'<li><b>PageView</b>: alguien abre tu página web o de reservas.</li><li><b>InitiateCheckout</b>: empieza a reservar.</li><li><b>Schedule</b>: terminó su reserva, con el total en colones.</li></ul>'
-    +'<p class="mute small" style="margin:8px 0 0">Nunca se envía el nombre ni el teléfono de tus clientes. Probalo en Meta → Administrador de eventos → Probar eventos.</p></details>'
+    +'<p class="mute small" style="margin:8px 0 0">Citaly no le envía a Meta el nombre ni el teléfono de tus clientes. Dejá apagada la «coincidencia avanzada automática» de tu píxel. Probalo en Meta → Administrador de eventos → Probar eventos.</p></details>'
     +'<p class="err" id="pxE"></p><button class="btn" id="pxS" style="margin-top:6px">Guardar</button>'+(v?'<button class="btn ghost" id="pxX" style="margin-top:8px">Quitar el píxel</button>':''),function(){
     $("pxS").onclick=function(){var n=$("pxI").value.replace(/\s+/g,"");if(!pxOk(n)){$("pxE").textContent="Pegá solo el número del píxel (entre 10 y 20 números, sin letras).";return}
       $("pxS").disabled=true;saveBiz({px:n}).then(function(){closeSheet();toast("Píxel conectado ✓");render()},function(e){$("pxS").disabled=false;$("pxE").textContent=errEs(e)})};
-    if($("pxX"))$("pxX").onclick=function(){saveBiz({px:""}).then(function(){closeSheet();toast("Píxel quitado");render()})}})}
+    if($("pxX"))$("pxX").onclick=function(){$("pxX").disabled=true;saveBiz({px:""}).then(function(){closeSheet();toast("Píxel quitado");render()},function(e){$("pxX").disabled=false;$("pxE").textContent=errEs(e)})}})}
 /* ---------- Google Calendar / iPhone: calendario que se actualiza solo (lo sirve el Worker) ---------- */
 function gcalSheet(){var k=B.ics||"";
   function url(){return (C.pushUrl||"").replace(/\/push$/,"")+"/ics/"+BID+"/"+k+".ics"}
