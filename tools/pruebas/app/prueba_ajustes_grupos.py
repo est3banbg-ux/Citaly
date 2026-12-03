@@ -10,7 +10,7 @@ GRUPOS = {
     "neg": ["neg", "svc", "hor", "teamRow", "quien", "unit", "dom", "veh", "insRow"],
     "res": ["res", "dep", "ref"],
     "web": ["look", "web", "est", "stp", "why", "fot", "rev", "faq", "ia"],
-    "avi": ["ntf", "waa", "gcal"],   # waa = Recordatorios automáticos por WhatsApp (rama recordatorios-wa)
+    "avi": ["ntf", "waa", "gcal", "px"],   # waa = Recordatorios automáticos por WhatsApp (rama recordatorios-wa); px = Píxel de Meta (3 dic)
     "app": ["mode", "inst"],
     "pln": ["plan", "nov", "help"],
 }
@@ -32,7 +32,7 @@ with Banco() as b:
                 malas.append((k, n))
     b.ok("Cada ajuste de antes existe una sola vez y está en su grupo", not malas, malas)
     total = p.evaluate("()=>document.querySelectorAll('#v-ajustes .ajPg .set').length")
-    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28, más «Recordatorios automáticos» = 29)", total == 29, total)
+    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28, más «Recordatorios automáticos» = 29, más «Píxel de Meta» = 30)", total == 30, total)
     b.ok("«Cerrar sesión» sigue en la portada de Ajustes", p.evaluate("()=>!!document.querySelector('#v-ajustes .ajOut #out')"))
     b.ok("La portada tiene el link, la búsqueda y 6 grupos", p.evaluate("()=>!!document.getElementById('lnk')&&!!document.getElementById('ajQ')&&document.querySelectorAll('#ajHub [data-g]').length===6"))
 
@@ -64,9 +64,9 @@ with Banco() as b:
     p.evaluate("()=>{closeSheet();}"); p.wait_for_timeout(200); p.evaluate("()=>AJ.close()"); p.wait_for_timeout(500)
 
     # grupo sin filas visibles = no se ofrece
-    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=true;document.querySelector('[data-s=waa]').hidden=true;document.querySelector('[data-s=gcal]').hidden=true}"); p.wait_for_timeout(100)
+    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=true;document.querySelector('[data-s=waa]').hidden=true;document.querySelector('[data-s=gcal]').hidden=true;document.querySelector('[data-s=px]').hidden=true}"); p.wait_for_timeout(100)
     b.ok("Un grupo con todas sus filas escondidas no aparece", p.evaluate("()=>document.querySelector('#ajHub [data-g=avi]').hidden"))
-    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=false;document.querySelector('[data-s=waa]').hidden=false;document.querySelector('[data-s=gcal]').hidden=false}"); p.wait_for_timeout(100)
+    p.evaluate("()=>{document.querySelector('[data-s=ntf]').hidden=false;document.querySelector('[data-s=waa]').hidden=false;document.querySelector('[data-s=gcal]').hidden=false;document.querySelector('[data-s=px]').hidden=false}"); p.wait_for_timeout(100)
     b.ok("…y vuelve cuando alguna se muestra", p.evaluate("()=>!document.querySelector('#ajHub [data-g=avi]').hidden"))
 
     # puntito de Novedades en «Plan y ayuda»
@@ -107,7 +107,7 @@ with Banco() as b:
     p.evaluate("()=>{go('agenda');openSet('svc')}"); p.wait_for_timeout(300)
     b.ok("openSet('svc') desde otra pestaña abre Servicios", abierta(p) and "Servicios" in texto_hoja(p))
     p.evaluate("()=>closeSheet()"); p.wait_for_timeout(200)
-    b.ok("Atajos: la lista de ajustes para elegir sigue completa (26 con data-s + «Recordatorios automáticos» + copiar link)", p.evaluate("()=>favAll().length") == 27 + 1, p.evaluate("()=>favAll().length"))
+    b.ok("Atajos: la lista de ajustes para elegir sigue completa (26 con data-s + «Recordatorios automáticos» + «Píxel de Meta» + copiar link)", p.evaluate("()=>favAll().length") == 28 + 1, p.evaluate("()=>favAll().length"))
     b.ok("Sin errores de JS ni HTML roto", not p.errs and not html_mal(p), (p.errs, html_mal(p)))
 
     # (b) lo que el plan o el módulo esconde sigue escondido (y no sale en la búsqueda ni deja grupos vacíos)
