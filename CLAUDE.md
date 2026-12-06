@@ -9,18 +9,24 @@
 - GlassStudioCR (el negocio real de Esteban) **no se toca**. En Citaly hay una copia demo (`/glassstudiocr`, fotos en `demo/glassstudiocr/`).
 
 ## 2. Precios vigentes (los únicos válidos)
-| Plan | Mes | Notas |
-|---|---|---|
-| Prueba gratis | ₡0 | 7 días, sin tarjeta (`trialDays: 7`) |
-| 🚗 Arranque | ₡4.900 (US$9) | Promo **₡500/mes los primeros 3 meses, SOLO en Arranque** (US$1) |
-| ⚡ Turbo | ₡9.900 (US$19) | Sin promo |
-| 🚀 Nitro | ₡19.900 (US$35) | Sin promo |
+*Oferta del 5 dic 2026 (rama `oferta-anual-y-prueba-extra`; hasta que se publique, en `main` sigue la promo de 3 meses y US$9/19/35).*
 
-- Cobro con tarjeta por **Polar** (`payLink` de cada plan en `cfg.js`) o **SINPE 6320-4942** (Esteban Bolaños García). Sin contrato; se sube o baja de plan cuando quiera.
+| Plan | Mes | Año (2 meses gratis) | Notas |
+|---|---|---|---|
+| Prueba gratis | ₡0 | — | 7 días, sin tarjeta (`trialDays: 7`) + **7 más** si pone sus servicios y comparte su link (`trialExtra`, una vez) |
+| 🚗 Arranque | ₡4.900 (US$11) | ₡49.000 (US$110) | Promo **₡500 solo el primer mes, SOLO en Arranque** (US$1) |
+| ⚡ Turbo | ₡9.900 (US$22) | ₡99.000 (US$220) | Sin promo |
+| 🚀 Nitro | ₡19.900 (US$45) | ₡199.000 (US$450) | Sin promo |
+
+- Cobro con tarjeta por **Polar** (`payLink` de cada plan en `cfg.js`; el anual en `plans.<plan>.yr.payLink`) o **SINPE 6320-4942** (Esteban Bolaños García). Sin contrato; se sube o baja de plan cuando quiera.
+- **Promo vieja respetada:** quien ya pagó algún mes con la promo de 3 meses la conserva (`C.promoLim(subs)`: `promoMeses` si está anotado; si no, 3 con meses pagados y 1 sin). Worker y admin anotan `subs.promoMeses` en el primer pago de Arranque. Textos: `C.promoMesesTxt()` («el primer mes»).
+- **Plan anual:** `subs.ciclo = "anual"` (`plan` sigue siendo `"mensual"` para que `tier()`, `tierDe()` y `waPlan()` no cambien), `months` + 12, sin promo. La app (Mi plan) tiene Mensual / Anual; el admin cobra el anual con las opciones 4–6. `C.anual(k)` = `{crc, usd, payLink}`.
+- **Reto de la prueba:** `retoOk()`/`retoSheet()`/`retoTry()` en la app y `POST /prueba/extra` en el Worker (`subs.ext`, `extAt`). Ver `webhook/LEEME.md`. Ojo: el registro propio NO escribe `own/{correo}`; el Worker busca el negocio por `subs/{uid}` y, si no, por `own/{correo}` verificado (como `/ia`). La prueba de la app pasa lo que dejó la app por el Worker real (`tools/pruebas/worker/valida_extra.mjs`).
+- **Polar:** el precio que se anota sale de lo que Polar cobró (US$1 = promo); `billing_reason: "subscription_update"` (cambio de plan) no suma tiempo ni acorta: vence en la fecha más lejana entre la de Citaly y `subscription.current_period_end` (de anual a mensual, la de Polar).
 - Extra en `cfg.js`: `addons.waauto` (recordatorios automáticos por WhatsApp, ₡2.900) y `addons.ia` (bot con IA, `soon: true`, **en pausa**).
 - ⚠️ **El modelo viejo NO EXISTE**: ₡150.000–₡250.000 de instalación + ₡30.000/mes, el nombre "Citali", el script en Python y el 50 % de adelanto. Nunca usarlo en textos, cálculos ni mensajes (la descripción del proyecto en claude.ai todavía lo trae: ignorarla en eso).
 - ⚠️ Restos del modelo viejo en el código: `cfg.js` → `setup`, `promoCupos`, `modFrom`, `price: 0`, `payLink`/`payLinkUsd` vacíos (comentario de TiloPay). No se usan para cobrar; no tomarlos como precios.
-- ⚠️ `README.md` está desactualizado: dice "₡9.900/mes después de la promo". Lo correcto es lo de la tabla.
+- `README.md` ya trae los precios de la tabla (5 dic).
 
 ### Qué trae cada plan (de `cfg.js` y `app/index.html`)
 | | Prueba | Arranque | Turbo | Nitro |
@@ -57,7 +63,7 @@ En la app, `tier()` devuelve `nitro` durante la prueba; `lim("vid")` devuelve 6 
 | `demo/`, `img/` | Demo GlassStudioCR; capturas, `img/ic/` (íconos de servicio en PNG), `img/planes/`, `og-citaly.png` |
 
 ### `cfg.js` en corto
-- `plans` (arriba), `monthly {promo:500, promoMonths:3, std:4900}`, `promoPlan: "arranque"`, `usd`, `addons`.
+- `plans` (arriba, con `yr` = precio del año), `monthly {promo:500, promoMonths:1, promoAntes:3, std:4900}`, `promoPlan: "arranque"`, `usd {promo:1, std:11}`, `anualMeses: 10`, `trialExtra`/`trialExtraVencida` (7 y 7), `addons`; funciones `promoLim(subs)`, `promoMesesTxt()`, `anual(k)`.
 - `mods`: módulos que se encienden por negocio desde el admin: `vehiculo` (precio según vehículo) e `insumos` (en Nitro viene encendido). Para uno nuevo: registrarlo aquí y revisar `modOn(B, "clave")` en la app/página.
 - `types`: `barberia, salon, unas, lavacar, detailing, pulido, polarizado, autos, taller, refri, spa, salud, tatuajes, mascotas, otro` (con `car: true` en los de carros; `ej` = nombre de ejemplo en el registro). Servicio = `[nombre, precio, minutos, ícono, 1 si cambia por vehículo]`.
 - `tpl`: frase, descripción, preguntas y "cada cuánto vuelve" por tipo. `covers`: portadas Unsplash por tipo; **`refri` no tiene** y cae en `otro` (foto genérica: es la prioridad 1).

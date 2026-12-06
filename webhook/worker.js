@@ -7,7 +7,13 @@
    Avisos al celular (ruta /push): usa la misma cuenta de servicio (Firebase Cloud Messaging).
    Recordatorios automáticos por WhatsApp (rutas /wa/… y el cron): WA_TOKEN y WA_PHONE_ID; ver la sección de más abajo y LEEME.md. */
 const TIERS = { arranque: 4900, turbo: 9900, nitro: 19900 };
-const PROMO = { plan: "arranque", price: 500, months: 3 };
+const ANUAL = { arranque: 49000, turbo: 99000, nitro: 199000 }; // plan anual (5 dic 2026): el año se cobra como 10 meses; igual que plans.*.yr.crc en cfg.js
+/* Promo de Arranque: desde el 5 dic 2026 es solo el primer mes (months). Quien ya había pagado algún mes con la promo vieja la termina igual
+   (antes). Misma regla que CITALY.promoLim en cfg.js: subs.promoMeses guardado > ya pagó algún mes (la vieja) > la de ahora. s = campos crudos de subs. */
+const PROMO = { plan: "arranque", price: 500, months: 1, antes: 3, usd: 1 }; // usd: lo que cobra Polar con el descuento de la promo
+const promoLim = (s, months) => +((s.promoMeses || {}).integerValue || 0) || (months > 0 ? PROMO.antes : PROMO.months);
+const promoMesesTxt = () => (PROMO.months === 1 ? "el primer mes" : `los primeros ${PROMO.months} meses`); // para los correos de la prueba (siempre con la promo de ahora)
+const TC = 450; // colones por dólar, aproximado (el 2 dic 2026 estaba a ₡443): solo para el reporte de pagos de Polar en el admin
 const enc = new TextEncoder();
 const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
 const b64u = (s) => (typeof s === "string" ? btoa(s) : b64(s)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -49,7 +55,9 @@ async function patch(env, tk, path, fields, existe) {
   const mask = Object.keys(fields).map((k) => "updateMask.fieldPaths=" + k).join("&") + (existe ? "&currentDocument.exists=true" : "");
   return fetch(`${fs(env)}/${path}?${mask}`, { method: "PATCH", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ fields }) });
 }
-function addMonth(ms) { const d = new Date(ms); d.setMonth(d.getMonth() + 1); return d.getTime(); }
+/* Suma meses como el admin: si el día no existe en el mes de llegada (31 de enero + 1 mes), queda el último día de ese mes (28 de febrero) */
+function addMonths(ms, n) { const d = new Date(ms), dia = d.getDate(); d.setMonth(d.getMonth() + n); if (d.getDate() !== dia) d.setDate(0); return d.getTime(); }
+function addMonth(ms) { return addMonths(ms, 1); }
 
 /* ---------- Asistente con IA para los negocios (POST /ia) ---------- */
 const IA_LIM = { trial: 40, arranque: 5, turbo: 40, nitro: 150, ayuda: 20 }; // pedidos por día (hora de Costa Rica); la app los repite en IA_MAX para mostrarlos
@@ -68,7 +76,8 @@ Dónde está cada cosa (la app tiene 4 pestañas abajo: Agenda, Clientes, Númer
 - Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar y recordatorio el día antes con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; plan Nitro, prueba gratis o como extra): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
 - Google Calendar: Ajustes → Google Calendar → Conectar. Apariencia claro/oscuro: Ajustes → Apariencia.
 - Asistente con IA: el botón ✨ de arriba o «Pedile algo a tu asistente» en la Agenda. Agenda y mueve citas, busca clientes, da los números y prepara mensajes de WhatsApp; no cambia nada sin que el dueño toque Confirmar. Lo que recuerda y sus opciones: Ajustes → Asistente con IA. Equipo: Ajustes → Equipo. Clientes: pestaña Clientes (historial, para reactivar, recordatorios). Números: ingresos, gastos, metas.
-- Planes: Arranque ₡4.900, Turbo ₡9.900, Nitro ₡19.900 al mes; se paga con tarjeta (Polar) o SINPE en Ajustes → Mi plan.
+- Planes: Arranque ₡4.900, Turbo ₡9.900, Nitro ₡19.900 al mes (Arranque: ₡500 el primer mes), o al año con 2 meses gratis (₡49.000, ₡99.000 y ₡199.000); se paga con tarjeta (Polar) o SINPE en Ajustes → Mi plan.
+- Prueba gratis: 7 días con todo. Si el dueño pone sus servicios con sus precios y comparte su link, gana 7 días más, una sola vez: lo ve en el aviso de la prueba, arriba en la Agenda.
 - El cliente final reserva con el link de reservas del negocio (se copia en Ajustes, arriba) y puede cambiar o cancelar su cita con su link hasta 12 horas antes.`;
 function iaPrompt(mode, ctx) {
   if (mode === "ayuda") return HELP + ` El negocio que pregunta: ${ctx.name}.`;
@@ -714,18 +723,20 @@ const MAILS = {
         + STEP(3, "Subí tu logo y tu color", "Para que se vea como tu marca, no como la de otro.")
         + P("Toma menos de <b>10 minutos</b>, y si te trabás en algo, respondé este correo o escribime por WhatsApp y te ayudo."),
       cta: "Dejar mi negocio listo", ctaUrl: SITE + "/app/" }) }),
-  trial2: (b, o) => ({
+  trial2: (b, o, x) => ({
     subject: "⏳ Te quedan 2 días de prueba gratis en Citaly",
     html: shell({ ...o, pre: "Elegí tu plan y mantené tu agenda funcionando sin interrupciones.", hero: "⏳", title: "Quedan 2 días para usar tu cuenta de prueba",
       body: P(`${hola(b)}¿Ya pudiste usar Citaly para manejar tus <b>citas, clientes y cobros</b>? Si todavía no empezás, entrá hoy y dejá tu negocio listo.`)
-        + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f4ff;border-radius:16px;margin:4px 0 16px"><tr><td style="padding:16px 18px;font:15px/1.6 Arial,sans-serif;color:#2a2540">🔥 <b>Promo de lanzamiento:</b> plan <b>Arranque</b> por solo <b>${COLON(500)} al mes</b> los primeros 3 meses (después ${COLON(4900)}).<br><span style="color:#6c6788">Sin contratos: cancelás cuando quieras.</span></td></tr></table>`
+        + (x && x.reto ? P(`🎁 <b>¿Te falta tiempo?</b> Poné tus servicios con tus precios y compartí tu link desde la app: te regalamos <b>${EXTRA_DIAS} días más</b> de prueba.`) : "")
+        + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f4ff;border-radius:16px;margin:4px 0 16px"><tr><td style="padding:16px 18px;font:15px/1.6 Arial,sans-serif;color:#2a2540">🔥 <b>Promo de lanzamiento:</b> plan <b>Arranque</b> por solo <b>${COLON(PROMO.price)}</b> ${promoMesesTxt()} (después ${COLON(TIERS.arranque)} al mes).<br><span style="color:#6c6788">Sin contratos: cancelás cuando quieras.</span></td></tr></table>`
         + P("Si no elegís un plan, tu página de reservas se pausa cuando termine la prueba y tus clientes no podrán agendar."),
       cta: "Elegir mi plan con descuento", ctaUrl: SITE + "/app/" }) }),
-  trial0: (b, o) => ({
+  trial0: (b, o, x) => ({
     subject: "🚨 Hoy termina tu prueba gratis de Citaly",
     html: shell({ ...o, pre: "Que tus clientes no se queden sin poder reservar.", hero: "🚨", title: "Hoy termina tu prueba gratis",
       body: P(`${hola(b)}Tu prueba de Citaly termina hoy. Si elegís un plan ahora, <b>todo queda como lo dejaste</b>: tus servicios, tu horario, tus clientes y tu historial.`)
-        + P(`🔥 La promo sigue activa: plan <b>Arranque</b> por <b>${COLON(500)} al mes</b> los primeros 3 meses.`)
+        + P(`🔥 La promo sigue activa: plan <b>Arranque</b> por <b>${COLON(PROMO.price)}</b> ${promoMesesTxt()}.`)
+        + (x && x.reto ? P(`🎁 ¿No alcanzaste a probarlo bien? Poné tus servicios con tus precios y compartí tu link desde la app, y te regalamos <b>${EXTRA_DIAS} días más</b>.`) : "")
         + P("¿Tenés dudas o preferís pagar por SINPE Móvil? Respondé este correo y te ayudo en el momento."),
       cta: "Quedarme con Citaly", ctaUrl: SITE + "/app/" }) }),
   week: (b, o, st) => {
@@ -789,10 +800,11 @@ async function ciclo(env) { // devuelve cuántas llamadas hizo, para repartir el
     if (!/^\S+@\S+\.\S+$/.test(em) || b.noPromo || !s || s.demo || s.status === "suspended") continue;
     const start = +s.start || 0, age = now - start, left = (+s.until || 0) - now, day = hr >= 8 && hr <= 19;
     let kind = "", key = "", val = "";
+    const tx = s.ext ? "x" : ""; // con los días extra de la prueba (ver pruebaExtra) los avisos de fin de prueba salen otra vez, para la fecha nueva
     if (!log.demo && start && age < 3 * 864e5 && age > 3 * 60e3) { kind = "demo"; key = "demo"; val = String(now); }
     else if (!log.web && day && age > 20 * 36e5 && age < 5 * 864e5 && !((b.onb || {}).hor && (b.onb || {}).svc)) { kind = "web"; key = "web"; val = String(now); }
-    else if (s.status === "trial" && day && left > 0 && left <= 2.3 * 864e5 && left > 1 * 864e5 && !log.t2) { kind = "trial2"; key = "t2"; val = String(now); }
-    else if (s.status === "trial" && day && left <= 1 * 864e5 && left > -2 * 864e5 && !log.t0) { kind = "trial0"; key = "t0"; val = String(now); }
+    else if (s.status === "trial" && day && left > 0 && left <= 2.3 * 864e5 && left > 1 * 864e5 && !log["t2" + tx]) { kind = "trial2"; key = "t2" + tx; val = String(now); }
+    else if (s.status === "trial" && day && left <= 1 * 864e5 && left > -2 * 864e5 && !log["t0" + tx]) { kind = "trial0"; key = "t0" + tx; val = String(now); }
     else if (dow === 1 && hr >= 8 && hr <= 12 && (s.status === "active" || s.status === "trial") && age > 6 * 864e5) {
       const jobs = await listDocs(env, tk, `biz/${b.id}/jobs`), st = weekStats(jobs, now); k += pag(jobs);
       if (log.week === st.weekKey) continue;
@@ -800,7 +812,8 @@ async function ciclo(env) { // devuelve cuántas llamadas hizo, para repartir el
       continue;
     }
     if (!kind) continue;
-    k++; if (await enviarCiclo(env, tk, b, kind)) { await marcar(env, tk, b, key, val); n++; k++; }
+    const ex = kind === "trial2" || kind === "trial0" ? { reto: !s.ext && b.self === true } : undefined; // el reto de los 7 días, solo a quien todavía lo puede ganar
+    k++; if (await enviarCiclo(env, tk, b, kind, ex)) { await marcar(env, tk, b, key, val); n++; k++; }
   }
   return k;
 }
@@ -1251,9 +1264,48 @@ async function waFallo(env, tk, s) {
   if (w.m) await waInc(env, tk, w.m, -1);
 }
 
+/* ---------- Prueba gratis: 7 días más (POST /prueba/extra, 5 dic 2026) ----------
+   El dueño que puso sus servicios y compartió su link gana EXTRA_DIAS días más de prueba, UNA sola vez. La app muestra el reto y llama aquí
+   cuando lo cumple (retoTry en app/index.html). Aquí se revisa otra vez lo que el Worker puede ver: que sea prueba, que no los haya ganado ya,
+   el plazo (hasta EXTRA_VENCIDA días después de vencida), que compartió su link (biz.onb.share) y que su página tenga servicios.
+   «Que no sean los de ejemplo» lo revisa la app, porque el Worker no tiene las plantillas: en el peor caso alguien se regala 7 días, nada más.
+   subs (until, ext, extAt) y est/ (status, until) van en UNA escritura atómica, con la condición de que subs no haya cambiado desde que se
+   leyó: dos toques a la vez no suman dos veces, y un pago que entra justo en ese momento no se pisa. */
+const EXTRA_DIAS = 7, EXTRA_VENCIDA = 7; // igual que trialExtra y trialExtraVencida en cfg.js
+async function pruebaExtra(req, env) {
+  if (!env.FB_PROJECT) return jr(req, { error: "no_config" }, 503);
+  let b; try { b = await req.json(); } catch (e) { return jr(req, { error: "datos" }, 400); }
+  const idToken = clip(b && b.idToken, 4000);
+  if (!idToken) return jr(req, { error: "sesion" }, 401);
+  const u = await fbUser(idToken, env);
+  if (!u) return jr(req, { error: "sesion" }, 401);
+  /* El negocio, como en /ia: el dueño que se registró solo es subs/{su uid} (el registro NO escribe own/{correo}); alguien del equipo
+     entra por own/{correo}, y solo con el correo verificado (un correo sin verificar no puede tomar el negocio de otro). */
+  const tk = await token(env), email = String(u.email || "").toLowerCase();
+  const leer = (id) => (/^[\w-]{1,60}$/.test(id) ? fetch(`${fs(env)}/subs/${id}`, { headers: { authorization: "Bearer " + tk } }) : null);
+  let bid = String(u.localId || ""), r = await leer(bid);
+  if (!r || !r.ok) { bid = u.emailVerified && email ? String((await find(env, tk, email)) || "") : ""; r = await leer(bid); }
+  if (!r || !r.ok) return jr(req, { error: "negocio" }, 404);
+  const sj = await r.json(), s = dec(sj.fields || {}), now = Date.now(), until = +s.until || 0;
+  if (s.status !== "trial") return jr(req, { error: "no_prueba" }, 409);
+  if (s.ext) return jr(req, { error: "ya", until }, 409);
+  if (!until || until < now - EXTRA_VENCIDA * 864e5) return jr(req, { error: "vencida" }, 409);
+  const bz = dec(await get(env, tk, "biz/" + bid)), slug = String(bz.slug || "");
+  if (bz.self !== true) return jr(req, { error: "no_aplica" }, 409); // el reto es para quien se registró solo (la app tampoco se lo muestra a los demás)
+  const pb = /^[a-z0-9-]{3,40}$/.test(slug) ? dec(await get(env, tk, "pub/" + slug)) : {};
+  if (!(bz.onb && bz.onb.share === true) || pb.biz !== bid || !(Array.isArray(pb.services) && pb.services.length)) return jr(req, { error: "falta" }, 409);
+  const nu = Math.max(until, now) + EXTRA_DIAS * 864e5, dn = (p) => `projects/${env.FB_PROJECT}/databases/(default)/documents/${p}`;
+  const w = await waCommit(env, tk, [
+    { update: { name: dn("subs/" + bid), fields: { until: T(nu), ext: V(EXTRA_DIAS), extAt: V(now) } }, updateMask: { fieldPaths: ["until", "ext", "extAt"] }, currentDocument: { updateTime: sj.updateTime } },
+    { update: { name: dn("est/" + bid), fields: { status: V("trial"), until: T(nu) } } }]);
+  if (!w.ok) return w.st === "FAILED_PRECONDITION" ? jr(req, { error: "ocupado" }, 409) : jr(req, { error: "error" }, 502);
+  return jr(req, { ok: true, until: nu, dias: EXTRA_DIAS });
+}
+
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
+    if (path === "/prueba/extra") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? pruebaExtra(req, env) : new Response("ok");
     const im = path.match(/^\/ics\/([\w-]{1,60})\/([\w-]{10,60})\.ics$/);
     if (im) return ics(env, im[1], im[2]);
     if (path === "/ack") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? ack(req, env) : new Response("ok");
@@ -1274,21 +1326,41 @@ export default {
     const o = ev.data || {}, email = String((o.customer && o.customer.email) || "").toLowerCase();
     const name = String((o.product && o.product.name) || "").toLowerCase();
     const tier = Object.keys(TIERS).find((t) => name.includes(t)) || "arranque";
+    /* Plan anual (5 dic 2026): el producto de Polar es anual (recurring_interval «year») o su nombre dice «Anual» (p. ej. «Citaly Turbo Anual») */
+    const iv = String((o.subscription && o.subscription.recurring_interval) || (o.product && o.product.recurring_interval) || "").toLowerCase();
+    const anual = iv === "year" || /\banual\b|\bannual\b/.test(name);
+    /* Cambio de plan a media mensualidad o media anualidad (Polar cobra o acredita la diferencia en ese momento: billing_reason
+       «subscription_update»): cambian plan, ciclo y precio, pero NO se suma un mes ni un año; el vencimiento es el fin del período que dice Polar. */
+    const cambio = String(o.billing_reason || "") === "subscription_update";
     const usd = (o.net_amount != null ? o.net_amount : o.amount || 0) / 100, tk = await token(env);
     const md = Object.assign({}, (o.subscription && o.subscription.metadata) || {}, (o.checkout && o.checkout.metadata) || {}, o.metadata || {});
     const ref = String(md.reference_id || md.ref || "").replace(/[^A-Za-z0-9_-]/g, "");
     let bid = ref && (await get(env, tk, "subs/" + ref)) ? ref : null; // 1° por el id que manda la app
     if (!bid && email) bid = await find(env, tk, email); // 2° por correo
-    const amt = Math.round(usd * 520); // aprox. en colones, solo para el reporte
-    const pay = { name: V(email || "?"), amt: V(amt), usd: V(usd), at: V(Date.now()), type: V("mes"), what: V("Polar · " + name), src: V("polar") };
+    const amt = Math.round(usd * TC); // aprox. en colones, solo para el reporte
+    const pay = { name: V(email || "?"), amt: V(amt), usd: V(usd), at: V(Date.now()), type: V(anual ? "anual" : "mes"), what: V("Polar · " + name + (cambio ? " (cambio de plan)" : "")), src: V("polar") };
     if (bid) pay.biz = V(bid);
     await patch(env, tk, "payments/polar_" + o.id, pay);
     if (!bid) return new Response("pago guardado sin cuenta");
     const s = (await get(env, tk, "subs/" + bid)) || {};
     const months = +((s.months || {}).integerValue || 0), until = s.until && s.until.timestampValue ? Date.parse(s.until.timestampValue) : 0;
-    const left = !!(s.leftPromo || {}).booleanValue, promo = tier === PROMO.plan && !left && months < PROMO.months;
-    const base = (s.demo || {}).booleanValue ? Date.now() : Math.max(Date.now(), until);
-    const nu = T(addMonth(base)), sf = { plan: V("mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(promo ? PROMO.price : TIERS[tier]), months: V(months + 1), until: nu };
+    const left = !!(s.leftPromo || {}).booleanValue, lim = promoLim(s, months);
+    const finP = Date.parse((o.subscription && o.subscription.current_period_end) || "") || 0, ahora = Date.now();
+    const solo = cambio && finP > ahora; // cambio de plan con el fin del período que dice Polar: vence ahí y no se suma tiempo (sin esa fecha, como un pago normal)
+    /* Precio de la promo: lo decide lo que Polar cobró de verdad (US$1 contra US$11), así queda bien aunque el descuento de Polar no calce
+       con la regla (por ejemplo, si todavía dura 3 meses). Sin monto (cupón del 100 %), la regla de siempre. */
+    const enUsd = String(o.currency || "usd").toLowerCase() === "usd"; // el monto solo se compara si Polar cobró en dólares
+    const promo = !anual && !solo && tier === PROMO.plan && (enUsd && usd > 0 ? usd <= PROMO.usd * 2 : !left && months < lim);
+    /* En un cambio de plan no se acorta lo que el negocio ya tenía (días de la prueba, meses por SINPE, días regalados): se toma la fecha más
+       lejana. Salvo de anual a mensual: ahí manda Polar, que acredita lo no usado y lo va gastando en renovaciones de US$0 (cada una suma su mes). */
+    const eraAnual = (s.ciclo || {}).stringValue === "anual";
+    const base = (s.demo || {}).booleanValue ? ahora : Math.max(ahora, until);
+    /* ciclo: "anual" o "mensual" (la app lo usa para «Tu plan … anual»). El anual suma 12 meses y no lleva promo. plan sigue siendo «mensual»
+       a propósito: tier() en la app, tierDe() en las reglas y waPlan() aquí lo leen así, y el plan lo da tier. */
+    const nu = T(solo ? (eraAnual && !anual ? finP : Math.max(finP, until)) : anual ? addMonths(base, 12) : addMonth(base)), sf = { plan: V("mensual"), ciclo: V(anual ? "anual" : "mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(anual ? ANUAL[tier] : promo ? PROMO.price : TIERS[tier]), until: nu };
+    if (!solo) sf.months = V(months + (anual ? 12 : 1));
+    if (tier === PROMO.plan && !anual && !solo && !left && !(s.promoMeses || {}).integerValue) sf.promoMeses = V(lim); // la promo que le tocó queda anotada (1, o 3 si venía con la vieja)
+    if (tier !== PROMO.plan) sf.leftPromo = V(true); // como en el admin: quien paga otro plan ya no vuelve a la promo de Arranque
     /* subs y est/{bid} (estado público: copia de status/until que leen las páginas sin sesión) en UNA escritura atómica.
        Si falla, como antes: subs solo y después est aparte (el admin tiene «Sincronizar estado público» por si acaso). */
     const dn = (p) => `projects/${env.FB_PROJECT}/databases/(default)/documents/${p}`;

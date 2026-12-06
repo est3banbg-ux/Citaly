@@ -20,7 +20,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="../cfg.js?v=20261130ia"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261125b"></script><script src="frases.js?v=20261124a"></script>
+<script src="../cfg.js?v=20261205a"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261125b"></script><script src="frases.js?v=20261124a"></script>
 <style>
 .screen{display:none}.screen.on{display:block}
 /* auth */
@@ -519,6 +519,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
     <h1 id="payT">Tu cuenta está pausada</h1>
     <p class="mute" id="payS">Tus datos están guardados. Escríbenos por WhatsApp para reactivarla.</p>
     <a class="btn wa" id="payWa" target="_blank" rel="noopener">Escribir a Citaly por WhatsApp</a>
+    <div id="payRt"></div>
   </div>
   <button class="link" id="payOut">Cerrar sesión</button>
 </div></section>
@@ -963,20 +964,21 @@ function render(){if(RQ){cancelAnimationFrame(RQ);RQ=0}if(!B)return;renderOnb();
   var wr=document.querySelector('.set[data-s="waa"]');if(wr){var wl=wr.querySelector(".lk");if(!waPlan()){if(!wl)wr.querySelector("b").insertAdjacentHTML("beforeend",' <span class="lk">'+C.plans.nitro.n+'</span>')}else if(wl)wl.remove();
     if($("waaN"))$("waaN").textContent=waPlan()&&waCfg().on?"Encendidos ✓ salen solos por WhatsApp":"Confirmación y recordatorio por WhatsApp, solos"}
   if($("pxN"))$("pxN").textContent=pxOk(B.px)?"Conectado ✓ · "+String(B.px):"Medí tus anuncios de Facebook e Instagram";
-  if($("planN"))$("planN").textContent=SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n;
+  if($("planN"))$("planN").textContent=SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n+(anualAct()?" · anual":"");
   if(B.uiTh&&!localStorage.getItem("citaly_theme")){try{localStorage.setItem("citaly_theme",B.uiTh)}catch(e){}}applyTheme();if(typeof APA!=="undefined"){APA.fromBiz();}renderFavs();
   if($("bn").textContent!==B.name){$("bn").textContent=B.name;$("bn").title=B.name}fitBn();var h=new Date().getHours();$("hi").textContent=(h<12?"Buenos días":h<19?"Buenas tardes":"Buenas noches")+" 👋";
   $("av").innerHTML=B.logo?'<img alt="" src="'+B.logo+'">':C.autoLogo?'<img alt="" src="'+esc(C.autoLogo(B))+'">':esc((B.name||"?").charAt(0).toUpperCase());
   var low=modOn("insumos")?(B.ins||[]).filter(function(x){return +x.min>0&&+x.q<=+x.min}):[];
   if(low.length)$("trial").innerHTML='<div class="banner hot" id="trB">📦<span style="flex:1">Se está acabando: <b>'+esc(low.map(function(x){return x.n}).join(", "))+'</b></span><b>Ver</b></div>';
-  else if(SUB&&SUB.status==="trial"){var dl=daysLeft();$("trial").innerHTML='<div class="banner'+(dl<=5?' hot':'')+'" id="trP">🎁<span style="flex:1">'+(dl>1?"Te quedan <b>"+dl+" días</b> de prueba":dl===1?"<b>Último día</b> de prueba":"Tu prueba terminó")+(dl<=3&&recPlan()!=="arranque"?" · te recomendamos <b>"+C.plans[recPlan()].n+"</b>":" · activá desde <b>"+promoTxt()+"</b>")+'</span><b>'+(dl<=3&&recPlan()!=="arranque"?"Ver plan":"Activar")+'</b></div>'}
+  else if(SUB&&SUB.status==="trial"){var dl=daysLeft(),rt=retoOk()&&dl>2;$("trial").innerHTML='<div class="banner'+(dl<=5?' hot':'')+'" id="'+(rt?"trR":"trP")+'">🎁<span style="flex:1">'+(dl>1?"Te quedan <b>"+dl+" días</b> de prueba":dl===1?"<b>Último día</b> de prueba":"Tu prueba terminó")+(rt?" · <b>ganá "+C.trialExtra+" días más</b>":dl<=3&&recPlan()!=="arranque"?" · te recomendamos <b>"+C.plans[recPlan()].n+"</b>":" · activá desde <b>"+promoTxt()+"</b>")+'</span><b>'+(rt?"Ver cómo":dl<=3&&recPlan()!=="arranque"?"Ver plan":"Activar")+'</b></div>'}
   else $("trial").innerHTML="";
   if($("trB"))$("trB").onclick=function(){insSheet()};
   var dl=daysLeft();
   if(false)$("trial").innerHTML='<div class="banner'+(dl<=3?" hot":"")+'" id="trB">⏳<span style="flex:1">Te quedan <b>'+dl+(dl===1?" día":" días")+'</b> de prueba</span><b>Ver</b></div>';
-  else if(SUB&&SUB.status==="active"&&dl<=5)$("trial").innerHTML='<div class="banner hot" id="trP">🔔<span style="flex:1">Tu mensualidad vence en <b>'+dl+(dl===1?" día":" días")+'</b></span><b>Pagar</b></div>';
-  renderPay();if(typeof newsDot==="function")newsDot();
+  else if(SUB&&SUB.status==="active"&&dl<=5)$("trial").innerHTML='<div class="banner hot" id="trP">🔔<span style="flex:1">'+(anualAct()?"Tu plan anual vence en":"Tu mensualidad vence en")+' <b>'+dl+(dl===1?" día":" días")+'</b></span><b>Pagar</b></div>';
+  renderPay();retoAuto();if(typeof newsDot==="function")newsDot();
   if($("trP"))$("trP").onclick=function(){planSheet()};
+  if($("trR"))$("trR").onclick=function(){retoSheet()};
   var p=JOBS.filter(function(j){return j.st==="Por confirmar"}).length;$("pb").hidden=!p;$("pb").textContent=p;
   updBadges();iaAcc();if(VIEW==="agenda")renderAg();else if(VIEW==="clientes")renderCli();else if(VIEW==="numeros")renderNum();else renderSet()}
 Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"),function(b){b.onclick=function(){go(b.dataset.v)}});
@@ -1634,14 +1636,16 @@ function openExp(e){var nw=!e;e=e||{desc:"",amt:"",date:ymd(new Date()),cat:"Mat
 /* ---------- AJUSTES ---------- */
 function renderSet(){$("lnk").textContent=link().replace(/^https:\/\//,"");$("wLnk").href=webLink();$("wLnkT").textContent=webLink().replace(/^https:\/\//,"");$("openT").checked=B.open!==false;$("openTxt").textContent=B.open!==false?"Tus clientes pueden reservar":"Pausadas: el link muestra tu WhatsApp";
   $("svcN").textContent=(B.services||[]).length+" servicios";var on=(B.hours||[]).filter(function(h){return h.on});$("horN").textContent=on.length?on.length+" días · "+fh(on[0].a)+" a "+fh(on[0].b):"Sin horario";
-  $("planN").textContent=SUB&&SUB.status==="suspended"?"Pausado":SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n;$("insRow").hidden=!modOn("insumos")&&tier()!=="nitro";$("vhRow").hidden=!modOn("vehiculo");(function(n){$("fotN").textContent=n?"Se ven en tu página web · "+n+(n===1?" video":" videos"):"Se ven en tu página web"})(((B.web||{}).videos||[]).length);$("vhN").textContent=(B.veh||[]).map(function(v){return v.n}).join(" · ")||"Sedán, SUV, pick-up, camión…";$("teamRow").hidden=ROL==="equipo";$("quienRow").hidden=ROL==="equipo";$("quienN").textContent=prosOn().length?"Encendido · "+prosOn().length+" personas":"Tus clientes escogen quién los atiende";$("unitRow").hidden=!!(C.types[B.type]||{}).car;$("unitN").textContent=((C.unidades.filter(function(u){return u[0]===C.unidadK(B.type,B.unit)})[0]||[])[1]||"Carros")+" · así le habla tu página al cliente";$("teamN").textContent=(B.team&&B.team.length)?B.team.length+(B.team.length===1?" persona":" personas"):"Que otras personas vean tu agenda";$("refN").textContent=refOn()?"Activo · "+crc(refAmt())+" por cada cliente nuevo":"Premia a quien te recomienda";if(modOn("insumos")){var lw=(B.ins||[]).filter(function(x){return +x.min>0&&+x.q<=+x.min}).length;$("insN").textContent=(B.ins||[]).length+" insumos"+(lw?" · "+lw+" por acabarse":"")}
+  $("planN").textContent=SUB&&SUB.status==="suspended"?"Pausado":SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n+(anualAct()?" · anual":"");$("insRow").hidden=!modOn("insumos")&&tier()!=="nitro";$("vhRow").hidden=!modOn("vehiculo");(function(n){$("fotN").textContent=n?"Se ven en tu página web · "+n+(n===1?" video":" videos"):"Se ven en tu página web"})(((B.web||{}).videos||[]).length);$("vhN").textContent=(B.veh||[]).map(function(v){return v.n}).join(" · ")||"Sedán, SUV, pick-up, camión…";$("teamRow").hidden=ROL==="equipo";$("quienRow").hidden=ROL==="equipo";$("quienN").textContent=prosOn().length?"Encendido · "+prosOn().length+" personas":"Tus clientes escogen quién los atiende";$("unitRow").hidden=!!(C.types[B.type]||{}).car;$("unitN").textContent=((C.unidades.filter(function(u){return u[0]===C.unidadK(B.type,B.unit)})[0]||[])[1]||"Carros")+" · así le habla tu página al cliente";$("teamN").textContent=(B.team&&B.team.length)?B.team.length+(B.team.length===1?" persona":" personas"):"Que otras personas vean tu agenda";$("refN").textContent=refOn()?"Activo · "+crc(refAmt())+" por cada cliente nuevo":"Premia a quien te recomienda";if(modOn("insumos")){var lw=(B.ins||[]).filter(function(x){return +x.min>0&&+x.q<=+x.min}).length;$("insN").textContent=(B.ins||[]).length+" insumos"+(lw?" · "+lw+" por acabarse":"")}
   $("em").textContent=U.email||"";$("domN").textContent=B.home?"Activo · "+((B.zones||[]).length?(B.zones.length+" zonas"):"sin zonas"):"Desactivado"}
 function fdate(ts){var d=ts.toDate();return d.getDate()+" de "+MN[d.getMonth()]}
 $("openT").onchange=function(){saveBiz({open:this.checked}).then(function(){toast($("openT").checked?"Reservas en línea activadas":"Reservas en línea pausadas")})};
-$("lCopy").onclick=function(){copy(link())};
+$("lCopy").onclick=function(){compartido();copy(link())};
 $("lShare").onclick=$("shareTop").onclick=function(){share()};
 function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Link copiado ✓")},function(){prompt("Copia tu link:",t)})}
-function share(){markOnb("share");var t="¡Reserva tu cita en "+B.name+" en segundos! 📅";if(navigator.share)navigator.share({title:B.name,text:t,url:link()}).catch(function(){});else copy(link())}
+/* Compartir o copiar el link cuenta como «Compartí tu link» (primeros pasos y reto de la prueba): si con eso cumple el reto, se piden los días */
+function compartido(){markOnb("share").then(function(){retoTry()})}
+function share(){compartido();var t="¡Reserva tu cita en "+B.name+" en segundos! 📅";if(navigator.share)navigator.share({title:B.name,text:t,url:link()}).catch(function(){});else copy(link())}
 /* ---------- PRIMEROS PASOS ---------- */
 var ONB=[["cuenta","Creá tu cuenta","¡Ya está!",null],["ia","Armá tu página con IA","Textos y preguntas listos en 1 minuto",function(){iaSheet("all")}],
   ["svc","Revisá tus servicios y precios","Lo que tus clientes ven al reservar",function(){openSet("svc")}],["hor","Configurá tu horario","Los días y horas que atendés",function(){openSet("hor")}],
@@ -1663,8 +1667,8 @@ function renderOnb(){var box=$("onb");if(!box)return;var o=B.onb||{};
   box.querySelectorAll("[data-onb]").forEach(function(b){b.onclick=function(){ONB[+b.dataset.onb][3]()}});
   $("onbM").onclick=function(){onbAll=!onbAll;renderOnb()};
   $("onbX").onclick=function(){if(confirm("¿Ocultar los primeros pasos? Siempre podés configurar todo desde Ajustes.")){B.onb=Object.assign({},o,{hide:true});db.doc("biz/"+BID).set({onb:{hide:true}},{merge:true});renderOnb()}}}
-function markOnb(k){if(!B||!BID||onbDone(k)&&k!=="prueba"&&k!=="share")return;if(B.onb&&B.onb[k])return;B.onb=Object.assign({},B.onb||{});B.onb[k]=true;
-  var u={};u[k]=true;db.doc("biz/"+BID).set({onb:u},{merge:true}).catch(function(){});setTimeout(function(){cheer(k)},400)}
+function markOnb(k){if(!B||!BID||onbDone(k)&&k!=="prueba"&&k!=="share")return Promise.resolve();if(B.onb&&B.onb[k])return Promise.resolve();B.onb=Object.assign({},B.onb||{});B.onb[k]=true;
+  var u={};u[k]=true;var w=db.doc("biz/"+BID).set({onb:u},{merge:true}).catch(function(){});setTimeout(function(){cheer(k)},400);return w}
 function cheer(k){var n=ONB.filter(function(t){return onbDone(t[0])}).length;confetti();renderOnb();
   if(n===ONB.length){B.onb.done=true;db.doc("biz/"+BID).set({onb:{done:true}},{merge:true}).catch(function(){});
     sheet('<div style="text-align:center"><div style="font-size:56px">🏆</div><h2>¡Tu negocio está listo!</h2><p class="mute">Ya tenés todo configurado. Ahora compartí tu link y dejá que las reservas lleguen solas.</p></div><button class="btn" id="cOk">¡Vamos!</button>',function(){$("cOk").onclick=closeSheet})}
@@ -1682,6 +1686,7 @@ function saveBiz(p){var ok=p.hours?"hor":p.services?"svc":(p.logo!=null||p.color
   return lote().catch(function(e){
     if(!(e&&e.code==="permission-denied"&&BID))throw e;
     return db.doc("subs/"+BID).get().then(function(d){SUB=d.exists?d.data():null;if(tier()+"|"+lim("vid")===k0)throw e;return lote()},function(){throw e})})
+  .then(function(r){if(p.services)retoTry();return r})/* reto de la prueba: si con estos servicios ya cumple, se piden los días */
   .catch(function(e){toast(errEs(e));throw e})}
 Array.prototype.forEach.call(document.querySelectorAll("[data-s]"),function(b){b.onclick=function(){openSet(b.dataset.s)}});
 $("out").onclick=$("payOut").onclick=function(){if(confirm("¿Cerrar sesión?"))auth.signOut()};
@@ -1692,7 +1697,7 @@ function openSet(s){
   if(FEAT[s]&&!can(s)){upsell(s);return}
   setExtra(s);
   if(s==="welcome")sheet('<div style="text-align:center"><div style="font-size:52px">🎉</div><h2>¡Tu cuenta está lista'+(B.owner?", "+esc(String(B.owner).split(" ")[0]):"")+'!</h2><p class="mute">Tenés <b>'+(C.trialDays||7)+' días gratis</b> para descubrir todo. Tu página de reservas ya funciona:</p><div class="linkbox">'+esc(link().replace(/^https:\/\//,""))+'</div>'
-    +'<p class="mute small">Si activás el plan '+C.plans[C.promoPlan].n+', pagás solo <b>'+(intl()?"US$"+C.usd.promo:crcF(C.monthly.promo))+'/mes</b> los primeros '+C.monthly.promoMonths+' meses 🔥</p></div>'
+    +'<p class="mute small">Si activás el plan '+C.plans[C.promoPlan].n+', pagás solo <b>'+(intl()?"US$"+C.usd.promo:crcF(C.monthly.promo))+'</b> '+(C.promoMesesTxt?C.promoMesesTxt():'los primeros '+C.monthly.promoMonths+' meses')+' 🔥'+(C.trialExtra?' Y si ponés tus servicios y compartís tu link, te regalamos <b>'+C.trialExtra+' días más</b> de prueba.':'')+'</p></div>'
     +'<div class="acts"><a class="btn wa" id="wWa" target="_blank" rel="noopener">Recibir mi guía por WhatsApp</a><button class="btn" id="wGo">Empezar los primeros pasos</button></div>',
     function(){$("wWa").href=waUrl(C.wa,"¡Hola! Acabo de crear mi cuenta de Citaly 🙌\nNegocio: "+B.name+"\nMi link: "+link()+"\n¿Me ayudan a empezar?");$("wGo").onclick=function(){closeSheet();go("agenda");setTimeout(function(){var t=ONB.filter(function(x){return !onbDone(x[0])})[0];if(t&&t[3])t[3]()},350)}});
   if(s==="neg")sheet('<h2>Mi negocio</h2><label for="nN">Nombre</label><input id="nN" maxlength="50" value="'+esc(B.name)+'"><label for="nW">WhatsApp del negocio</label><input id="nW" inputmode="tel" value="'+esc(B.wa)+'"><label for="nA">Dirección o zona (opcional)</label><input id="nA" maxlength="120" value="'+esc(B.addr||"")+'" placeholder="Ej: San Pedro, 100 m norte del parque"><label>Dirección de tu link</label><div class="linkbox" style="margin:0">'+esc(link().replace(/^https:\/\//,""))+'</div><p class="mute small">Para cambiar el link, escríbenos por WhatsApp.</p><label for="nR">Link para reseñas de Google (opcional)</label><input id="nR" inputmode="url" maxlength="200" value="'+esc(B.rev||"")+'" placeholder="https://g.page/r/..."><p class="mute small">En tu perfil de Google Maps toca «Pedir reseñas» y copia el enlace. Con eso la app te ofrece pedirle la reseña a cada cliente al terminar.</p><p class="err" id="nE"></p><button class="btn" id="nS">Guardar</button>',
@@ -2339,34 +2344,107 @@ function usedFeats(){var u=[],b=B||{},w=b.web||{},T=function(n,k){u.push({n:n,k:
   if(b.waAuto&&b.waAuto.on&&!(SUB&&SUB.waauto===true))T("Recordatorios automáticos por WhatsApp","nitro");return u}
 function recPlan(){var r="arranque";usedFeats().forEach(function(f){if(TIERS.indexOf(f.k)>TIERS.indexOf(r))r=f.k});return r}
 function lostIn(k){return usedFeats().filter(function(f){return TIERS.indexOf(f.k)>TIERS.indexOf(k)})}
-function planSheet(){var cur=tier(),trial=SUB&&SUB.status==="trial",rec=recPlan(),uf=usedFeats();
-  var act=SUB&&SUB.status==="active"&&SUB.until&&SUB.until.toDate&&SUB.until.toDate()>new Date();
-  sheet('<h2>'+(act?"Mi plan":"Elegí tu plan")+'</h2><p class="mute small" style="margin-top:-4px">'+(trial?"Estás probando todo gratis. ":"")+(act?'Tenés el plan <b>'+C.plans[cur].n+'</b>, activo hasta el '+SUB.until.toDate().toLocaleDateString("es-CR",{day:"numeric",month:"long"})+'. ':"")+'</p>'+(trial||!act?'<div class="card" style="box-shadow:none;border:2px solid var(--acc);margin:10px 0"><b>✨ Te recomendamos '+C.plans[rec].ic+' '+C.plans[rec].n+'</b><p class="mute small" style="margin:4px 0 0">'+(uf.length?'Según lo que usaste en tu prueba:</p><ul class="plist" style="margin:6px 0 0">'+uf.map(function(f){return '<li>'+esc(f.n)+' <span class="mute">('+C.plans[f.k].n+')</span></li>'}).join("")+'</ul>':'Con lo que usaste en tu prueba, Arranque te cubre todo.</p>')+'</div>':'')+'<p class="mute small">'+(promoOk(C.promoPlan)?'🔥 Promo: el plan '+C.plans[C.promoPlan].n+' te sale a <b>'+(intl()?"US$"+C.usd.promo:crcF(C.monthly.promo))+'/mes</b> los primeros '+C.monthly.promoMonths+' meses.':'')+'</p>'
-    +TIERS.map(function(k){var P=C.plans[k],on=!trial&&k===cur;return '<div class="pcard'+(P.pop?" pop":"")+(on?" on":"")+'"><div class="between"><b>'+P.ic+" "+P.n+'</b><span>'+(on?'<span class="pill ok">Tu plan</span>':(trial||!act)&&k===rec?'<span class="pill ok">✨ Recomendado</span>':P.pop?'<span class="pill">⭐ El más elegido</span>':'')+'</span></div>'+(promoOk(k)?'<div class="pp">'+(intl()?"US$"+C.usd.promo:crcF(C.monthly.promo))+'<small>/mes x'+C.monthly.promoMonths+' meses</small></div><div class="mute small">después '+planPrice(k)+'/mes</div>':'<div class="pp">'+planPrice(k)+'<small>/mes</small></div>')+'<div class="mute small">'+esc(P.tag)+'</div><ul class="plist">'+P.inc.map(function(x){return /pr[oó]ximamente/i.test(x)?'<li class="soon">'+esc(x)+"</li>":"<li>"+esc(x)+"</li>"}).join("")+'</ul>'+(on?"":'<button class="btn'+(P.pop?"":" alt")+'" data-pk="'+k+'">Elegir '+P.n+'</button>')+'</div>'}).join("")
+/* «Mi plan» (5 dic 2026): se puede ver mensual o anual (el año = C.anualMeses meses, 2 gratis). PCY = lo que se está mirando: "mes" o "anual". */
+var PCY="mes";
+function anualAct(){return !!(SUB&&SUB.ciclo==="anual")}
+function hayAnual(){return TIERS.some(function(k){return !!(C.anual&&C.anual(k))})}
+function planSheet(cy){var cur=tier(),trial=SUB&&SUB.status==="trial",rec=recPlan(),uf=usedFeats();
+  var act=SUB&&SUB.status==="active"&&SUB.until&&SUB.until.toDate&&SUB.until.toDate()>new Date(),ha=hayAnual();
+  PCY=ha&&(cy==="anual"||(!cy&&act&&anualAct()))?"anual":"mes";
+  sheet('<h2>'+(act?"Mi plan":"Elegí tu plan")+'</h2><p class="mute small" style="margin-top:-4px">'+(trial?"Estás probando todo gratis. ":"")+(act?'Tenés el plan <b>'+C.plans[cur].n+(anualAct()?" anual":"")+'</b>, activo hasta el '+SUB.until.toDate().toLocaleDateString("es-CR",{day:"numeric",month:"long"})+'. ':"")+'</p>'+(trial||!act?'<div class="card" style="box-shadow:none;border:2px solid var(--acc);margin:10px 0"><b>✨ Te recomendamos '+C.plans[rec].ic+' '+C.plans[rec].n+'</b><p class="mute small" style="margin:4px 0 0">'+(uf.length?'Según lo que usaste en tu prueba:</p><ul class="plist" style="margin:6px 0 0">'+uf.map(function(f){return '<li>'+esc(f.n)+' <span class="mute">('+C.plans[f.k].n+')</span></li>'}).join("")+'</ul>':'Con lo que usaste en tu prueba, Arranque te cubre todo.</p>')+'</div>':'')
+    +(trial&&retoOk()?'<button type="button" class="link" id="psRt" style="display:block;margin:4px 0 2px">🎁 ¿Te falta tiempo? Ganá '+C.trialExtra+' días más de prueba</button>':'')
+    +(ha?'<div class="chips" id="psC" role="group" aria-label="Cómo querés pagar" style="margin:12px 0 2px"><button type="button" class="chip" data-cy="mes" aria-pressed="'+(PCY==="mes")+'">Mensual</button><button type="button" class="chip" data-cy="anual" aria-pressed="'+(PCY==="anual")+'">Anual · 2 meses gratis</button></div>':'')
+    +'<div id="psP">'+planCards(cur,trial,act,rec)+'</div>'
     +'<h3 style="margin-top:16px">Extras</h3>'+Object.keys(C.addons).map(function(k){var A=C.addons[k];return '<div class="card" style="box-shadow:none;margin-bottom:8px"><div class="between"><b>'+A.ic+" "+esc(A.n)+'</b>'+(A.soon?'<span class="pill warn">Pronto</span>':'<b>'+(intl()?"US$"+A.usd:crcF(A.crc))+'/mes</b>')+'</div><p class="mute small" style="margin:4px 0 0">'+esc(A.d)+'</p></div>'}).join(""),
-    function(){Array.prototype.forEach.call(document.querySelectorAll("[data-pk]"),function(b){b.onclick=function(){var k=b.dataset.pk,L=lostIn(k);closeSheet();setTimeout(function(){if(!L.length){payInfo(k);return}
+    function(){pkBind();if($("psRt"))$("psRt").onclick=function(){closeSheet();setTimeout(retoSheet,250)};Array.prototype.forEach.call(document.querySelectorAll("#psC [data-cy]"),function(b){b.onclick=function(){PCY=b.dataset.cy;
+      Array.prototype.forEach.call(document.querySelectorAll("#psC [data-cy]"),function(x){x.setAttribute("aria-pressed",x===b)});$("psP").innerHTML=planCards(cur,trial,act,rec);pkBind()}})})}
+/* Las tarjetas de los planes, en mensual o en anual según PCY */
+function planCards(cur,trial,act,rec){var yr=PCY==="anual",pp=intl()?"US$"+C.usd.promo:crcF(C.monthly.promo),n=promoLim();
+  return '<p class="mute small">'+(yr?'📅 Pagás el año de una vez y te regalamos 2 meses.':promoOk(C.promoPlan)?'🔥 Promo: el plan '+C.plans[C.promoPlan].n+' te sale a <b>'+pp+'</b> '+(n===1?'el primer mes':'al mes los primeros '+n+' meses')+'.':'')+'</p>'
+    +TIERS.map(function(k){var P=C.plans[k],Y=C.anual?C.anual(k):null,on=!trial&&k===cur&&yr===anualAct();if(yr&&!Y)return "";
+      var precio=yr?'<div class="pp">'+(intl()?"US$"+Y.usd:crcF(Y.crc))+'<small>/año</small></div><div class="mute small">Ahorrás '+(intl()?"US$"+(P.usd*12-Y.usd):crcF(P.crc*12-Y.crc))+' (2 meses gratis)</div>'
+        :promoOk(k)?'<div class="pp">'+pp+'<small>'+(n===1?' el primer mes':'/mes x'+n+' meses')+'</small></div><div class="mute small">después '+planPrice(k)+'/mes</div>'
+        :'<div class="pp">'+planPrice(k)+'<small>/mes</small></div>';
+      return '<div class="pcard'+(P.pop?" pop":"")+(on?" on":"")+'"><div class="between"><b>'+P.ic+" "+P.n+'</b><span>'+(on?'<span class="pill ok">Tu plan</span>':(trial||!act)&&k===rec?'<span class="pill ok">✨ Recomendado</span>':P.pop?'<span class="pill">⭐ El más elegido</span>':'')+'</span></div>'+precio+'<div class="mute small">'+esc(P.tag)+'</div><ul class="plist">'+P.inc.map(function(x){return /pr[oó]ximamente/i.test(x)?'<li class="soon">'+esc(x)+"</li>":"<li>"+esc(x)+"</li>"}).join("")+'</ul>'+(on?"":'<button class="btn'+(P.pop?"":" alt")+'" data-pk="'+k+'">Elegir '+P.n+(yr?" anual":"")+'</button>')+'</div>'}).join("")}
+function pkBind(){Array.prototype.forEach.call(document.querySelectorAll("#psP [data-pk]"),function(b){b.onclick=function(){var k=b.dataset.pk,yr=PCY==="anual",L=lostIn(k);closeSheet();setTimeout(function(){if(!L.length){payInfo(k,yr);return}
       sheet('<h2>Con '+C.plans[k].n+' se apaga:</h2><ul class="plist">'+L.map(function(f){return '<li>'+esc(f.n)+' <span class="mute">('+C.plans[f.k].n+')</span></li>'}).join("")+'</ul><p class="mute small">Tus datos no se borran: si después subís de plan, vuelve todo como estaba.</p><button class="btn" id="lsUp">Mejor elegir '+C.plans[recPlan()].n+'</button><button class="btn ghost" id="lsGo" style="margin-top:8px">Seguir con '+C.plans[k].n+'</button>',
-        function(){$("lsUp").onclick=function(){closeSheet();setTimeout(function(){payInfo(recPlan())},250)};$("lsGo").onclick=function(){closeSheet();setTimeout(function(){payInfo(k)},250)}})},250)}})})}
+        function(){$("lsUp").onclick=function(){closeSheet();setTimeout(function(){payInfo(recPlan(),yr)},250)};$("lsGo").onclick=function(){closeSheet();setTimeout(function(){payInfo(k,yr)},250)}})},250)}})}
 function intl(){return !!B&&!!B.country&&B.country!=="CR"}
 function money(n){return intl()?"US$"+n:crcF(n)}
-function promoTxt(){var M=C.monthly,U2=C.usd;return (intl()?"US$"+U2.promo:crcF(M.promo))+"/mes x"+M.promoMonths+" meses"}
+/* Meses de promo que le tocan a este negocio (C.promoLim en cfg.js: 1 desde el 5 dic 2026; 3 a quien ya venía pagando con la promo vieja) */
+function promoLim(){return C.promoLim?C.promoLim(SUB):C.monthly.promoMonths}
+function promoTxt(){var p=intl()?"US$"+C.usd.promo:crcF(C.monthly.promo),n=promoLim();return n===1?p+" el primer mes":p+"/mes x"+n+" meses"}
 /* La promo es solo para el plan de entrada, y solo mientras no la haya gastado ni se haya pasado a otro plan */
-function promoOk(k){if(k&&k!==C.promoPlan)return false;if(!SUB||SUB.status==="trial")return true;return (!SUB.tier||SUB.tier===C.promoPlan)&&(+SUB.months||0)<C.monthly.promoMonths&&!SUB.leftPromo}
+function promoOk(k){if(k&&k!==C.promoPlan)return false;if(!SUB||SUB.status==="trial")return true;return (!SUB.tier||SUB.tier===C.promoPlan)&&(+SUB.months||0)<promoLim()&&!SUB.leftPromo}
 function priceNow(k){k=k||tier();if(promoOk(k))return intl()?"US$"+C.usd.promo:crcF(C.monthly.promo);return planPrice(k)}
 function crcF(n){return "₡"+(+n||0).toLocaleString("es-CR")}
-function payMsg(k){return "Hola, quiero activar Citaly"+(k?" plan "+C.plans[k].n:"")+".\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||"")}
-function payInfo(k){k=k||(SUB&&SUB.tier)||C.promoPlan;var P=C.plans[k],pr=promoOk(k),card=P.payLink||"",after=planPrice(k);
-  sheet('<div style="text-align:center"><div style="font-size:44px">🚀</div><h2>Activá Citaly '+P.n+'</h2><p class="mute">'+(pr?'Solo <b>'+promoTxt()+'</b>. Después '+after+' al mes.':'<b>'+after+' al mes</b>.')+' Sin contrato.</p><button class="link" id="piCh">Cambiar de plan</button></div>'
-  +(card?'<a class="btn" target="_blank" rel="noopener" href="'+esc(card)+(card.indexOf("?")<0?"?":"&")+"customer_email="+encodeURIComponent(U&&U.email||"")+"&reference_id="+encodeURIComponent(BID||"")+'">💳 Pagar con tarjeta · US$'+(pr?C.usd.promo:P.usd)+'/mes</a><p class="mute small" style="text-align:center;margin:6px 0 10px">Pago seguro con Polar. Se cobra solo cada mes y cancelás cuando querás.</p>':"")
-  +(!intl()?'<div class="card" style="box-shadow:none;margin-top:6px"><b>'+(card?"O por SINPE Móvil":"Pagá por SINPE Móvil")+'</b><p style="margin:6px 0 0">1. Enviá <b>'+priceNow(k)+'</b> al <b>'+esc(C.sinpe)+'</b> ('+esc(C.sinpeName)+').</p><p style="margin:6px 0 0">2. Mandanos el comprobante y activamos tu mes.</p></div>':"")
-  +'<a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,payMsg(k))+'">'+(intl()&&!card?"Activar por WhatsApp":"Enviar comprobante por WhatsApp")+'</a>',function(){$("piCh").onclick=function(){closeSheet();setTimeout(planSheet,250)}})}
+function payMsg(k,yr){return "Hola, quiero activar Citaly"+(k?" plan "+C.plans[k].n+(yr?" anual":""):"")+".\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||"")}
+function payInfo(k,yr){k=k||(SUB&&SUB.tier)||C.promoPlan;var P=C.plans[k],Y=yr&&C.anual?C.anual(k):null;if(!Y)yr=false;
+  var pr=!yr&&promoOk(k),card=(yr?Y.payLink:P.payLink)||"",after=planPrice(k),pa=yr?(intl()?"US$"+Y.usd:crcF(Y.crc)):"";
+  sheet('<div style="text-align:center"><div style="font-size:44px">🚀</div><h2>Activá Citaly '+P.n+(yr?" anual":"")+'</h2><p class="mute">'+(yr?'<b>'+pa+' al año</b>, con 2 meses gratis. Pagás una vez y te dura 12 meses.':(pr?'Solo <b>'+promoTxt()+'</b>. Después '+after+' al mes.':'<b>'+after+' al mes</b>.')+' Sin contrato.')+'</p><button class="link" id="piCh">Cambiar de plan</button></div>'
+  +(card?'<a class="btn" target="_blank" rel="noopener" href="'+esc(card)+(card.indexOf("?")<0?"?":"&")+"customer_email="+encodeURIComponent(U&&U.email||"")+"&reference_id="+encodeURIComponent(BID||"")+'">💳 Pagar con tarjeta · US$'+(yr?Y.usd+"/año":pr?C.usd.promo+" el primer mes":P.usd+"/mes")+'</a><p class="mute small" style="text-align:center;margin:6px 0 10px">Pago seguro con Polar. '+(yr?"Se cobra una vez al año":"Se cobra solo cada mes")+' y cancelás cuando querás.</p>':"")
+  +(!intl()?'<div class="card" style="box-shadow:none;margin-top:6px"><b>'+(card?"O por SINPE Móvil":"Pagá por SINPE Móvil")+'</b><p style="margin:6px 0 0">1. Enviá <b>'+(yr?pa:priceNow(k))+'</b> al <b>'+esc(C.sinpe)+'</b> ('+esc(C.sinpeName)+').</p><p style="margin:6px 0 0">2. Mandanos el comprobante y activamos tu '+(yr?"año":"mes")+'.</p></div>':"")
+  +'<a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,payMsg(k,yr))+'">'+(intl()&&!card?"Activar por WhatsApp":"Enviar comprobante por WhatsApp")+'</a>',function(){$("piCh").onclick=function(){closeSheet();setTimeout(function(){planSheet(yr?"anual":"mes")},250)}})}
 function renderPay(){var trial=SUB&&SUB.status==="trial";
   $("payT").textContent=trial?"Tu prueba gratis terminó":"Tu cuenta está pausada";
   $("payS").innerHTML=trial?"Tus citas, clientes y página están guardados. Activá el plan "+C.plans[C.promoPlan].n+" por solo <b>"+promoTxt()+"</b> y seguí recibiendo reservas.":"Tus datos están guardados. Escribinos por WhatsApp para reactivarla.";
   $("payWa").textContent=trial?"Activar mi cuenta":"Escribir a Citaly por WhatsApp";
-  $("payWa").onclick=null;$("payWa").target="_blank";
+  $("payWa").onclick=null;$("payWa").target="_blank";retoPay();
   if(trial){$("payWa").removeAttribute("target");$("payWa").href="#";$("payWa").onclick=function(e){e.preventDefault();planSheet()};return}
   $("payWa").href=waUrl(C.wa,trial?payMsg():"Hola, mi cuenta de Citaly aparece pausada.\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||""))}
+
+/* ---------- RETO DE LA PRUEBA: 7 días más (5 dic 2026) ----------
+   Quien pone SUS servicios (no los de ejemplo de su tipo) y comparte o copia su link gana C.trialExtra días más de prueba, una sola vez.
+   La app muestra el reto (aviso de la prueba, hoja retoSheet y pantalla de prueba vencida) y, al cumplirlo, le pide los días al Worker
+   (POST /prueba/extra). El Worker vuelve a revisar lo que puede (que sea prueba, una sola vez, el plazo, el link compartido y que la página
+   tenga servicios) y escribe subs y est/ en una sola escritura. Cuando llega el subs nuevo, la app se actualiza sola (y si estaba vencida, se abre). */
+var RETO={va:false,auto:"",otra:0};
+function svcPropios(){var t=((C.types[B.type]||{}).svc)||[],L=(B.services||[]).filter(function(s){return s&&s.n});if(!L.length)return false;if(L.length!==t.length)return true;
+  return !L.every(function(s){return t.some(function(x){return s.n===x[0]&&+s.p===+x[1]})})}
+function retoOk(){if(!B||!B.self||!SUB||SUB.status!=="trial"||SUB.ext||!(C.trialExtra>0)||!SUB.until||!SUB.until.toMillis)return false;
+  return SUB.until.toMillis()>Date.now()-(C.trialExtraVencida||0)*864e5}
+function retoPasos(){return {svc:svcPropios(),share:!!(B.onb&&B.onb.share)}}
+/* La hoja del reto está abierta (al cerrar una hoja su contenido queda en #shC hasta la próxima: no basta con buscar #rtS) */
+function rtOpen(){return !!$("rtS")&&$("sh").classList.contains("on")}
+/* Al abrir: si ya cumplía (por ejemplo, compartió antes de que existiera el reto), se piden los días. Se revisa UNA vez por vencimiento:
+   lo que cumpla después lo piden compartido() y saveBiz() cuando su escritura ya llegó al servidor. Si se pidiera aquí, al pintar con el
+   cambio local (Firestore pinta antes de guardar), el Worker podría leer el negocio sin el cambio y contestar «falta». */
+function retoAuto(){if(!retoOk())return;var k=BID+"|"+SUB.until.toMillis();if(RETO.auto===k)return;RETO.auto=k;var r=retoPasos();if(r.svc&&r.share)retoTry()}
+function retoTry(manual){if(!retoOk())return;if(RETO.va){RETO.otra=manual||RETO.otra||1;return}/* va uno en camino: al terminar, si no ganó, se pide otra vez */
+  var r=retoPasos();if(!r.svc||!r.share){if(manual)retoSheet();return}
+  if(!C.pushUrl){if(manual)retoAyuda();return}
+  RETO.va=true;RETO.otra=0;
+  function otraVez(){var o=RETO.otra;RETO.otra=0;if(o)setTimeout(function(){retoTry(o===true)},400)}
+  waCall("/prueba/extra").then(function(j){RETO.va=false;if(!(j&&j.ok))otraVez();else RETO.otra=0;
+    if(j&&j.ok){var f=new Date(+j.until||0),abierta=rtOpen();if(abierta)closeSheet();
+      setTimeout(function(){whenFree(function(){confetti();sheet('<div style="text-align:center"><div style="font-size:56px">🎁</div><h2>¡Ganaste '+C.trialExtra+' días más!</h2><p class="mute">Tu prueba ahora termina el <b>'+esc(f.toLocaleDateString("es-CR",{weekday:"long",day:"numeric",month:"long"}))+'</b>. Aprovechalos para recibir tus primeras reservas.</p></div><button class="btn" id="rtOk">¡De una!</button>',function(){$("rtOk").onclick=closeSheet})})},abierta?300:0);return}
+    var e=j&&j.error;if(!manual)return;
+    if(e==="ya")toast("Ya ganaste tus días extra ✓");else if(e==="falta")toast("Todavía falta un paso: compartí tu link y volvé a probar.");
+    else if(e==="ocupado")toast("Estamos guardando un cambio de tu cuenta. Probá otra vez en un momento.");else retoAyuda()},
+  function(){RETO.va=false;otraVez();if(manual)retoAyuda(true)})}
+/* Cuando los días no se pudieron sumar por algo que el dueño no puede arreglar solo: que nos escriba (con un toast no se puede tocar WhatsApp) */
+function retoAyuda(red){closeSheet(true);sheet('<div style="text-align:center"><div style="font-size:48px">🎁</div><h2>No se pudieron sumar los días</h2><p class="mute">'+(red?"Puede ser el internet: probá otra vez en un rato. Si sigue igual, escribinos y te los sumamos.":"Escribinos por WhatsApp y te los sumamos nosotros.")+'</p></div>'
+    +'<a class="btn wa" id="rtWa" target="_blank" rel="noopener" href="'+waUrl(C.wa,"Hola, quiero mis "+C.trialExtra+" días extra de prueba. Ya puse mis servicios y compartí mi link.\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||""))+'">Escribir a Citaly por WhatsApp</a><button class="btn ghost" id="rtX" style="margin-top:8px">Cerrar</button>',
+    function(){$("rtX").onclick=function(){closeSheet()}})}
+function retoSheet(){if(!retoOk()){planSheet();return}var r=retoPasos(),dl=daysLeft(),listo='<span class="pill ok">Listo ✓</span>';
+  sheet('<div id="rtS" style="text-align:center"><div style="font-size:52px">🎁</div><h2>Ganá '+C.trialExtra+' días más de prueba</h2><p class="mute">'+(dl>0?'Te quedan <b>'+dl+(dl===1?' día':' días')+'</b>. ':'Tu prueba terminó, pero todavía estás a tiempo. ')+'Hacé estas dos cosas y te los sumamos solos:</p></div>'
+    +'<div class="card" style="box-shadow:none;margin:10px 0 8px"><div class="between"><b>1. Poné tus servicios y tus precios</b>'+(r.svc?listo:'<button class="btn sm alt" id="rtSv" style="width:auto;margin:0">Ir</button>')+'</div><p class="mute small" style="margin:4px 0 0">Los que de verdad ofrecés, en vez de los de ejemplo.</p></div>'
+    +'<div class="card" style="box-shadow:none;margin:0 0 12px"><div class="between"><b>2. Compartí tu link de reservas</b>'+(r.share?listo:'<button class="btn sm alt" id="rtSh" style="width:auto;margin:0">Compartir</button>')+'</div><p class="mute small" style="margin:4px 0 0">En tu WhatsApp, Instagram o donde te escriben tus clientes.</p></div>'
+    +(r.svc&&r.share?'<button class="btn" id="rtGo">Sumar mis '+C.trialExtra+' días</button>':'')
+    +'<button class="btn ghost" id="rtPl" style="margin-top:8px">Ver los planes</button>',
+  function(){if($("rtSv"))$("rtSv").onclick=function(){closeSheet();setTimeout(function(){openSet("svc")},250)};
+    if($("rtSh"))$("rtSh").onclick=function(){share();setTimeout(function(){if(rtOpen()&&!RETO.va&&retoOk())retoSheet()},700)};
+    if($("rtGo"))$("rtGo").onclick=function(){retoTry(true)};
+    $("rtPl").onclick=function(){closeSheet();setTimeout(function(){planSheet()},250)}})}
+/* En la pantalla de prueba vencida: todavía se puede ganar los días (hasta C.trialExtraVencida días después) */
+function retoPay(){var el=$("payRt");if(!el)return;if(!retoOk()){el.innerHTML="";return}var r=retoPasos();
+  el.innerHTML='<div class="card" style="box-shadow:none;margin-top:14px;text-align:left"><b>🎁 ¿Te faltó tiempo? Ganá '+C.trialExtra+' días más</b><p class="mute small" style="margin:6px 0 10px">Poné tus servicios con tus precios y compartí tu link de reservas. Te los sumamos solos.</p>'
+    +(r.svc?'':'<button class="btn alt" id="payRtSv">Poner mis servicios</button>')
+    +(r.share?'':'<button class="btn alt" id="payRtSh"'+(r.svc?'':' style="margin-top:8px"')+'>Compartir mi link</button>')
+    +(r.svc&&r.share?'<button class="btn" id="payRtGo">Sumar mis '+C.trialExtra+' días</button>':'')+'</div>';
+  if($("payRtSv"))$("payRtSv").onclick=function(){openSet("svc")};
+  if($("payRtSh"))$("payRtSh").onclick=function(){share()};
+  if($("payRtGo"))$("payRtGo").onclick=function(){retoTry(true)}}
 
 /* ---------- Instalar la app ---------- */
 function isStandalone(){return matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: window-controls-overlay)").matches||navigator.standalone===true}

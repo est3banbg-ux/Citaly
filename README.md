@@ -1,6 +1,6 @@
 # Citaly
 
-Sistema de citas para negocios de carros (lavacars, detailing, pulido, polarizado). Cada negocio se registra solo desde la página ("Prueba gratis" → citalyapp.com/app/?nuevo=1) con 7 días gratis, luego promo de ₡500/mes los primeros 3 meses y después ₡9.900/mes (US$1 y US$19 fuera de Costa Rica). Paga con SINPE o con tarjeta (links en cfg.js). El admin también puede crear negocios desde /admin y registra las mensualidades.
+Sistema de citas para negocios de carros (lavacars, detailing, pulido, polarizado) y otros rubros. Cada negocio se registra solo desde la página ("Prueba gratis" → citalyapp.com/app/?nuevo=1) con 7 días gratis (7 más si pone sus servicios y comparte su link). Planes: Arranque ₡4.900/mes (promo ₡500 el primer mes), Turbo ₡9.900/mes y Nitro ₡19.900/mes, o al año con 2 meses gratis (₡49.000, ₡99.000 y ₡199.000). Con tarjeta: US$11, US$22 y US$45 al mes (US$110, US$220 y US$450 al año). Los precios salen de `cfg.js`. Paga con SINPE o con tarjeta (links en cfg.js). El admin también puede crear negocios desde /admin y registra las mensualidades.
 
 - `index.html`: página de venta (citalyapp.com)
 - `app/`: app de cada negocio (citalyapp.com/app)

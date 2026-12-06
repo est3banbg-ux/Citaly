@@ -154,7 +154,7 @@ function ancla(H,t){var n=0,sum=0;H.forEach(function(h){var w=h.w==null?1:+h.w;n
 /* ---------- 4. plan ---------- */
 function planes(x,sh){var nT=Math.min(3,x.nT),nN=Math.min(2,x.nN),a=sh.arranque,t=sh.turbo*(.5+nT+(x.web>=5?.5:0)),n=sh.nitro*(.5+2*nN+.5*nT),z=a+t+n;
   return {arranque:a/z,turbo:t/z,nitro:n/z}}
-function cobro1(k,s){return k===C.promoPlan&&!(s&&s.leftPromo)&&(+(s&&s.months)||0)<C.monthly.promoMonths?C.monthly.promo:C.plans[k].crc}
+function cobro1(k,s){return k===C.promoPlan&&!(s&&s.leftPromo)&&(+(s&&s.months)||0)<(C.promoLim?C.promoLim(s):C.monthly.promoMonths)?C.monthly.promo:C.plans[k].crc}
 
 /* ---------- el modelo completo (no lee nada: usa BIZ, SUBS y lo guardado) ---------- */
 function grupo(b,s,now){if(!b||!s||s.demo||s.status==="suspended"||!tms(b.created))return null;
@@ -248,7 +248,7 @@ function calcular(){if(ST.busy)return Promise.resolve();var now=Date.now(),old=(
 function mensaje(r){var b=r.b,x=r.x,n=AX.first(b),nm=b.name||"tu negocio",hi="¡Hola"+(n?" "+n:"")+"! 👋 Te escribe Esteban de Citaly. ",
   link=(C.site||"https://citalyapp.com")+"/"+(b.slug||""),fin=r.g==="vencida"?"ya terminó":r.d<=0?"termina hoy":r.d===1?"termina mañana":"termina en "+r.d+" días",
   nec=x.nN>0?"nitro":x.nT>0?"turbo":C.promoPlan,donde=" Lo activás en tu app, en Ajustes → Mi plan.",
-  promo=C.plans[C.promoPlan].n+" queda en "+crc(C.monthly.promo)+" al mes los primeros "+C.monthly.promoMonths+" meses (después "+crc(C.plans[C.promoPlan].crc)+")",
+  promo=C.plans[C.promoPlan].n+" queda en "+crc(C.monthly.promo)+" "+(C.promoMesesTxt?C.promoMesesTxt():"al mes los primeros "+C.monthly.promoMonths+" meses")+" (después "+crc(C.plans[C.promoPlan].crc)+" al mes)",
   /* si ya usa funciones de Turbo o Nitro, ofrecerle solo Arranque sería bajarlo de lo que tiene */
   plan=nec===C.promoPlan?"El plan "+promo+"."+donde:"Por lo que ya usás ("+x.prem.slice(0,2).join(" y ")+"), el plan que te calza es "+C.plans[nec].n+": "+crc(C.plans[nec].crc)+" al mes. Si preferís empezar con lo básico, "+promo+"."+donde;
   if(x.web>=1)return hi+"Vi que "+nm+" ya recibió "+(x.web===1?"una reserva":x.web+" reservas")+" por su link 🙌 Tu prueba gratis "+fin+". Para seguir recibiendo reservas sin cortes: "+plan+" ¿Te ayudo a activarlo?";

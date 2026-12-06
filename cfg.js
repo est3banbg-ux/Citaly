@@ -13,16 +13,21 @@ var CITALY = {
   admin: "est3banbg@gmail.com",
   price: 0,              // (no se usa)
   // Precio: prueba gratis → promo los primeros meses → precio del plan
-  monthly: { promo: 500, promoMonths: 3, std: 4900 },   // colones (Costa Rica). La promo es SOLO para el plan de entrada (promoPlan)
+  // promoMonths: meses de promo para quien empieza a pagar desde el 5 dic 2026 (1 = solo el primer mes). promoAntes: los que ya habían
+  // pagado algún mes con la promo vieja (3 meses) la terminan igual. Cuántos le tocan a cada negocio: CITALY.promoLim(subs), más abajo.
+  monthly: { promo: 500, promoMonths: 1, promoAntes: 3, std: 4900 },   // colones (Costa Rica). La promo es SOLO para el plan de entrada (promoPlan)
   promoPlan: "arranque",
-  usd: { promo: 1, std: 9 },                             // dólares (resto del mundo)
+  usd: { promo: 1, std: 11 },                            // dólares (resto del mundo y pago con tarjeta)
+  // Plan anual: se paga el año como 10 meses (2 gratis). Cada plan trae su precio en yr; yr.payLink = link de Polar del producto anual
+  // (vacío = el anual se paga solo por SINPE). Sin promo. En subs queda ciclo: "anual".
+  anualMeses: 10,
   // Planes. f = funciones que trae (además de lo básico). Durante la prueba gratis se prueba todo (Nitro).
   plans: {
-    arranque: { n: "Arranque", ic: "🚗", crc: 4900, usd: 9, staff: 1, svcMax: 10, tag: "Para el que trabaja solo",
+    arranque: { n: "Arranque", ic: "🚗", crc: 4900, usd: 11, yr: { crc: 49000, usd: 110, payLink: "" }, staff: 1, svcMax: 10, tag: "Para el que trabaja solo",
       inc: ["Sitio de reservas 24/7 con precio por vehículo", "Agenda por día y semana", "Hasta 10 servicios", "Clientes e historial de cada carro", "Confirmaciones y recordatorios por WhatsApp con un toque", "Página web con estilo Clásico que tú editas", "Hasta 3 fotos, 3 reseñas y 3 preguntas en tu web", "Hasta 6 videos de TikTok, Instagram, Facebook o YouTube", "Aviso en tu celular de cada reserva nueva", "Pide reseñas de Google con un toque", "Ingresos del mes, tu logo y tu color", "Asistente con IA: 5 pedidos al día"], f: [], payLink: "https://buy.polar.sh/polar_cl_NjvP37NPL5omZAhM3EQ1Ow5qhQD0RXHWhlHmH3q9qTY" },
-    turbo:    { n: "Turbo", ic: "⚡", crc: 9900, usd: 19, staff: 5, svcMax: 40, tag: "Para negocios con equipo", pop: true,
+    turbo:    { n: "Turbo", ic: "⚡", crc: 9900, usd: 22, yr: { crc: 99000, usd: 220, payLink: "" }, staff: 5, svcMax: 40, tag: "Para negocios con equipo", pop: true,
       inc: ["Todo lo de Arranque", "Hasta 5 personas en tu equipo", "Tus clientes eligen con quién atenderse (hasta 5 personas)", "Hasta 40 servicios", "3 estilos de página, incluido el Premium oscuro", "Hasta 8 fotos, 8 reseñas y 8 preguntas", "Hasta 12 videos de TikTok, Instagram, Facebook o YouTube", "Secciones «Así funciona» y «Por qué elegirte»", "Adelanto por SINPE para asegurar la hora", "Varios clientes a la misma hora (cupos)", "Servicio a domicilio con zonas, tiempo de traslado y «voy en camino»", "Avisa a tus clientes cuándo toca volver (mantenimiento)", "Asistente con IA: 40 pedidos al día", "Cierre de caja, abonos y quién te debe", "Gastos y ganancia real del mes", "Referidos: tus clientes te traen clientes"], f: ["web", "dom", "ref", "gastos"], payLink: "https://buy.polar.sh/polar_cl_atZMWBzWIS2DtqhBXLPuojzpCsRKXxuKshL7Q4KUjCV" },
-    nitro:    { n: "Nitro", ic: "🚀", crc: 19900, usd: 35, staff: 99, svcMax: 200, tag: "Para crecer en serio",
+    nitro:    { n: "Nitro", ic: "🚀", crc: 19900, usd: 45, yr: { crc: 199000, usd: 450, payLink: "" }, staff: 99, svcMax: 200, tag: "Para crecer en serio",
       inc: ["Todo lo de Turbo", "Los 5 estilos de página (Atrevido y Elegante incluidos)", "Hasta 12 fotos, 12 reseñas y 12 preguntas", "Hasta 24 videos de TikTok, Instagram, Facebook o YouTube", "Asistente con IA: 150 pedidos al día", "Equipo ilimitado en la app", "Hasta 10 personas para que tus clientes elijan con quién", "Control de insumos", "Recordatorios automáticos por WhatsApp (próximamente)", "Tu propio dominio (tunegocio.com) a pedido", "Soporte prioritario por WhatsApp"], f: ["web", "dom", "ref", "gastos", "insumos", "dominio", "waauto", "prioridad"], payLink: "https://buy.polar.sh/polar_cl_Q2c2h9RLBPjF9UbGOHCY12n18JjVW6yBt5rgQ36XOEJ" }
   },
   // Extras que se suman a cualquier plan
@@ -32,12 +37,16 @@ var CITALY = {
   },
   // Links de pago con tarjeta (TiloPay para Costa Rica, Polar/Paddle para el resto). Vacíos = solo SINPE.
   // Pago con tarjeta: cada plan tiene su payLink de Polar (cobra en USD, para Costa Rica y el resto del mundo).
-  // El link de Arranque ya trae el descuento de la promo (US$1 x 3 meses, 1 vez por cliente).
+  // El link de Arranque ya trae el descuento de la promo (US$1 el primer mes, 1 vez por cliente; antes del 5 dic 2026 eran 3 meses).
+  // Desde el 5 dic 2026 los planes valen US$11, 22 y 45 con tarjeta (antes 9, 19 y 35); quien ya pagaba sigue con su precio en Polar.
   payLink: "", payLinkUsd: "",
   setup: { promo: 100000, std: 150000, pers: 250000 },  // promo de lanzamiento, Standard, Personalizado
   promoCupos: 5,         // la promo es para los primeros 5 negocios
   modFrom: 40000,        // módulos a la medida, desde
   trialDays: 7,          // días de prueba gratis
+  // Reto de la prueba: quien pone sus servicios con sus precios (no los de ejemplo) y comparte su link gana trialExtra días más, una vez.
+  // Lo suma el Worker (POST /prueba/extra), que revisa todo otra vez; se puede pedir hasta trialExtraVencida días después de vencida.
+  trialExtra: 7, trialExtraVencida: 7,
   // Diseño de la página web con que nacen los negocios NUEVOS al registrarse ("" = no se guarda nada y quedan en Pro, como siempre;
   // "clara" = nacen con la plantilla Clara). Los negocios que ya existen NO cambian: cada uno conserva el diseño que tiene.
   layoutNuevos: "clara",
@@ -886,6 +895,21 @@ CITALY.unidades = [
 ];
 /* Con qué nace un negocio NUEVO según su tipo (los que ya existen no cambian): solo los tipos que antes caían en «carro» sin serlo. */
 CITALY.unidadNueva = { refri: "equipo", otro: "nada" };
+
+/* ===== Promo de Arranque y plan anual (5 dic 2026) =====
+   promoLim(subs) = cuántos meses de promo le tocan a ese negocio. Lo usan la app, el admin y el pronóstico (el Worker repite la regla):
+   - si subs trae promoMeses (lo escriben el Worker y el admin al cobrar Arranque), ese;
+   - si no lo trae pero ya pagó algún mes, venía con la promo vieja de 3 meses y la termina igual (promoAntes);
+   - si nunca ha pagado (prueba o nuevo), la de ahora (promoMonths = 1). */
+CITALY.promoLim = function (s) {
+  var M = CITALY.monthly; s = s || {};
+  if (+s.promoMeses > 0) return +s.promoMeses;
+  return (+s.months || 0) > 0 ? (M.promoAntes || M.promoMonths) : M.promoMonths;
+};
+/* "el primer mes" o "los primeros 3 meses" */
+CITALY.promoMesesTxt = function (n) { n = +n || CITALY.monthly.promoMonths; return n === 1 ? "el primer mes" : "los primeros " + n + " meses"; };
+/* Precio del plan anual de k: {crc, usd, payLink} o null si ese plan no lo tiene */
+CITALY.anual = function (k) { var p = CITALY.plans[k]; return p && p.yr ? p.yr : null; };
 
 /* ===== Elegir con quién =====
    El dueño apunta a las personas que atienden (biz.pros / pub.pros) y enciende biz.quien. Cada persona usa SIEMPRE el mismo

@@ -554,7 +554,7 @@ else if(a.classList.contains("wa-demo")||/wa\.me|whatsapp/.test(h))fbq("track","
 </script>
 </head>
 <body>
-<a class="promo" href="/app/?nuevo=1&desde=para-inicio"><span class="largo">Promo de lanzamiento: plan Arranque a <b>₡500 al mes</b> los primeros 3 meses. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>₡500 al mes</b> por 3 meses</span></a>
+<a class="promo" href="/app/?nuevo=1&desde=para-inicio"><span class="largo">Promo de lanzamiento: plan Arranque a <b>₡500</b> el primer mes. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>₡500</b> el primer mes</span></a>
 <header class="menu"><div class="caja">
   <a class="logo" href="/"><img src="/icon-192.png" alt="" width="30" height="30">citaly</a>
   <nav aria-label="Principal"><a class="solo-compu" href="/para/">Para tu negocio</a><a class="solo-compu" href="/#precio">Planes</a><a class="ini" href="/app/">Iniciar sesión</a><a class="btn btn-p" href="/app/?nuevo=1&desde=para-inicio">Probar gratis</a></nav>
@@ -697,19 +697,20 @@ if(cR){cR.oninput=calc;cP.oninput=calc;calc()}
 
 /* ---------- planes (salen de cfg.js, que carga con defer) ---------- */
 function conCfg(){C=window.CITALY;if(!C)return;base=C.plans.arranque.crc;if(cR)calc();var CUR="crc";
-  var planes=function(){var Pl=C.plans,usd=CUR==="usd",pr=function(x){return usd?"US$"+x.usd:col(x.crc)},promo=usd?"US$"+C.usd.promo:col(C.monthly.promo),
+  var planes=function(){var Pl=C.plans,usd=CUR==="usd",un=C.monthly.promoMonths===1,pr=function(x){return usd?"US$"+x.usd:col(x.crc)},promo=usd?"US$"+C.usd.promo:col(C.monthly.promo),
       li=function(x){return /pr[oó]ximamente/i.test(x)?'<li class="pronto">'+x+"</li>":"<li>"+x+"</li>"};
     $("plans").innerHTML=Object.keys(Pl).map(function(k){var p=Pl[k],esPromo=k===C.promoPlan,a=p.inc.slice(0,6),b=p.inc.slice(6);
       return '<article class="plan'+(p.pop?" pop":"")+'">'+(esPromo?'<span class="cinta">Promo de lanzamiento</span>':p.pop?'<span class="cinta">El más elegido</span>':"")
         +'<h3>'+p.n+'</h3><p class="para">'+p.tag+'</p>'
-        +(esPromo?'<p class="precio"><b>'+promo+'</b>al mes</p><p class="luego">los primeros '+C.monthly.promoMonths+' meses. Después, '+pr(p)+' al mes.</p>'
+        +(esPromo?'<p class="precio"><b>'+promo+'</b>'+(un?'el primer mes':'al mes')+'</p><p class="luego">'+(un?'':'los primeros '+C.monthly.promoMonths+' meses. ')+'Después, '+pr(p)+' al mes.</p>'
                  :'<p class="precio"><b>'+pr(p)+'</b>al mes</p><p class="luego">Sin contrato.</p>')
+        +(p.yr?'<p class="luego">o '+(usd?"US$"+p.yr.usd:col(p.yr.crc))+' al año (2 meses gratis)</p>':'')
         +'<ul>'+a.map(li).join("")+'</ul>'+(b.length?'<details><summary>Ver todo lo que trae</summary><ul>'+b.map(li).join("")+'</ul></details>':"")
         +'<div class="abajo"><a class="btn '+(p.pop?"btn-p":"btn-s")+'" href="app/?nuevo=1" style="width:100%">Probar '+p.n+' gratis</a></div></article>'}).join("");
     $("addons").innerHTML=Object.keys(C.addons).map(function(k){var a=C.addons[k];return '<div class="extra"><b>'+a.n+'</b><p>'+a.d+'</p><span class="pr'+(a.soon?" pronto":"")+'">'+(a.soon?"Pronto":pr(a)+" al mes")+'</span></div>'}).join("");planesRubro();ctaOri()};
   if($("plans")){each("[data-cur]",function(b){b.onclick=function(){CUR=b.dataset.cur;each("[data-cur]",function(x){x.setAttribute("aria-pressed",x===b)});planes()}});
     planes()}
-  each(".pPromo",function(e){e.textContent=col(C.monthly.promo)});each(".pPM",function(e){e.textContent=C.monthly.promoMonths});each(".pTrial",function(e){e.textContent=C.trialDays});
+  each(".pPromo",function(e){e.textContent=col(C.monthly.promo)});each(".pPM",function(e){e.textContent=C.monthly.promoMonths});each(".pPMt",function(e){e.textContent=C.promoMesesTxt?C.promoMesesTxt():"los primeros "+C.monthly.promoMonths+" meses"});each(".pTrial",function(e){e.textContent=C.trialDays});
   var wa=function(m){return "https://api.whatsapp.com/send?phone="+C.wa+"&text="+encodeURIComponent(m)};
   ponWa();
   if($("ftWa"))$("ftWa").href=wa("Hola, quiero saber más de Citaly");

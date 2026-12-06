@@ -78,7 +78,7 @@ ok(campo("subs/negA", "name") === "Lavado Prueba", "subs conserva lo demás (má
 ok(campo("est/negA", "status") === "active", "est dice «active»");
 ok(campo("est/negA", "until") === campo("subs/negA", "until"), "est.until es exactamente el de subs", [campo("est/negA", "until"), campo("subs/negA", "until")]);
 ok(Object.keys(DB.get("est/negA")).sort().join() === "status,until", "est queda solo con status y until (sin lo viejo)", Object.keys(DB.get("est/negA")));
-const u1 = Date.parse(campo("subs/negA", "until")), esperado = new Date(fin.getTime()); esperado.setMonth(esperado.getMonth() + 1);
+const u1 = Date.parse(campo("subs/negA", "until")), esperado = new Date(fin.getTime()), dia0 = esperado.getDate(); esperado.setMonth(esperado.getMonth() + 1); if (esperado.getDate() !== dia0) esperado.setDate(0); // 31 ene + 1 mes = 28 feb (5 dic 2026)
 ok(u1 === esperado.getTime(), "el mes se suma desde el fin de la prueba (como antes)", [new Date(u1).toISOString(), esperado.toISOString()]);
 
 console.log("\nSi la escritura atómica falla: subs como antes y est aparte");
