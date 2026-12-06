@@ -242,7 +242,7 @@ const head = (t, desc, pathUrl, ld, conCarro, icono) => `<!DOCTYPE html>
 <link rel="canonical" href="${ORIGIN}${pathUrl}">
 <meta property="og:type" content="website"><meta property="og:locale" content="es_CR"><meta property="og:site_name" content="Citaly">
 <meta property="og:url" content="${ORIGIN}${pathUrl}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${ORIGIN}/img/og-citaly.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="${ORIGIN}/img/og-citaly.png?v=20261206"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07060c">
 <link rel="icon" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
