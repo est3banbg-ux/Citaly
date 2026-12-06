@@ -51,7 +51,7 @@ function pillOf(id){var s=SUBS[id]||null,st=state(s),tot=totalOf(s),paid=paidOf(
 function passF(f,x){var st=state(x.s);if(f==="late")return late(x.s);if(f==="owe")return st!=="demo"&&Math.max(0,totalOf(x.s)-paidOf(x.id))>0;return f==="all"||st===f}
 function searchText(x){return [x.b.name,x.b.email,x.b.slug,x.b.wa,(x.b.team||[]).join(" "),(typeof ADM!=="undefined"&&ADM[x.id]?(ADM[x.id].tags||[]).join(" ")+" "+(ADM[x.id].note||""):"")].join(" ")}
 function planTxt(b,s){var st=state(s);if(!s)return "Sin plan";if(s.demo)return "Demo (no se cobra)";
-  return s.plan==="mensual"?(C.plans[s.tier||"arranque"]||{}).n+" · "+crc(s.price||0)+"/mes":s.plan==="trial"?"Prueba gratis"+(b&&b.self?" (se registró solo)":""):PLANS[s.plan]?PLANS[s.plan].n:(st==="active"?"Activo":"—")}
+  return s.plan==="mensual"?(C.plans[s.tier||"arranque"]||{}).n+anualTxt(s)+" · "+crc(s.price||0)+cicloTxt(s):s.plan==="trial"?"Prueba gratis"+(b&&b.self?" (se registró solo)":""):PLANS[s.plan]?PLANS[s.plan].n:(st==="active"?"Activo":"—")}
 
 /* ---------- qué tan lista está (6 pasos, solo con lo que ya está cargado) ----------
    datos: nombre, tipo, WhatsApp (8+ dígitos) y link · servicios: al menos uno con nombre y precio > 0 ·
@@ -122,7 +122,7 @@ function badges(){if(typeof AX==="undefined"||!loaded())return;var c=AX.cobrosLi
 /* ---------- HOY ---------- */
 function tareas(){var out=[],now=Date.now(),c=AX.cobrosList(),posp=ls(K.posp,{}),old=0,lk=ls(K.lnk,{});
   function add(o){o.posp=(+posp[o.k]||0)>now;out.push(o)}
-  c.late.forEach(function(o){var s=o.s,u=untilMs(s);add({k:"late:"+o.id,id:o.id,u:100,w:u,dot:"r",t:o.b.name,p:"Su mensualidad venció "+AX.ago(u)+" ("+fdC(u)+"). "+AX.tierName(s)+" · "+crc(s.price||AX.expect(s))+"/mes.",wa:2,pay:1,open:"Abrir ficha"})});
+  c.late.forEach(function(o){var s=o.s,u=untilMs(s);add({k:"late:"+o.id,id:o.id,u:100,w:u,dot:"r",t:o.b.name,p:(s.ciclo==="anual"?"Su plan anual venció ":"Su mensualidad venció ")+AX.ago(u)+" ("+fdC(u)+"). "+AX.tierName(s)+anualTxt(s)+" · "+crc(s.price||AX.expect(s))+cicloTxt(s)+".",wa:2,pay:1,open:"Abrir ficha"})});
   c.trialLate.forEach(function(o){var u=untilMs(o.s);if(now-u>14*DAY){old++;return}add({k:"tlate:"+o.id,id:o.id,u:90,w:-u,dot:"r",t:o.b.name,p:"Su prueba terminó "+AX.ago(u)+" y no ha escogido plan. Su página ya no recibe reservas.",wa:3,pay:1,open:"Abrir ficha"})});
   AX.unmatched().forEach(function(p){add({k:"polar:"+(p.at||0)+":"+(+p.amt||0),u:85,w:p.at||0,dot:"y",t:p.name||"Pago sin nombre",p:"Pagó "+crc(p.amt)+" con tarjeta (Polar) el "+fdC(p.at)+" con un correo que no coincide con ningún negocio. Buscalo y registrale la mensualidad a mano.",polar:p})});
   c.trialEnd.forEach(function(o){var u=untilMs(o.s),d=diasCal(u);add({k:"tend:"+o.id,id:o.id,u:80-Math.max(0,d),w:u,dot:d<=1?"r":"o",t:o.b.name,p:"Su prueba termina "+(d<=0?"hoy":d===1?"mañana":"en "+d+" días")+" ("+diaCorto(u)+"). Todavía no escoge plan.",wa:3,pay:1,open:"Abrir ficha"})});
@@ -180,7 +180,7 @@ function rowHtml(x){var b=x.b,pl=pillOf(x.id),t=(C.types[b.type]||{}).n||"Sin ti
 /* ---------- PLATA: vencen pronto (próximos 14 días) ---------- */
 function renderVence(){if(typeof AX==="undefined"||!loaded())return;var now=Date.now(),L=AX.rowsOf().filter(function(x){var s=x.s;if(!s||s.demo||s.status==="suspended"||!monthly(s))return false;var u=untilMs(s);return u>=now&&u<=now+14*DAY}).sort(function(a,b){return untilMs(a.s)-untilMs(b.s)});
   $("vence").innerHTML='<div class="card a-old"><h2>Vencen en los próximos 14 días <span class="pill warn">'+L.length+'</span></h2>'+(L.length?L.map(function(x){var s=x.s,u=untilMs(s),d=diasCal(u);
-    return '<div class="row2"><div class="m"><b>'+esc(x.b.name||"(sin nombre)")+'</b><span>'+esc(s.plan==="trial"?"Prueba gratis":AX.tierName(s)+" · "+crc(s.price||AX.expect(s))+"/mes")+' · '+diaCorto(u)+' ('+(d<=0?"hoy":d===1?"mañana":"en "+d+" d")+')</span></div><div class="bt">'+(x.b.wa?'<button class="btn sm wa" data-v="msg" data-id="'+esc(x.id)+'" aria-label="Mensajes de WhatsApp">💬</button>':"")+'<button class="btn sm ghost" data-v="pay" data-id="'+esc(x.id)+'">Cobrar</button></div></div>'}).join(""):'<p class="mute small" style="margin:6px 0 0">Nada vence en estos 14 días.</p>')+'</div>'}
+    return '<div class="row2"><div class="m"><b>'+esc(x.b.name||"(sin nombre)")+'</b><span>'+esc(s.plan==="trial"?"Prueba gratis":AX.tierName(s)+anualTxt(s)+" · "+crc(s.price||AX.expect(s))+cicloTxt(s))+' · '+diaCorto(u)+' ('+(d<=0?"hoy":d===1?"mañana":"en "+d+" d")+')</span></div><div class="bt">'+(x.b.wa?'<button class="btn sm wa" data-v="msg" data-id="'+esc(x.id)+'" aria-label="Mensajes de WhatsApp">💬</button>':"")+'<button class="btn sm ghost" data-v="pay" data-id="'+esc(x.id)+'">Cobrar</button></div></div>'}).join(""):'<p class="mute small" style="margin:6px 0 0">Nada vence en estos 14 días.</p>')+'</div>'}
 
 /* ---------- MÁS: enlaces y demos ---------- */
 function renderMas(){if(R.v!=="mas"||!loaded())return;if(R.a==="enlaces")renderEnl();else if(R.a==="demos")renderDem()}

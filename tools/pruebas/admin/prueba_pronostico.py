@@ -134,7 +134,7 @@ with Banco() as b:
     p.evaluate("()=>{window.__COPIADO.length=0}")
     p.click('#pron .p-row >> nth=0 >> [data-p="cp"]'); p.wait_for_timeout(200)
     msg = (p.evaluate("()=>window.__COPIADO") or [""])[-1]
-    b.ok("Mensaje para el activo: lo saluda por su nombre, menciona sus 5 reservas y el precio vigente (₡500 los primeros 3 meses)", "Carlos" in msg and "5 reservas" in msg and "500" in msg and "3 meses" in msg and "Mi plan" in msg, msg)
+    b.ok("Mensaje para el activo: lo saluda por su nombre, menciona sus 5 reservas y el precio vigente (₡500 el primer mes, desde el 5 dic 2026)", "Carlos" in msg and "5 reservas" in msg and "500" in msg and "el primer mes" in msg and "Mi plan" in msg, msg)
     b.ok("El mensaje no trae precios del modelo viejo", not any(s in msg for s in ("150.000", "250.000", "30.000", "instalación")))
     p.evaluate("()=>{window.__COPIADO.length=0;var r=[...document.querySelectorAll('#pron .p-row')].find(e=>e.querySelector('.t').textContent==='Salón Quieto');r.querySelector('[data-p=cp]').click()}"); p.wait_for_timeout(200)
     msg2 = (p.evaluate("()=>window.__COPIADO") or [""])[-1]

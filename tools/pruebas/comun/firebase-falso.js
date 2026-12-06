@@ -93,4 +93,7 @@ msg.isSupported=function(){return false};
 function mkApp(){return {auth:au,firestore:fs,messaging:msg}}
 window.firebase={initializeApp:function(){return mkApp()},apps:[{}],app:function(){return mkApp()},firestore:fs,auth:au,messaging:msg};
 window.__DB=D; /* para que las pruebas lean el estado final */
+/* Escritura «de afuera» (el Worker o el admin): mezcla los datos en el documento y avisa a los que escuchan, SIN anotarla en __WRITES
+   (no la hizo la página). Ej.: window.__EXTERNO("subs/U1",{until:{__ts:…},ext:7}) */
+window.__EXTERNO=function(p,v){D[p]=merge(D[p],revive(v||{}));notify()};
 })();

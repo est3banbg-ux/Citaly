@@ -87,6 +87,10 @@ CASOS += [
     ("registrar mensualidad · plan pago", boton("b_paga", '#list [data-a="pay"][data-id="b_paga"]', '#ed [data-u="pay"]', pq=["1", "500"])),
     ("registrar mensualidad cambiando a Nitro · prueba", boton("b_tend", '#list [data-a="pay"][data-id="b_tend"]', '#ed [data-u="pay"]', pq=["3", "19900"])),
     ("registrar mensualidad · demo", boton("b_demo", '#list [data-a="pay"][data-id="b_demo"]', '#ed [data-u="pay"]', pq=["2", "9900"])),
+    # 5 dic 2026: plan anual (opciones 4 a 6) y la promo de Arranque de 1 mes para quien empieza a pagar
+    ("registrar plan anual Turbo · prueba", boton("b_tend", '#list [data-a="pay"][data-id="b_tend"]', '#ed [data-u="pay"]', pq=["5", "99000"])),
+    ("registrar plan anual Arranque · plan pago", boton("b_paga", '#list [data-a="pay"][data-id="b_paga"]', '#ed [data-u="pay"]', pq=["4", "49000"])),
+    ("registrar primera mensualidad Arranque · prueba vencida", boton("b_tvenc", '#list [data-a="pay"][data-id="b_tvenc"]', '#ed [data-u="pay"]', pq=["1", "500"])),
     ("registrar pago de saldo · viejo", boton("b_viejo", '#list [data-a="pay"][data-id="b_viejo"]', '#ed [data-u="pay"]', pq=["75000"])),
     ("registrar pago extra · sin plan", boton("b_nosub", '#list [data-a="pay"][data-id="b_nosub"]', '#ed [data-u="pay"]', pq=["40000", "Módulo"])),
     ("pausar · plan pago", boton("b_paga", '#list [data-a="off"][data-id="b_paga"]', '#ed [data-u="off"]')),

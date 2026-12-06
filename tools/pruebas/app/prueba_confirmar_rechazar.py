@@ -10,7 +10,7 @@ import os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, dia, html_mal
 
-D = dia(1)
+D = dia(1, saltar_domingo=False)  # MAÑANA de verdad: con dia(1) un sábado daba lunes y los textos de «mañana» fallaban (5 dic 2026)
 
 
 def cita(i, **k):

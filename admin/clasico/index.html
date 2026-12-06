@@ -13,7 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../../cfg.js?v=20261128b"></script>
+<script src="../../cfg.js?v=20261205a"></script>
 <style>
 .wrap{max-width:720px}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
@@ -118,6 +118,11 @@ var RESERVED=["app","admin","r","w","demo","www","api","citaly","ayuda","precios
 var SUBS={},BIZ={},PAYS=[],F="all";
 function safeImg(u){u=String(u||"");return /^data:image\/(webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+\/=]+$/.test(u)||/^(\.\.\/|\/)(demo|img)\/[\w\/.-]+$/.test(u)||/^https:\/\/[\w.-]+\/[^"'<>\s]*$/.test(u)?u:""}
 function crc(n){return "₡"+Math.round(n||0).toLocaleString("es-CR")}
+/* Plan anual (5 dic 2026): subs.price es lo que paga por ciclo (mes o año). Para la plata del mes (MRR) cuenta 1/12 del año. */
+function mesDe(s){var p=+(s&&s.price)||0;return s&&s.ciclo==="anual"?Math.round(p/12):p}
+function cicloTxt(s){return s&&s.ciclo==="anual"?"/año":"/mes"}
+function anualTxt(s){return s&&s.ciclo==="anual"?" anual":""}
+
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fd(ms){var d=new Date(ms);return d.getDate()+" "+MN[d.getMonth()]+" "+d.getFullYear()}
 function pad(n){return n<10?"0"+n:""+n}
@@ -151,6 +156,7 @@ function monthly(s){return !!s&&(s.plan==="trial"||s.plan==="mensual")}
 function untilMs(s){return s&&s.until&&s.until.toMillis?s.until.toMillis():0}
 function late(s){return monthly(s)&&s.status!=="suspended"&&untilMs(s)<Date.now()}
 function addMonth(ms){var d=new Date(ms),day=d.getDate();d.setMonth(d.getMonth()+1);if(d.getDate()!==day)d.setDate(0);return d.getTime()}
+function addMonths(ms,n){var d=new Date(ms),day=d.getDate();d.setMonth(d.getMonth()+n);if(d.getDate()!==day)d.setDate(0);return d.getTime()}
 var PLANS={trial:{n:"Prueba gratis "+(C.trialDays||30)+" días → mensual",p:0},mensual:{n:"Mensual",p:0},promo:{n:"Promo de lanzamiento",p:C.setup.promo},standard:{n:"Standard",p:C.setup.std},pers:{n:"Personalizado",p:C.setup.pers}};
 var FAR=function(){return TS.fromMillis(Date.now()+100*365*864e5)};
 /* Estado público (30 nov): est/{id} = {status, until}, copia de subs/{id} que leen las páginas sin sesión. Igual que en el admin nuevo
@@ -162,7 +168,7 @@ function paidOf(id){return PAYS.filter(function(p){return p.biz===id}).reduce(fu
 function totalOf(s){if(monthly(s))return 0;return s&&!s.demo?(s.total!=null?+s.total:(PLANS[s.plan]||PLANS.standard).p):0}
 function render(){var ids=Object.keys(BIZ),now=Date.now(),c={active:0,suspended:0,demo:0,none:0,trial:0},owe=0,promo=0,mrr=0,lateN=0;
   ids.forEach(function(i){var s=SUBS[i],st=state(s);if(c[st]!=null)c[st]++;if(st!=="demo"&&st!=="none"){owe+=Math.max(0,totalOf(s)-paidOf(i));if(s.plan==="promo")promo++}
-    if(s&&s.plan==="mensual"&&st==="active"&&!late(s))mrr+=+s.price||0;if(late(s)&&s.plan==="mensual")lateN++});
+    if(s&&s.plan==="mensual"&&st==="active"&&!late(s))mrr+=mesDe(s);if(late(s)&&s.plan==="mensual")lateN++});
   var mStart=new Date();mStart.setDate(1);mStart.setHours(0,0,0,0);
   var all=PAYS.reduce(function(a,p){return a+(+p.amt||0)},0),mon=PAYS.filter(function(p){return p.at>=mStart.getTime()}).reduce(function(a,p){return a+(+p.amt||0)},0);
   $("kpis").innerHTML='<div class="kpi big"><span>Cobrado en total</span><b>'+crc(all)+'</b></div>'
@@ -174,14 +180,14 @@ function render(){var ids=Object.keys(BIZ),now=Date.now(),c={active:0,suspended:
   $("list").innerHTML=L.length?L.map(function(x){var st=state(x.s),b=x.b,s=x.s,tot=totalOf(s),paid=paidOf(x.id),due=Math.max(0,tot-paid);
       var dl=Math.ceil((untilMs(s)-Date.now())/864e5);
       var p=st==="demo"?'<span class="pill warn">Demo</span>':st==="trial"?(dl>0?'<span class="pill">Prueba · '+dl+' d</span>':'<span class="pill bad">Prueba vencida</span>'):late(s)?'<span class="pill bad">Vencido</span>':s&&s.plan==="mensual"&&st==="active"?'<span class="pill ok">Al día</span>':st==="suspended"?'<span class="pill bad">Pausado</span>':st==="none"?'<span class="pill bad">Sin plan</span>':due>0?'<span class="pill warn">Saldo '+crc(due)+'</span>':'<span class="pill ok">Pagado</span>';
-      var plan=s&&s.plan==="mensual"?(C.plans[s.tier||"arranque"]||{}).n+" · "+crc(s.price||0)+"/mes":s&&s.plan==="trial"?"Prueba gratis"+(b.self?" (se registró solo)":""):s&&!s.demo&&PLANS[s.plan]?PLANS[s.plan].n:"",mods=b.mods?Object.keys(b.mods).filter(function(k){return b.mods[k]&&C.mods[k]}).map(function(k){return C.mods[k].ic}).join(""):"";
+      var plan=s&&s.plan==="mensual"?(C.plans[s.tier||"arranque"]||{}).n+anualTxt(s)+" · "+crc(s.price||0)+cicloTxt(s):s&&s.plan==="trial"?"Prueba gratis"+(b.self?" (se registró solo)":""):s&&!s.demo&&PLANS[s.plan]?PLANS[s.plan].n:"",mods=b.mods?Object.keys(b.mods).filter(function(k){return b.mods[k]&&C.mods[k]}).map(function(k){return C.mods[k].ic}).join(""):"";
       return '<div class="biz"><div class="hd"><div class="av">'+(b.logo?'<img alt="" src="'+esc(safeImg(b.logo))+'">':esc((b.name||"?").charAt(0)))+'</div><div class="m"><b>'+esc(b.name||"(sin nombre)")+'</b><span>'+esc(b.email||"")+((b.team||[]).length?" + "+b.team.length+" del equipo":"")+'</span><span>'+(b.slug?'citalyapp.com/'+esc(b.slug):"")+(plan?" · "+plan:"")+(mods?" · "+mods:"")+'</span></div>'+p+'</div>'
         +(monthly(s)&&st!=="suspended"?'<p class="small mute" style="margin:8px 0 0">'+(st==="trial"?"Prueba hasta ":"Pagado hasta ")+'<b>'+fd(untilMs(s))+'</b></p>':"")
         +(st!=="demo"&&st!=="none"&&!monthly(s)?'<p class="small mute" style="margin:8px 0 0">Pagó '+crc(paid)+' de '+crc(tot)+(due?' · <b style="color:var(--bad)">debe '+crc(due)+'</b>':' · ✓ completo')+'</p>':"")
         +'<div class="ac"><button class="btn sm" data-a="edit" data-id="'+x.id+'">✏️ Editar</button>'
         +(b.slug?'<a class="btn sm alt" target="_blank" href="../../'+esc(b.slug)+'">🌐 Web</a><a class="btn sm alt" target="_blank" href="../../r/?n='+esc(b.slug)+'">📅 Reservas</a>':"")
         +((s&&s.demo)||st!=="demo"?'<button class="btn sm ghost" data-a="pay" data-id="'+x.id+'">💸 '+(monthly(s)||(s&&s.demo)?"Registrar mensualidad":"Registrar pago")+'</button>':"")
-        +(b.wa?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+waUrl(b.wa,st==="trial"?"¡Hola"+(b.owner?" "+String(b.owner).split(" ")[0]:"")+"! 👋 Te escribe Esteban de Citaly. Vi que creaste la cuenta de "+(b.name||"tu negocio")+". ¿Te ayudo a dejarla lista en 5 minutos? Con el plan "+C.plans[C.promoPlan].n+" pagás solo ₡"+(C.monthly.promo).toLocaleString("es-CR")+" al mes los primeros "+C.monthly.promoMonths+" meses 🔥":"¡Hola! Te escribe Esteban de Citaly 👋")+'">WhatsApp</a>':"")
+        +(b.wa?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+waUrl(b.wa,st==="trial"?"¡Hola"+(b.owner?" "+String(b.owner).split(" ")[0]:"")+"! 👋 Te escribe Esteban de Citaly. Vi que creaste la cuenta de "+(b.name||"tu negocio")+". ¿Te ayudo a dejarla lista en 5 minutos? Con el plan "+C.plans[C.promoPlan].n+" pagás solo ₡"+(C.monthly.promo).toLocaleString("es-CR")+" "+(C.promoMesesTxt?C.promoMesesTxt():"los primeros "+C.monthly.promoMonths+" meses")+" 🔥":"¡Hola! Te escribe Esteban de Citaly 👋")+'">WhatsApp</a>':"")
         +(b.email?'<button class="btn sm ghost" data-a="promo" data-id="'+x.id+'">'+(b.noPromo?"🔕 Sin promos":"🔔 Recibe promos")+'</button>':"")
         +(s?(st==="suspended"?'<button class="btn sm ghost" data-a="on" data-id="'+x.id+'">Reactivar</button>':'<button class="btn sm danger" data-a="off" data-id="'+x.id+'">Pausar</button>'):"")+'</div></div>'}).join("")
     :'<div class="card mute" style="text-align:center">'+(ids.length?"Nada con ese filtro.":"Todavía no hay negocios. Toca <b>+ Nuevo negocio</b>.")+'</div>'}
@@ -193,14 +199,19 @@ $("expM").onclick=function(){var seen={},rows=[["email","first_name","last_name"
 $("list").onclick=function(e){var b=e.target.closest("[data-a]");if(!b)return;var id=b.dataset.id,s=SUBS[id],bz=BIZ[id]||{},a=b.dataset.a,ref=db.doc("subs/"+id);
   if(a==="promo"){var nv=!bz.noPromo;db.doc("biz/"+id).set({noPromo:nv},{merge:true}).then(function(){toast(nv?"No recibirá promos":"Recibirá promos")},function(er){toast("No se pudo: "+er.message)});return}
   if(a==="edit"){openEd(id);return}
-  if(a==="pay"&&(monthly(s)||(s&&s.demo))){var TK=["arranque","turbo","nitro"],ci=Math.max(0,TK.indexOf(s.tier||"arranque")),tq=prompt("¿Qué plan pagó "+(bz.name||"")+"?\n"+TK.map(function(k,i){return (i+1)+" = "+C.plans[k].n+" ("+crc(C.plans[k].crc)+")"}).join("\n"),ci+1);if(tq==null)return;var tk=TK[Math.min(2,Math.max(0,(+tq||1)-1))];
-    var mo=+s.months||0,left=!!s.leftPromo||(!!s.tier&&s.tier!==C.promoPlan&&s.status!=="trial")||tk!==C.promoPlan,promo=tk===C.promoPlan&&!s.leftPromo&&mo<C.monthly.promoMonths&&!(s.tier&&s.tier!==C.promoPlan&&s.status!=="trial"),def=promo?C.monthly.promo:C.plans[tk].crc,amt=prompt("¿Cuánto pagó "+(bz.name||"")+" de mensualidad? (mes "+(mo+1)+(promo?", precio de promo":"")+")",def);if(amt==null)return;amt=+String(amt).replace(/\D/g,"")||0;if(!amt)return;
-    var base=s.demo?Date.now():Math.max(Date.now(),untilMs(s)),nu=addMonth(base),un=TS.fromMillis(nu);
+  if(a==="pay"&&(monthly(s)||(s&&s.demo))){var TK=["arranque","turbo","nitro"],YR=TK.filter(function(k){return !!(C.anual&&C.anual(k))}),ci=Math.max(0,TK.indexOf(s.tier||"arranque")),yi=s.ciclo==="anual"?YR.indexOf(s.tier||"arranque"):-1,tq=prompt("¿Qué plan pagó "+(bz.name||"")+"?\n"+TK.map(function(k,i){return (i+1)+" = "+C.plans[k].n+" ("+crc(C.plans[k].crc)+")"}).concat(YR.map(function(k,i){return (TK.length+i+1)+" = "+C.plans[k].n+" anual ("+crc(C.anual(k).crc)+")"})).join("\n"),yi>=0?TK.length+yi+1:ci+1);if(tq==null)return; /* quien paga el año: se sugiere su anual */
+    /* 5 dic 2026: también el plan anual (12 meses, ciclo «anual», sin promo); la promo de Arranque dura lo que diga C.promoLim (1 mes, o 3 si venía con la vieja) */
+    var nq=+String(tq).trim();if(!(nq>=1&&nq<=TK.length+YR.length&&nq%1===0)){toast("Escribí un número del 1 al "+(TK.length+YR.length)+": no se registró nada");return}
+    var qi=nq-1,yr=qi>=TK.length,tk=yr?YR[qi-TK.length]:TK[qi],lim=C.promoLim?C.promoLim(s):C.monthly.promoMonths;
+    var mo=+s.months||0,left=!!s.leftPromo||(!!s.tier&&s.tier!==C.promoPlan&&s.status!=="trial")||tk!==C.promoPlan,promo=!yr&&tk===C.promoPlan&&!s.leftPromo&&mo<lim&&!(s.tier&&s.tier!==C.promoPlan&&s.status!=="trial"),def=yr?C.anual(tk).crc:promo?C.monthly.promo:C.plans[tk].crc,amt=prompt("¿Cuánto pagó "+(bz.name||"")+(yr?" por el año? (12 meses)":" de mensualidad? (mes "+(mo+1)+(promo?", precio de promo":"")+")"),def);if(amt==null)return;amt=+String(amt).replace(/\D/g,"")||0;if(!amt)return;
+    var base=s.demo?Date.now():Math.max(Date.now(),untilMs(s)),nu=yr?addMonths(base,12):addMonth(base),un=TS.fromMillis(nu);
+    var sv={plan:"mensual",ciclo:yr?"anual":"mensual",demo:false,tier:tk,status:"active",price:amt,months:mo+(yr?12:1),leftPromo:left,until:un};
+    if(tk===C.promoPlan&&!yr&&!left&&!(+s.promoMeses>0))sv.promoMeses=lim; // la promo que le tocó queda anotada, igual que en el Worker
     conEst(function(ce){var bt=db.batch();
-      bt.set(ref,{plan:"mensual",demo:false,tier:tk,status:"active",price:amt,months:mo+1,leftPromo:left,until:un},{merge:true});
+      bt.set(ref,sv,{merge:true});
       if(ce)bt.set(db.doc("est/"+id),{status:"active",until:un});
-      bt.set(db.collection("payments").doc(),{biz:id,name:bz.name||"",amt:amt,at:Date.now(),type:"mes",what:"Mensualidad"});return bt})
-    .then(function(){toast("Mensualidad registrada ✓ hasta "+fd(nu));if(bz.wa)askWa(bz.wa,"¡Hola! Recibimos tu pago de "+crc(amt)+" ✅ Tu Citaly queda activo hasta el "+fd(nu)+". ¡Gracias! 🙌")},function(x){toast(x.message)});return}
+      bt.set(db.collection("payments").doc(),{biz:id,name:bz.name||"",amt:amt,at:Date.now(),type:yr?"anual":"mes",what:yr?"Plan anual":"Mensualidad"});return bt})
+    .then(function(){toast((yr?"Año registrado ✓ hasta ":"Mensualidad registrada ✓ hasta ")+fd(nu));if(bz.wa)askWa(bz.wa,"¡Hola! Recibimos tu pago de "+crc(amt)+" ✅ Tu Citaly queda activo hasta el "+fd(nu)+". ¡Gracias! 🙌")},function(x){toast(x.message)});return}
   if(a==="pay"){var due=Math.max(0,totalOf(s)-paidOf(id)),amt=prompt(due?"¿Cuánto pagó "+(bz.name||"")+"? Debe "+crc(due)+" de la instalación.":"¿Cuánto pagó "+(bz.name||"")+"? (por ejemplo, un módulo o un cambio a la medida)",due||C.modFrom);if(amt==null)return;amt=+String(amt).replace(/\D/g,"")||0;if(!amt)return;
     var what=due?"saldo":(prompt("¿Qué pagó? (ej: módulo de insumos, cambio de diseño)","Módulo")||"Extra").slice(0,60),bt=db.batch();
     if(!due&&s)bt.set(ref,{total:totalOf(s)+amt},{merge:true});
@@ -500,6 +511,6 @@ function loadDemo(){var D=DEMO_GS,b=$("eDemo");b.disabled=true;b.textContent="Ca
   Promise.all([urlImg(D.logo).then(function(im){E.logo=squareImgEl(im,256)})].concat(D.fotos.map(function(f){return urlImg(f[0]).then(function(im){return {img:fitImgEl(im,1200),cap:f[1]}})})))
     .then(function(r){E.fotos=r.slice(1)},function(){toast("No se pudieron cargar las fotos de la demo")}).then(function(){edRender();checkSlug();toast("Datos de GlassStudioCR cargados. Revisa y toca Crear negocio.")})}
 </script>
-<script src="extra.js?v=10"></script>
+<script src="extra.js?v=11"></script>
 </body>
 </html>

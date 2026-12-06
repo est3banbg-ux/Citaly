@@ -256,7 +256,9 @@ ${PIXEL}
 </head>
 <body>`;
 
-const promoTxt = () => { const p = crc(C.monthly.promo), m = C.monthly.promoMonths; return `<span class="largo">Promo de lanzamiento: plan Arranque a <b>${p} al mes</b> los primeros ${m} meses. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>${p} al mes</b> por ${m} meses</span>`; };
+// 5 dic 2026: la promo de Arranque es solo el primer mes (C.promoMesesTxt dice «el primer mes» o «los primeros N meses»)
+const mesesPromo = () => (C.promoMesesTxt ? C.promoMesesTxt() : `los primeros ${C.monthly.promoMonths} meses`);
+const promoTxt = () => { const p = crc(C.monthly.promo), m = mesesPromo(); return `<span class="largo">Promo de lanzamiento: plan Arranque a <b>${p}</b> ${m}. <u>Quiero la promo</u></span><span class="corto">Promo: Arranque a <b>${p}</b> ${m}</span>`; };
 const nav = (carpeta, tipo) => `
 <a class="promo" href="${CTA(carpeta, tipo)}">${promoTxt()}</a>
 <header class="menu"><div class="caja">
@@ -336,9 +338,12 @@ function planes(carpeta, tipo, car) {
   return ["arranque", "turbo", "nitro"].map(k => {
     const p = P[k], promo = k === C.promoPlan;
     const precio = promo
-      ? `<p class="precio"><b>${crc(C.monthly.promo)}</b>al mes</p><p class="luego">los primeros ${C.monthly.promoMonths} meses. Después, ${crc(p.crc)} al mes.</p>`
+      ? (C.monthly.promoMonths === 1
+        ? `<p class="precio"><b>${crc(C.monthly.promo)}</b>el primer mes</p><p class="luego">Después, ${crc(p.crc)} al mes.</p>`
+        : `<p class="precio"><b>${crc(C.monthly.promo)}</b>al mes</p><p class="luego">los primeros ${C.monthly.promoMonths} meses. Después, ${crc(p.crc)} al mes.</p>`)
       : `<p class="precio"><b>${crc(p.crc)}</b>al mes</p><p class="luego">Sin contrato.</p>`;
-    return `<article class="plan${p.pop ? " pop" : ""}">${promo ? '<span class="cinta">Promo de lanzamiento</span>' : p.pop ? '<span class="cinta">El más elegido</span>' : ""}<h3>${esc(p.n)}</h3><p class="para">${esc(p.tag)}</p>${precio}<ul>${sel[k].map(x => `<li>${esc(SIN_CARROS.reduce((t, [a, b]) => car ? t : t.replace(a, b), x.replace("que tú editas", "que vos editás")))}</li>`).join("")}</ul><div class="abajo"><a class="btn ${p.pop ? "btn-p" : "btn-s"}" href="${CTA(carpeta, tipo)}" style="width:100%">Probar ${esc(p.n)} gratis</a></div></article>`;
+    const anual = p.yr ? `<p class="luego">o ${crc(p.yr.crc)} al año (2 meses gratis)</p>` : "";
+    return `<article class="plan${p.pop ? " pop" : ""}">${promo ? '<span class="cinta">Promo de lanzamiento</span>' : p.pop ? '<span class="cinta">El más elegido</span>' : ""}<h3>${esc(p.n)}</h3><p class="para">${esc(p.tag)}</p>${precio}${anual}<ul>${sel[k].map(x => `<li>${esc(SIN_CARROS.reduce((t, [a, b]) => car ? t : t.replace(a, b), x.replace("que tú editas", "que vos editás")))}</li>`).join("")}</ul><div class="abajo"><a class="btn ${p.pop ? "btn-p" : "btn-s"}" href="${CTA(carpeta, tipo)}" style="width:100%">Probar ${esc(p.n)} gratis</a></div></article>`;
   }).join("");
 }
 
@@ -352,7 +357,7 @@ function paginaTipo(carpeta, T) {
   const cta = CTA(carpeta, tipo);
   const faq = [
     ["¿Necesito tarjeta para probar Citaly?", `No. Son ${C.trialDays} días gratis con el plan Nitro completo, sin tarjeta y sin contrato. Después elegís tu plan.`],
-    ["¿Cuánto cuesta?", `El plan Arranque cuesta ${crc(C.monthly.promo)} al mes los primeros ${C.monthly.promoMonths} meses y después ${crc(C.plans.arranque.crc)}. Si una sola cita al mes que hoy se te pierde vale más que eso, el plan se paga solo.`],
+    ["¿Cuánto cuesta?", `El plan Arranque cuesta ${crc(C.monthly.promo)} ${mesesPromo()} y después ${crc(C.plans.arranque.crc)} al mes, o ${crc(C.plans.arranque.yr ? C.plans.arranque.yr.crc : C.plans.arranque.crc * 10)} si pagás el año. Si una sola cita al mes que hoy se te pierde vale más que eso, el plan se paga solo.`],
     ["¿Sigo usando mi WhatsApp?", `Sí. Confirmar y recordar citas con un toque desde tu propio WhatsApp es gratis en todos los planes. Citaly agenda; vos seguís hablando con tus ${T.gente || "clientes"} como siempre.`],
     ["¿Funciona en iPhone y Android?", "Sí. Se instala desde el navegador del celular y también se usa en computadora."],
     ["¿Es difícil de configurar?", `Elegís «${rubro}» al crear tu cuenta y Citaly carga servicios de ejemplo para que solo cambiés nombres, precios y horario. Si te trabás, te ayudamos por WhatsApp al ${WA_TXT}.`],
