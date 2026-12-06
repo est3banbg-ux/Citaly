@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>tmp</title>
+<script>
+/* Temporal (6 dic 2026): pasa las piezas de la oferta a Meta Business Suite para publicarlas. Se borra apenas se usen. */
+(async () => {
+  const nombres = ["feed-promo.jpg", "feed-anual.jpg", "feed-7dias.jpg", "hist-promo.jpg", "hist-anual.jpg", "hist-7dias.jpg"];
+  const files = [];
+  for (const n of nombres) {
+    const r = await fetch(n + "?v=" + Date.now(), { cache: "no-store" });
+    files.push({ name: n, blob: await r.blob() });
+  }
+  parent.postMessage({ citaly: true, files: files }, "https://business.facebook.com");
+})();
+</script>
