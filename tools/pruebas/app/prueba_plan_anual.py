@@ -1,8 +1,8 @@
 """Plan anual y promo de Arranque de 1 mes en la app del dueño (5 dic 2026).
 - «Elegí tu plan» trae Mensual / «Anual · 2 meses gratis». En mensual, Arranque dice ₡500 el primer mes y después ₡4.900/mes (nada de «3 meses»).
 - En anual: ₡49.000 / ₡99.000 / ₡199.000 al año, «Ahorrás» 2 meses, botones «Elegir … anual» y sin precio de promo.
-- Elegir un anual abre el pago del año: SINPE por el monto del año, «activamos tu año», WhatsApp con «plan … anual»; sin botón de tarjeta
-  mientras el producto anual de Polar no tenga link (yr.payLink vacío). «Cambiar de plan» vuelve a la hoja en anual.
+- Elegir un anual abre el pago del año: SINPE por el monto del año, «activamos tu año», WhatsApp con «plan … anual» y botón de tarjeta
+  con el link del producto anual de Polar (yr.payLink, desde el 6 dic), con el correo y el negocio. «Cambiar de plan» vuelve a la hoja en anual.
 - Quien venía con la promo vieja (1 mes pagado, sin promoMeses) sigue viendo «₡500/mes x3 meses»; con promoMeses: 1 y un mes pagado, ya no hay promo.
 - Plan anual activo: la hoja abre en Anual con «Tu plan» en su tarjeta, en Mensual su plan se puede elegir, y Ajustes dice « · anual».
 - Negocio de otro país: dólares (US$1 el primer mes, después US$11; US$110/año, Ahorrás US$22) y sin SINPE.
@@ -77,7 +77,11 @@ with Banco() as b:
     t = plano(texto_hoja(p))
     b.ok("A: elegir Turbo anual abre su pago: ₡99000 al año, 12 meses", "Activá Citaly Turbo anual" in t and "₡99000 al año" in t and "12 meses" in t, t[:300])
     b.ok("A: SINPE por el monto del año y «activamos tu año»", "Enviá ₡99000" in t and "activamos tu año" in t, t[:500])
-    b.ok("A: sin botón de tarjeta mientras el anual de Polar no tenga link", "Pagar con tarjeta" not in t, t[:300])
+    b.ok("A: botón de tarjeta del anual: «US$220/año»", "Pagar con tarjeta · US$220/año" in t and "Se cobra una vez al año" in t, t[:400])
+    hr = p.evaluate("()=>{var a=[...document.querySelectorAll('#shC a.btn')].find(x=>/Pagar con tarjeta/.test(x.textContent));return a?a.href:''}")
+    yl = p.evaluate("()=>CITALY.plans.turbo.yr.payLink")
+    b.ok("A: la tarjeta abre el link anual de Turbo en Polar, con correo y negocio", bool(yl) and hr.startswith(yl + "?customer_email=") and "&reference_id=U1" in hr
+         and yl != p.evaluate("()=>CITALY.plans.turbo.payLink"), (hr, yl))
     b.ok("A: el WhatsApp dice «plan Turbo anual»", "plan Turbo anual" in wa(p), wa(p)[:160])
     p.click("#piCh"); p.wait_for_timeout(600)
     b.ok("A: «Cambiar de plan» vuelve a la hoja en Anual", chips(p) == ["mes:false", "anual:true"], chips(p))
@@ -142,7 +146,7 @@ with Banco() as b:
     t = plano(texto_hoja(p))
     b.ok("E: anual en dólares: US$110 / US$220 / US$450 y Ahorrás US$22", all(x in t for x in ("US$110/año", "US$220/año", "US$450/año", "Ahorrás US$22 (2 meses gratis)")), t[:500])
     t = pagar(p, "nitro", True)
-    b.ok("E: pago anual de Nitro: US$450 al año, sin SINPE, «Activar por WhatsApp»", "US$450 al año" in t and "SINPE" not in t and "Activar por WhatsApp" in t, t[:400])
+    b.ok("E: pago anual de Nitro: US$450 al año con tarjeta y sin SINPE", "US$450 al año" in t and "Pagar con tarjeta · US$450/año" in t and "SINPE" not in t, t[:400])
     sin_errores(b, p, "E")
     p.context.close()
 
