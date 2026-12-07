@@ -26,7 +26,7 @@ CONF = {
                     zones=[{"n": "Alajuela centro", "fee": 0}, {"n": "Heredia", "fee": 2000}, {"n": "San José", "fee": 3000}, {"n": "Grecia", "fee": 4000}],
                     services=[("Lavado sencillo", 6000, 45, 1), ("Lavado completo", 10000, 75, 1), ("Encerado", 15000, 90, 0), ("Lavado de motor", 8000, 45, 0),
                               ("Aspirado y tapicería", 18000, 120, 0), ("Pulido de focos", 18000, 60, 0)],
-                    peso=[3, 5, 2, 1, 1, 2], extras=[2, 3, 5], combo=.28, porDia=(3, 7), clientes=220, web=.45,
+                    peso=[3, 5, 2, 1, 1, 2], extras=[2, 3, 5], combo=.28, porDia=(3, 7), clientes=125, ritmos=[14, 21, 28, 28, 30], web=.45,
                     ins=[{"id": "i1", "n": "Shampoo para carro", "q": 1, "u": "galones", "min": 2}, {"id": "i2", "n": "Cera líquida", "q": 6, "u": "botellas", "min": 2},
                          {"id": "i3", "n": "Microfibras", "q": 3, "u": "paquetes", "min": 4}],
                     gastos=[("Alquiler del local", 180000, "Alquiler", 1), ("Luz y agua", 38000, "Servicios (luz, agua, internet)", 5), ("Anuncios en Facebook", 25000, "Publicidad", 10)],
@@ -35,16 +35,16 @@ CONF = {
                      quien=True, quienAt=1, pros=[{"k": 0, "n": "Josué", "sv": [], "days": []}, {"k": 1, "n": "Randall", "sv": [], "days": [2, 3, 4, 5, 6]},
                                                   {"k": 2, "n": "Kevin", "sv": [], "days": [0, 4, 5, 6]}], lanes=3,
                      services=[("Corte de cabello", 6000, 30, 0), ("Corte + barba", 9000, 45, 0), ("Barba", 4000, 20, 0), ("Corte de niño", 5000, 30, 0), ("Cejas", 2000, 15, 0)],
-                     peso=[6, 4, 2, 2, 1], extras=[2, 4], combo=.12, porDia=(10, 22), clientes=420, web=.55,
+                     peso=[6, 4, 2, 2, 1], extras=[2, 4], combo=.12, porDia=(10, 22), clientes=330, ritmos=[14, 21, 21, 28, 28], web=.55,
                      gastos=[("Alquiler del local", 250000, "Alquiler", 1), ("Luz, agua e internet", 45000, "Servicios (luz, agua, internet)", 5), ("Pago a barberos", 120000, "Salarios", 15),
                              ("Pago a barberos", 120000, "Salarios", 28)], material=("Navajas, ceras y talco", 22000)),
     "unas": dict(name="Uñas Bonitas Studio", type="unas", hours=_horas({1, 2, 3, 4, 5, 6}, "09:00", "18:00"), lanes=2,
                  services=[("Manicure", 7000, 45, 0), ("Pedicure", 9000, 60, 0), ("Acrílicas", 18000, 120, 0), ("Semipermanente", 10000, 60, 0), ("Relleno", 12000, 75, 0),
-                           ("Diseño por uña", 1000, 15, 0)], peso=[4, 3, 2, 3, 3, 1], extras=[1, 5], combo=.4, porDia=(4, 9), clientes=200, web=.5,
-                 gastos=[("Alquiler del local", 150000, "Alquiler", 1), ("Luz e internet", 30000, "Servicios (luz, agua, internet)", 5)], material=("Esmaltes, limas y acrílico", 26000)),
+                           ("Diseño por uña", 1000, 15, 0)], peso=[4, 3, 2, 3, 3, 1], extras=[1, 5], combo=.4, porDia=(4, 9), clientes=140, ritmos=[14, 21, 28, 28], web=.5,
+                 gastos=[("Alquiler del local", 120000, "Alquiler", 1), ("Luz e internet", 25000, "Servicios (luz, agua, internet)", 5)], material=("Esmaltes, limas y acrílico", 26000)),
     "taller": dict(name="Taller Calderón", type="taller", hours=_horas({1, 2, 3, 4, 5, 6}, "08:00", "17:00"), lanes=3,
                    services=[("Diagnóstico", 15000, 60, 0), ("Cambio de aceite", 25000, 60, 0), ("Revisión de frenos", 20000, 90, 0), ("Alineado y balanceo", 22000, 60, 0),
-                             ("Reparación general", 0, 180, 0), ("Carga de aire acondicionado", 0, 90, 0)], peso=[3, 4, 2, 2, 2, 1], extras=[0, 3], combo=.15, porDia=(3, 7), clientes=180, web=.3,
+                             ("Reparación general", 0, 180, 0), ("Carga de aire acondicionado", 0, 90, 0)], peso=[3, 4, 2, 2, 2, 1], extras=[0, 3], combo=.15, porDia=(3, 7), clientes=300, ritmos=[60, 75, 85, 85], web=.3,
                    gastos=[("Alquiler del taller", 300000, "Alquiler", 1), ("Luz y agua", 55000, "Servicios (luz, agua, internet)", 5), ("Ayudante", 200000, "Salarios", 30)],
                    material=("Repuestos y lubricantes", 60000)),
 }
@@ -75,10 +75,10 @@ def muestra(tipo, hoy=None, meses=5):
     gente = []
     for i in range(cf["clientes"]):
         nom = "%s %s" % (NOMBRES[i % len(NOMBRES)], APELLIDOS[(i * 7 + i // len(NOMBRES)) % len(APELLIDOS)])
-        ritmo = r.choice([14, 21, 30, 30, 45, 60, 90, 0, 0, 0, 0])  # 0 = vino (o viene) una sola vez
+        ritmo = 0 if r.random() < .08 else r.choice(cf["ritmos"])  # 0 = vino (o viene) una sola vez; los demás vuelven a su ritmo
         gente.append({"n": nom + (" " + APELLIDOS[(i * 3) % len(APELLIDOS)] if i >= len(NOMBRES) * 2 else ""), "tel": "8%07d" % (3000000 + i * 137), "ritmo": ritmo, "zona": r.randrange(len(cf.get("zones", [{}]) or [{}])),
                       "veh": r.choice([0, 0, 1, 2]), "pro": r.randrange(3), "how": r.choice(HOW)})
-    fijos = [g for g in gente if g["ritmo"] in (14, 21, 30)][:12]
+    fijos = [g for g in gente if g["ritmo"] in (14, 21, 28, 30)][:12]
     for g in fijos:
         biz["clis"].append({"id": "c" + g["tel"], "n": g["n"], "tel": g["tel"], "cada": 15 if g["ritmo"] == 14 else 22 if g["ritmo"] == 21 else 30,
                             "svc": svcs[0]["n"], "svcs": [svcs[0]["n"]], "prox": "", "ubic": "", "nota": "", "at": 1})
@@ -86,8 +86,9 @@ def muestra(tipo, hoy=None, meses=5):
     ini = hoy - datetime.timedelta(days=meses * 30)
     fin = hoy + datetime.timedelta(days=14)
     prox = {}  # cliente -> próxima fecha que le toca
-    for g in gente:
-        prox[g["n"]] = ini + datetime.timedelta(days=r.randrange(0, 120))
+    base = int(len(gente) * .45)  # casi la mitad ya eran clientes al empezar; los demás van llegando parejo mes a mes (clientes nuevos cada mes)
+    for i, g in enumerate(gente):
+        prox[g["n"]] = ini + datetime.timedelta(days=r.randrange(0, 30) if i < base else r.randrange(30, (hoy - ini).days + 10))
     n = 0
     visto = set()
     d = ini
@@ -98,14 +99,16 @@ def muestra(tipo, hoy=None, meses=5):
         if h["on"]:
             a, b = int(h["a"][:2]), int(h["b"][:2])
             crece = 0.75 + 0.35 * (d - ini).days / max(1, (fin - ini).days)  # el negocio crece un poco
+            if d.month == 12:
+                crece *= 1.15  # diciembre (aguinaldo) es temporada alta
             fuerte = 1.35 if wd in (5, 6) else 0.85 if wd in (2, 3) else 1
-            cuantos = max(1, int(r.randint(*cf["porDia"]) * crece * fuerte))
+            cuantos = max(1, round(sum(cf["porDia"]) / 2 * r.uniform(.88, 1.12) * crece * fuerte))  # parejo: un día normal se parece a otro
             if d > hoy:
                 cuantos = max(0, int(cuantos * (0.75 - 0.05 * (d - hoy).days)))
             ocup = {}
             for _ in range(cuantos):
-                cand = [g for g in gente if prox[g["n"]] <= d and (g["ritmo"] or g["n"] not in visto)]
-                g = r.choice(cand) if cand else r.choice([g for g in gente if g["ritmo"]])
+                cand = sorted([g for g in gente if prox[g["n"]] <= d and (g["ritmo"] or g["n"] not in visto)], key=lambda g: prox[g["n"]])
+                g = r.choice(cand[:3]) if cand else r.choice([g for g in gente if g["ritmo"] and g["n"] in visto] or [g for g in gente if g["ritmo"]])  # primero al que más le toca
                 visto.add(g["n"])
                 k = r.choices(range(len(svcs)), weights=cf["peso"])[0]
                 ls = [svcs[k]]
@@ -120,9 +123,11 @@ def muestra(tipo, hoy=None, meses=5):
                 pro = g["pro"] if cf.get("pros") else None
                 if pro is not None and cf["pros"][pro]["days"] and wd not in cf["pros"][pro]["days"]:
                     pro = 0
-                lane = pro if pro is not None else 0
+                lane = pro if pro is not None else r.randrange(cf.get("lanes", 1))  # sin «Elegir con quién»: cualquier cupo libre
                 hh = None
                 for _t in range(12):
+                    if pro is None:
+                        lane = r.randrange(cf.get("lanes", 1))
                     x = r.randrange(a * 2, b * 2 - max(1, dur // 30))
                     key = [(lane, x + i) for i in range(max(1, (dur + 29) // 30))]
                     if all(kk not in ocup for kk in key) and not (cf.get("brk") and 26 <= x < 28):
@@ -163,7 +168,7 @@ def muestra(tipo, hoy=None, meses=5):
                     j["wkAt"] = at
                 if r.random() < .8:
                     j["how"] = "Cliente que vuelve" if prox[g["n"]] > ini + datetime.timedelta(days=10) and r.random() < .5 else g["how"]
-                if d < hoy - datetime.timedelta(days=2) or (d < hoy and r.random() < .85):
+                if d < hoy - datetime.timedelta(days=2) or (d < hoy and r.random() < .95) or (d == hoy and hh < 20):  # hoy: lo de antes de las 10 ya se atendió
                     x = r.random()
                     j["st"] = "No vino" if x < .05 else "Cancelada" if x < .09 else "Lista"
                     if j["st"] == "Cancelada" and web and r.random() < .5:
@@ -196,7 +201,7 @@ def muestra(tipo, hoy=None, meses=5):
                         j["pays"] = [{"m": "SINPE", "a": j["total"], "at": j.get("doneAt", at)}]
                 datos["biz/U1/jobs/" + j["id"]] = j
                 if g["ritmo"]:
-                    prox[g["n"]] = d + datetime.timedelta(days=int(g["ritmo"] * r.uniform(.8, 1.3)))
+                    prox[g["n"]] = d + datetime.timedelta(days=int(g["ritmo"] * r.uniform(.85, 1.05)))
                 else:
                     prox[g["n"]] = d + datetime.timedelta(days=400)
         d += datetime.timedelta(days=1)
