@@ -231,6 +231,15 @@ const css = ESTILO + `
 @media(min-width:860px){.pega.dos{display:none}.trae.dos{grid-template-columns:1fr 1fr}.rubros-l{grid-template-columns:1fr 1fr;column-gap:64px}}
 `;
 
+// Vista previa del link (WhatsApp, Facebook, TikTok). El índice y los rubros que no son de carros tienen su propia imagen en
+// img/og/para[-carpeta].jpg (las dibuja tools/gen-para-og.py); las de carros siguen con og-citaly.png, que habla de carros.
+// El ?v= es el hash de la imagen: si se vuelve a dibujar, cambia solo y las redes sueltan la vieja.
+const ogDe = pathUrl => {
+  const carpeta = pathUrl.replace(/^\/para\/|\/$/g, ""), rel = `img/og/para${carpeta ? "-" + carpeta : ""}.jpg`, f = path.join(ROOT, rel);
+  if (!fs.existsSync(f)) return `<meta property="og:image" content="${ORIGIN}/img/og-citaly.png?v=20261206">`;
+  const v = crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0, 8);
+  return `<meta property="og:image" content="${ORIGIN}/${rel}?v=${v}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`;
+};
 const head = (t, desc, pathUrl, ld, conCarro, icono) => `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -242,7 +251,7 @@ const head = (t, desc, pathUrl, ld, conCarro, icono) => `<!DOCTYPE html>
 <link rel="canonical" href="${ORIGIN}${pathUrl}">
 <meta property="og:type" content="website"><meta property="og:locale" content="es_CR"><meta property="og:site_name" content="Citaly">
 <meta property="og:url" content="${ORIGIN}${pathUrl}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${ORIGIN}/img/og-citaly.png?v=20261206"><meta name="twitter:card" content="summary_large_image">
+${ogDe(pathUrl)}<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07060c">
 <link rel="icon" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -268,7 +277,7 @@ const nav = (carpeta, tipo) => `
 const dock = (carpeta, tipo) => `<div class="pega dos" id="pega"><a class="btn btn-p" href="${CTA(carpeta, tipo)}">Probar gratis ${C.trialDays} días</a><a class="btn btn-w" href="${WA}" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">WhatsApp</a></div>`;
 const foot = otros => `<footer class="pata"><div class="caja">
   <a class="logo" href="/" style="color:#fff;font-size:19px"><img src="/icon-192.png" alt="" width="24" height="24" style="width:24px;height:24px;border-radius:7px">citaly</a>
-  <nav aria-label="Pie de página"><a href="${WA}" target="_blank" rel="noopener">WhatsApp ${WA_TXT}</a><a href="https://www.tiktok.com/@citaly444" target="_blank" rel="noopener">TikTok</a><a href="/para/">Todos los tipos de negocio</a>${otros}<a href="/terminos.html">Términos</a><a href="/privacidad.html">Privacidad</a></nav>
+  <nav aria-label="Pie de página"><a href="${WA}" target="_blank" rel="noopener">WhatsApp ${WA_TXT}</a><a href="https://www.tiktok.com/@citaly444" target="_blank" rel="noopener">TikTok</a><a href="/para/">Todos los tipos de negocio</a>${otros}<a href="/blog/">Blog</a><a href="/herramientas/">Herramientas gratis</a><a href="/terminos.html">Términos</a><a href="/privacidad.html">Privacidad</a></nav>
   <span>Hecho en Costa Rica.</span>
 </div></footer>`;
 // CITALY_RAIZ: /para/<rubro>/ vive en una subcarpeta, así que los íconos grabados de la demo (img/ic/mini/…) se piden desde la raíz.
@@ -498,7 +507,7 @@ function paginaIndice() {
 <section class="portada osc sola">
   <div class="texto">
     <h1 class="largo"><span class="sube">Un sistema de citas hecho para tu tipo de negocio</span></h1>
-    <p class="bajada sube d1">Elegís tu rubro y Citaly te arma la página de reservas, la agenda y los servicios de ejemplo. ${C.trialDays} días gratis, sin tarjeta.</p>
+    <p class="bajada sube d1">Elegís tu rubro y Citaly te arma la página de reservas, la agenda y los servicios de ejemplo. ${C.trialDays} días gratis, sin tarjeta. Después, desde ${crc(C.plans.arranque.crc)} al mes, sin contrato.</p>
     <div class="hacer sube d2"><a class="btn btn-p" href="${CTA("inicio")}">Crear mi cuenta gratis</a></div>
   </div>
 </section>

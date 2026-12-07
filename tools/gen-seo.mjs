@@ -13,7 +13,7 @@ import vm from "node:vm";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const ORIGIN = "https://citalyapp.com";
-const RESERVED = new Set(["app","admin","r","w","demo","www","api","citaly","ayuda","precios","login","privacidad","terminos","img","docs","eliminar-datos","webhook","404","tools","para","descargar","android"]);
+const RESERVED = new Set(["app","admin","r","w","demo","www","api","citaly","ayuda","precios","login","privacidad","terminos","img","docs","eliminar-datos","webhook","404","tools","para","descargar","android","blog","herramientas"]);
 const MANIFEST = path.join(ROOT, "tools", "seo-slugs.json");
 const LASTMOD = path.join(ROOT, "tools", "seo-lastmod.json");
 const NOINDEX = path.join(ROOT, "tools", "seo-noindex.json");

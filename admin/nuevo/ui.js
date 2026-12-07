@@ -16,7 +16,7 @@ function has(o,k){return o!=null&&Object.prototype.hasOwnProperty.call(o,k)}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var FOT=ls(K.fot,{});if(!FOT||typeof FOT!=="object")FOT={};
 /* Links que el clásico no reservaba y ya son páginas del sitio (las reglas de Firestore reservan los mismos). */
-["para","descargar","android","tools"].forEach(function(x){if(RESERVED.indexOf(x)<0)RESERVED.push(x)});
+["para","descargar","android","tools","blog","herramientas"].forEach(function(x){if(RESERVED.indexOf(x)<0)RESERVED.push(x)});
 
 /* ---------- utilidades ---------- */
 function tms(x){return x&&x.toMillis?x.toMillis():(+x||0)}
