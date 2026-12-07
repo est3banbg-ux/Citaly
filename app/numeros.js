@@ -43,6 +43,9 @@ function W(n){return up(w(n))}
 function at(n){return R().at[n===1?0:1]}
 function cl(n){return R().cli[n===1?0:1]}
 function nw(n){return n+" "+w(n)}
+/* femenino o masculino de la palabra del rubro («las citas», «los cortes», «los trabajos») */
+function fem(){return R().at[0].slice(-1)==="a"}
+function gx(f,m){return fem()?f:m}
 function up(s){s=String(s||"");return s.charAt(0).toUpperCase()+s.slice(1)}
 
 /* ---------- números y fechas a prueba de datos viejos ---------- */
@@ -63,6 +66,9 @@ function days(a,b){return Math.round((pd(b).getTime()-pd(a).getTime())/DAY)}
 function med(L){if(!L.length)return 0;L=L.slice().sort(function(a,b){return a-b});var m=L.length>>1;return L.length%2?L[m]:(L[m-1]+L[m])/2}
 function cliK(j){return telN(j.tel)||("n:"+String(j.cli||"").toLowerCase().trim())}
 function startMs(j){var p=String(j.date).split("-"),t=tmx(j.time,0);return new Date(+p[0],+p[1]-1,+p[2],Math.floor(t/60),t%60).getTime()}
+/* líneas e ítems de la cita a prueba de datos viejos (sin arreglo, con huecos) */
+function lns(j){return Array.isArray(j&&j.lines)?j.lines.filter(function(l){return l&&typeof l==="object"}):[]}
+function its(j){return Array.isArray(j&&j.items)?j.items.filter(function(x){return typeof x==="string"&&x}):[]}
 function okAt(j){var a=+j.at;return a>AT0&&a<Date.now()+DAY?a:0}
 /* nombre del servicio sin la etiqueta de a quién se le hizo («Baño · Rocky» → «Baño»), igual que «Servicios más vendidos» */
 function svcName(n,SV){var k=String(n||""),ix;while(!SV[k]&&(ix=k.lastIndexOf(" · "))>0)k=k.slice(0,ix).trim();return k}
@@ -137,13 +143,14 @@ function rubDias(){var re=((C.tpl||{})[B.type]||{}).re||{},L=Object.keys(re).map
 /* cada cuánto vuelve: el del cliente fijo; si no, el de su último servicio (Servicios → «Avisarme cuando toque volver»);
    si no, su propio ritmo (3 visitas o más); si no, el del rubro (cfg.js tpl.re, o la tabla de arriba) */
 function ciclo(x,SV){if(x.d&&+x.d.cada>0)return +x.d.cada;var ds=doneDates(x),lj=x.jobs.filter(function(j){return j.st==="Lista"&&j.date===x.lastDone})[0];
-  if(lj){var r=0;(lj.lines||[]).map(function(l){return l.n}).concat(lj.items||[]).forEach(function(n){var s=SV[svcName(n,SV)];if(s&&+s.re>0&&(!r||+s.re<r))r=+s.re});if(r)return Math.round(r*30.4)}
+  if(lj){var r=0;lns(lj).map(function(l){return l.n}).concat(its(lj)).forEach(function(n){var s=SV[svcName(n,SV)];if(s&&+s.re>0&&(!r||+s.re<r))r=+s.re});if(r)return Math.round(r*30.4)}
   if(ds.length>=3){var g=[];for(var i=1;i<ds.length;i++){var d=days(ds[i-1],ds[i]);if(d>0)g.push(d)}if(g.length)return Math.max(7,Math.round(med(g)))}
   return rubDias()}
 function ticketDe(x,tk){return x.n?x.spent/x.n:tk}
 function cartera(A,c){var o={dia:[],toca:[],riesgo:[],perd:[],valor:0,n:0},SV=SVmap(),sp=0,nv=0;A.forEach(function(x){if(x.n>0){sp+=x.spent;nv+=x.n}});var tk=nv?sp/nv:0;
   A.forEach(function(x){if(!(x.n>=1)||!okD(x.lastDone))return;var cy=ciclo(x,SV),since=days(x.lastDone,c.t),b,over;
-    if(x.next)b="dia";else if(x.d&&+x.d.cada>0&&x.rdue!=null){over=x.rdue;b=over<0?"dia":over<cy?"toca":since>Math.max(365,3*cy)?"perd":"riesgo"}
+    if(x.next)b="dia";else if(x.d&&+x.d.cada>0&&x.rdue==null)b="dia"; /* cliente fijo al que todavía no le toca (p. ej. se le corrió la fecha): igual que en Clientes y la Agenda */
+    else if(x.d&&+x.d.cada>0){over=x.rdue;b=over<0?"dia":over<cy?"toca":since>Math.max(365,3*cy)?"perd":"riesgo"}
     else{over=since-cy;b=since<cy?"dia":since<2*cy?"toca":since<=Math.max(365,3*cy)?"riesgo":"perd"}
     o[b].push({c:x,over:over||0,since:since,cy:cy,tk:ticketDe(x,tk)});o.n++});
   o.toca.concat(o.riesgo).forEach(function(r){o.valor+=r.tk});return o}
@@ -190,7 +197,7 @@ function rRes(c){var A=cliAll(),H=c.cur?hist(c):{ok:false,avg:[0,0,0,0,0,0,0],n:
   /* ---- cifras clave con la comparación pareja ---- */
   var cu=full,pv=null,ttl,note;
   if(c.cur){var dd=+c.t.slice(8),pe=Math.min(dd,c.plast);cu=sums(c.pre,c.d1,c.t);pv=sums(c.ppre,c.ppre+"-01",c.ppre+"-"+pad(pe));cu.nc=newC(A,c.d1,c.t);pv.nc=newC(A,c.ppre+"-01",c.ppre+"-"+pad(pe));
-    ttl=dd===1?"Hoy, contra el 1 de "+MN[c.pm]:"Del 1 al "+dd+", contra "+MN[c.pm];note=dd===1?"El ▲▼ compara hoy con el 1 de "+MN[c.pm]+".":"El ▲▼ compara del 1 al "+dd+" con los mismos días de "+MN[c.pm]+"."}
+    ttl=dd===1?"Hoy, contra el 1 de "+MN[c.pm]:"Del 1 al "+dd+", contra "+MN[c.pm];note=dd===1?"El ▲▼ compara hoy con el 1 de "+MN[c.pm]+".":dd>c.plast?"El ▲▼ compara del 1 al "+dd+" con todo "+MN[c.pm]+".":"El ▲▼ compara del 1 al "+dd+" con los mismos días de "+MN[c.pm]+"."}
   else if(c.past){pv=sums(c.ppre,c.ppre+"-01",c.ppre+"-"+pad(c.plast));cu.nc=newC(A,c.d1,c.dN);pv.nc=newC(A,c.ppre+"-01",c.ppre+"-"+pad(c.plast));ttl=up(c.mes)+", contra "+MN[c.pm];note="El ▲▼ compara todo "+c.mes+" con todo "+MN[c.pm]+"."}
   else{ttl=up(c.mes)+": lo agendado";note="Mes que viene: todavía no hay nada que comparar."}
   var M=inMon(c.pre),nov=0,fut=0;M.forEach(function(j){if(j.st==="No vino")nov++;else if(j.st==="Confirmada"||j.st==="Por confirmar")fut+=tot(j)});
@@ -244,7 +251,7 @@ function mini(c,A,cr){var o=[],d1=c.cur?c.t:c.dN;
 function rAge(c){var h="",d1=c.cur?c.t:c.dN,per=c.cur?(+c.t.slice(8)===1?"hoy":"del 1 al "+(+c.t.slice(8))):"en "+c.mes,g=sums(c.pre,c.d1,c.dN);
   if(!hoursOk())h+=card("llena","Qué tan llena está tu agenda","",vacio("Poné tu horario y te digo qué tan llena está tu agenda.")+'<div class="nbtn">'+btn("hor","Poner horario",1)+'</div>',{main:1});
   else{var o=occ(c.d1,d1),lb=c.past?null:libres(c),rate=g.mins?g.inc/(g.mins/60):0,k=team()?team().length:capOf(c.t);
-    var b=o.open?'<p class="nbig">'+P(pc(o.booked,o.open))+'</p><p class="nsub">'+up(per)+' abriste '+hrs(o.open)+(k>1?" (sumando "+k+" a la vez)":"")+' y vendiste '+hrs(o.booked)+'.</p>'+bar(pc(o.booked,o.open))
+    var b=o.open?'<p class="nbig">'+P(pc(o.booked,o.open))+'</p><p class="nsub">'+up(per)+(c.fut?' tenés '+hrs(o.open)+' abiertas'+(k>1?" (sumando "+k+" a la vez)":"")+' y '+hrs(o.booked)+' ya agendadas.':' abriste '+hrs(o.open)+(k>1?" (sumando "+k+" a la vez)":"")+' y vendiste '+hrs(o.booked)+'.')+'</p>'+bar(pc(o.booked,o.open))
       :vacio(c.fut?"Todavía no hay "+w(2)+" en "+c.mes+".":"No abriste días en este mes según tu horario.");
     b+='<div class="ng2">'+(lb?tile("Horas libres",hrs(lb.free),"en los próximos 7 días"):tile(W(2)+" "+at(2),g.cnt,"en "+c.mes))+tile("Plata por hora",rate?crc(rate):"—",rate?"trabajada":"marcá "+w(2)+" como "+at(2))+'</div>';
     if(lb&&lb.free>=60&&rate)b+=tip("Esas "+hrs(lb.free)+" libres son unos "+aprox(lb.free/60*rate)+" si las llenás a tu ritmo.")+'<div class="nbtn">'+btn("share","Compartir link",1)+'</div>';
@@ -252,7 +259,7 @@ function rAge(c){var h="",d1=c.cur?c.t:c.dN,per=c.cur?(+c.t.slice(8)===1?"hoy":"
   /* próximos 7 días */
   if(!c.past){var D=[],tv=0,mxv=1;for(var i=0;i<7;i++){var s=addD(c.t,i),L=onDay(s).filter(function(j){return active(j)&&j.st!=="Lista"}),v=L.reduce(function(a,j){return a+tot(j)},0);tv+=v;if(v>mxv)mxv=v;D.push({s:s,n:L.length,v:v,cerr:hoursOk()&&!win(s)})}
     var va=D.filter(function(x){return !x.n&&!x.cerr}).map(function(x){return x.s===c.t?"hoy":x.s===addD(c.t,1)?"mañana":"el "+DN[pd(x.s).getDay()]+" "+(+x.s.slice(8))});
-    h+=card("prox","Próximos 7 días",crc(tv),'<div class="ng2 n1">'+tile("Plata ya agendada",crc(tv),D.reduce(function(a,x){return a+x.n},0)+" "+w(2)+" por atender")+'</div>'
+    h+=card("prox","Próximos 7 días",crc(tv),'<div class="ng2 n1">'+tile("Plata ya agendada",crc(tv),nw(D.reduce(function(a,x){return a+x.n},0))+" por atender")+'</div>'
       +'<div class="nds">'+D.map(function(x){var lb2=x.s===c.t?"Hoy":x.s===addD(c.t,1)?"Mañana":up(DS[pd(x.s).getDay()])+" "+(+x.s.slice(8));return '<div class="nd7"><span>'+lb2+'</span>'+(x.cerr?'<em>Cerrado</em>':x.n?'<span class="ntr"><i style="width:'+Math.max(4,Math.round(x.v/mxv*100))+'%"></i></span><b>'+crc(x.v)+'</b>':'<em class="wn">Sin '+w(2)+'</em>')+'</div>'}).join("")+'</div>'
       +(va.length?tip(up(list(va))+" todavía no "+(va.length>1?"tienen":"tiene")+" "+w(2)+"."):""))}
   h+=calor(c)+comoReservan(c);
@@ -265,10 +272,10 @@ function calor(c){if(!hoursOk())return "";var a0=addD(c.t,-91),F=ix().first;if(!
   for(var s=a0>F?a0:F;s<c.t;s=addD(s,1)){var wv=win(s),wd=(pd(s).getDay()+6)%7,cp=capOf(s),di=0;onDay(s).forEach(function(j){if(j.st==="Lista")di+=tot(j)});if(wv||di){inc[wd]+=di;cnt[wd]++}
     if(!wv||!cp)continue;var L=onDay(s).filter(active);n+=L.length;
     bands.forEach(function(b0,bi){var a=Math.max(b0,wv.a),b=Math.min(b0+st,wv.b);if(b<=a)return;var om=span(a,b)*cp;if(!om)return;var bk=0;L.forEach(function(j){bk+=jIn(j,a,b)});O[wd][bi]+=om;K[wd][bi]+=Math.min(bk,om)})}
-  if(n<15)return card("calor","Cuándo se llena","",vacio("Con unas 15 "+w(2)+" más te muestro qué días y horas se llenan."));
+  if(n<15)return card("calor","Cuándo se llena","",vacio("Con "+gx("unas","unos")+" 15 "+w(2)+" más te muestro qué días y horas se llenan."));
   var best=null,worst=null,DD=["lunes","martes","miércoles","jueves","viernes","sábado","domingo"],cells="";
-  function fr(b0){return "de "+fh(hm(b0)).replace(/ (am|pm)$/,"")+" a "+fh(hm(b0+st))}
-  bands.forEach(function(b0,bi){cells+='<span class="nhh">'+fh(hm(b0))+'</span>';for(var q=0;q<7;q++){var o=O[q][bi],r=o?K[q][bi]/o:-1,lv=r<0?"x":r<.15?0:r<.35?1:r<.6?2:r<.85?3:4;
+  function fr(b0){return "de "+fh(hm(b0%1440)).replace(/ (am|pm)$/,"")+" a "+fh(hm((b0+st)%1440))}
+  bands.forEach(function(b0,bi){cells+='<span class="nhh">'+fh(hm(b0%1440))+'</span>';for(var q=0;q<7;q++){var o=O[q][bi],r=o?K[q][bi]/o:-1,lv=r<0?"x":r<.15?0:r<.35?1:r<.6?2:r<.85?3:4;
     if(r>=0&&o>=120){if(!best||r>best.r)best={r:r,q:q,b:b0};if(!worst||r<worst.r)worst={r:r,q:q,b:b0}}
     cells+='<i class="nhc l'+lv+'"'+(r>=0?' title="'+up(DD[q])+" "+fr(b0)+": "+P(Math.round(r*100))+'"':"")+'></i>'}});
   var txt=best?(best.r>=.7?up(DD[best.q])+" "+fr(best.b)+" se llena casi siempre ("+P(Math.round(best.r*100))+").":"Lo más lleno: "+DD[best.q]+" "+fr(best.b)+" ("+P(Math.round(best.r*100))+")."):"";
@@ -300,7 +307,7 @@ function rCli(c){var A=cliAll(),h="",vis=[],gaps=[],sp=0,act=0,y1=addD(c.t,-365)
     +tile("Activos",act,"vinieron en el último año")+tile("Nuevos en "+c.mes,nc,cnt?"de "+nw(cnt)+" "+at(cnt):"")+'</div>',{main:1});
   /* estado de la cartera */
   var cr=cartera(A,c);if(cr.n){var nn=cr.n,rw=[["dia","Al día","vinieron hace poco o tienen "+w(1)],["toca","Les toca "+R().toca,"ya pasó su tiempo"],["riesgo","En riesgo","el doble de su tiempo"],["perd","Perdidos","más de un año"]];
-    h+=card("cartera","Cómo están tus "+cl(2),(cr.toca.length+cr.riesgo.length)+" por volver",'<p class="nsub">'+nn+" "+cl(nn)+" con al menos una visita."+'</p>'+'<div class="ncb4 big" role="img" aria-label="'+esc(rw.map(function(r){return cr[r[0]].length+" "+r[1].toLowerCase()}).join(", "))+'"><i class="c1" style="width:'+pc(cr.dia.length,nn)+'%"></i><i class="c2" style="width:'+pc(cr.toca.length,nn)+'%"></i><i class="c3" style="width:'+pc(cr.riesgo.length,nn)+'%"></i><i class="c4" style="width:'+pc(cr.perd.length,nn)+'%"></i></div>'
+    h+=card("cartera","Cómo están tus "+cl(2),(cr.toca.length+cr.riesgo.length)+" por volver",'<p class="nsub">'+nn+" "+cl(nn)+" con al menos una visita"+(nn>1?", fijos o no":"")+"."+'</p>'+'<div class="ncb4 big" role="img" aria-label="'+esc(rw.map(function(r){return cr[r[0]].length+" "+r[1].toLowerCase()}).join(", "))+'"><i class="c1" style="width:'+pc(cr.dia.length,nn)+'%"></i><i class="c2" style="width:'+pc(cr.toca.length,nn)+'%"></i><i class="c3" style="width:'+pc(cr.riesgo.length,nn)+'%"></i><i class="c4" style="width:'+pc(cr.perd.length,nn)+'%"></i></div>'
       +'<div class="nlst">'+rw.map(function(r,i){return '<div class="nli"><i class="ndot c'+(i+1)+'"></i><span><b>'+r[1]+'</b><small>'+r[2]+'</small></span><b>'+cr[r[0]].length+'</b></div>'}).join("")+'</div>'
       +(cr.toca.length+cr.riesgo.length?tip("Los "+(cr.toca.length+cr.riesgo.length)+" que ya les toca suman unos "+aprox(cr.valor)+" si vuelven.")+'<div class="nbtn">'+btn("cartera","Escribirles por WhatsApp")+'</div>':""))}
   /* nuevos contra los que vuelven, 6 meses */
@@ -314,7 +321,7 @@ function rCli(c){var A=cliAll(),h="",vis=[],gaps=[],sp=0,act=0,y1=addD(c.t,-365)
   var top=vis.slice().sort(function(a,b){return b.spent-a.spent}).slice(0,5);if(top.length>=2){var kk=Math.max(1,Math.ceil(vis.length*.2)),ts=vis.slice().sort(function(a,b){return b.spent-a.spent}).slice(0,kk).reduce(function(a,x){return a+x.spent},0);
     h+=card("mejores","Tus mejores "+cl(2),"",(vis.length>=5&&sp?'<p class="nsub">El 20 % de tus '+cl(2)+' te deja el '+P(pc(ts,sp))+' de la plata.</p>':"")+'<div class="nlst">'+top.map(function(x,i){var since=okD(x.lastDone)?days(x.lastDone,c.t):0;return '<button type="button" class="nli nlb" data-cli="'+i+'"><span><b>'+esc(x.cli||"Sin nombre")+'</b><small>'+x.n+(x.n===1?" visita":" visitas")+' · la última '+ago(since)+'</small></span><b>'+crc(x.spent)+'</b></button>'}).join("")+'</div>');NUM._top=top}
   /* clientes fijos */
-  var fj=A.filter(isFijo);if(fj.length){var gr={},SV=SVmap(),tkG=sp&&vis.length?sp/vis.reduce(function(a,x){return a+x.n},0):0,mes=0,tarde=0;
+  var fj=A.filter(isFijo);if(fj.length){var gr=Object.create(null),SV=SVmap(),tkG=sp&&vis.length?sp/vis.reduce(function(a,x){return a+x.n},0):0,mes=0,tarde=0;
     fj.forEach(function(x){var k2=cadaTxt(x.d.cada);gr[k2]=(gr[k2]||0)+1;var s=SV[String(x.d.svc||"").split(" + ")[0]],tk=x.n?x.spent/x.n:(s?n0(s.p):tkG);mes+=tk*30/Math.max(1,+x.d.cada);if(x.rdue!=null&&x.rdue>0)tarde++});
     h+=card("fijos",up(cl(2))+" fijos",fj.length,(mes>0?'<p class="nsub">'+fj.length+' '+cl(fj.length)+' fijos te aseguran unos <b>'+aprox(mes)+'</b> al mes.</p>':"")+'<div class="nlst">'+Object.keys(gr).map(function(k3){return '<div class="nli"><span><b>'+esc(k3)+'</b></span><b>'+gr[k3]+'</b></div>'}).join("")+'</div>'
       +(tarde?tip(tarde+(tarde===1?" fijo ya pasó su fecha.":" fijos ya pasaron su fecha.")):"")+'<div class="nbtn">'+btn("fijos","Ver "+cl(2)+" fijos",1)+'</div>')}
@@ -345,7 +352,7 @@ function adelanto(c){var L=pasadas(c),con=[],sin=[];L.forEach(function(j){var a=
   if(con.length<3||sin.length<3)return "";var f=function(A){return A.filter(function(j){return j.st==="No vino"}).length},fc=f(con),fs=f(sin);
   return card("dep","Adelanto por SINPE",fc+" faltas",'<p class="nsub">Citas con un pago antes de la hora, últimos 3 meses.</p><div class="ng2">'+tile("Con adelanto",fc+" "+(fc===1?"falta":"faltas"),"de "+con.length+" "+w(con.length))+tile("Sin adelanto",fs+" "+(fs===1?"falta":"faltas"),"de "+sin.length+" "+w(sin.length))+'</div>'
     +(pc(fc,con.length)<pc(fs,sin.length)?tip("Quien deja adelanto, llega más. Pedilo en los servicios más caros."):""))}
-function fillSrcs(c){var S={},sn=0;inMon(c.pre).filter(active).forEach(function(j){if(!j.how)return;S[j.how]=(S[j.how]||0)+1;sn++});var sk=Object.keys(S).sort(function(a,b){return S[b]-S[a]});
+function fillSrcs(c){var S=Object.create(null),sn=0;inMon(c.pre).filter(active).forEach(function(j){if(!j.how)return;S[j.how]=(S[j.how]||0)+1;sn++});var sk=Object.keys(S).sort(function(a,b){return S[b]-S[a]});
   $("srcs").innerHTML=sk.length?sk.map(function(k){var p=Math.round(S[k]/sn*100);return '<div class="src"><div class="between"><span>'+esc(k)+'</span><b>'+S[k]+' · '+p+'%</b></div><div class="sb"><i style="width:'+p+'%"></i></div></div>'}).join(""):'<p class="mute small" style="margin:0">Cuando anotes "¿Cómo nos conoció?" en las '+w(2)+', aquí ves qué te trae más '+cl(2)+'.</p>';
   $("srcsF").textContent=sk.length?sk[0]:"";var hw=sinComo(c);$("srcsX").innerHTML=c.cur&&hw.L.length?'<div class="nbtn">'+btn("hoy-como","Completar "+nw(hw.L.length)+" sin dato",1)+'</div>':""}
 
@@ -353,31 +360,31 @@ function fillSrcs(c){var S={},sn=0;inMon(c.pre).filter(active).forEach(function(
 function porHora(){return (B.services||[]).filter(function(s){return s&&n0(s.p)>0&&n0(s.d)>0}).map(function(s){return {n:String(s.n||""),p:n0(s.p),d:n0(s.d),r:n0(s.p)/(n0(s.d)/60)}}).sort(function(a,b){return b.r-a.r})}
 function rGan(c){function K(){return Array.prototype.slice.call(arguments)}var M=inMon(c.pre),done=M.filter(function(j){return j.st==="Lista"}),SV=SVmap(),cards={},g=sums(c.pre,c.d1,c.dN),r=R();
   /* qué servicio deja más por hora: precio entre duración (los insumos no tienen costo guardado: no se restan) */
-  var S=porHora(),T=Object.create(null);done.forEach(function(j){(j.lines||[]).forEach(function(l){var k=svcName(l.n,SV);T[k]=(T[k]||0)+1})});var ms=Object.keys(T).sort(function(a,b){return T[b]-T[a]})[0];
+  var S=porHora(),T=Object.create(null);done.forEach(function(j){lns(j).forEach(function(l){var k=svcName(l.n,SV);T[k]=(T[k]||0)+1})});var ms=Object.keys(T).sort(function(a,b){return T[b]-T[a]})[0];
   if(S.length){var b=S.slice(0,pcW()?5:3).map(function(x,i){return row(esc(x.n),crc(x.r),"Cobrás "+crc(x.p)+" · "+durTxt(x.d),x.r/S[0].r*100,i?"sf":"")}).join("");
     if(ms&&SV[ms]&&ms!==S[0].n&&S.some(function(x){return x.n===ms})){var rr=S[0].r/S.filter(function(x){return x.n===ms})[0].r;b+=tip("Lo más vendido es "+esc(ms)+", pero "+esc(S[0].n)+" deja "+(rr>=1.8?"el doble":"más")+" por hora.")}
     cards.hora=K("hora","Qué deja más por hora",crc(S[0].r),'<p class="nsub">Precio entre el tiempo que te toma.</p>'+b)}
   else cards.hora=K("hora","Qué deja más por hora","",vacio("Poné precio y duración a tus servicios y te digo cuál deja más por hora.")+'<div class="nbtn">'+btn("svc","Ver servicios",1)+'</div>');
   /* punto de equilibrio: gastos fijos del mes (alquiler, luz/agua/internet, salarios, publicidad) */
   var ga=gastos(c.pre),mg=g.cnt?(g.inc-ga.vari)/g.cnt:0;
-  if(!ga.fijos)cards.eq=K("eq","Punto de equilibrio","",vacio("Anotá tus gastos fijos (alquiler, luz, salarios, publicidad) y te digo cuántas "+w(2)+" los cubren.")+'<div class="nbtn">'+btn("fijo","+ Anotar gasto fijo",1)+'</div>');
-  else if(!g.cnt)cards.eq=K("eq","Punto de equilibrio",crc(ga.fijos),'<div class="ng2">'+tile("Gastos fijos del mes",crc(ga.fijos),"")+'</div>'+vacio("Cuando marques "+w(2)+" como "+at(2)+" te digo cuántas cubren tus gastos fijos."));
+  if(!ga.fijos)cards.eq=K("eq","Punto de equilibrio","",vacio("Anotá tus gastos fijos (alquiler, luz, salarios, publicidad) y te digo "+gx("cuántas","cuántos")+" "+w(2)+" los cubren.")+'<div class="nbtn">'+btn("fijo","+ Anotar gasto fijo",1)+'</div>');
+  else if(!g.cnt)cards.eq=K("eq","Punto de equilibrio",crc(ga.fijos),'<div class="ng2">'+tile("Gastos fijos del mes",crc(ga.fijos),"")+'</div>'+vacio("Cuando marques "+w(2)+" como "+at(2)+" te digo "+gx("cuántas","cuántos")+" cubren tus gastos fijos."));
   else if(mg<=0)cards.eq=K("eq","Punto de equilibrio",crc(ga.fijos),'<div class="ng2">'+tile("Gastos fijos del mes",crc(ga.fijos),"")+tile("Ganancia por "+w(1),crc(mg),"")+'</div>'+tip("Tus otros gastos se comen lo que entra por "+w(1)+": revisá precios o gastos."));
   else{var N=Math.ceil(ga.fijos/mg);cards.eq=K("eq","Punto de equilibrio",N+" "+w(N),'<p class="nbig sm">'+nw(N)+' cubren tus gastos fijos del mes</p>'+bar(pc(Math.min(g.cnt,N),N),g.cnt>=N?"gd":"")
-      +'<p class="nsub">Llevás '+g.cnt+'. '+(g.cnt>=N?"Desde "+(R().at[0].slice(-1)==="a"?"la":"el")+" "+w(1)+" "+(N+1)+", lo que entra es ganancia.":"Te "+(N-g.cnt===1?"falta 1":"faltan "+(N-g.cnt))+" para cubrirlos.")+'</p>'
+      +'<p class="nsub">Llevás '+g.cnt+'. '+(g.cnt>=N?"Desde "+gx("la","el")+" "+w(1)+" "+(N+1)+", lo que entra es ganancia.":"Te "+(N-g.cnt===1?"falta 1":"faltan "+(N-g.cnt))+" para cubrirlos.")+'</p>'
       +'<div class="ng2">'+tile("Gastos fijos del mes",crc(ga.fijos),"")+tile("Ganancia por "+w(1),crc(mg),"ya sin tus otros gastos")+'</div>')}
   /* extras y combos */
-  var con=[],sin=[],pr={};done.forEach(function(j){var L=(j.lines&&j.lines.length?j.lines.map(function(l){return svcName(l.n,SV)}):(j.items||[]).map(function(n){return svcName(n,SV)})).filter(Boolean);
-    if(L.length>1){con.push(j);var u=L.filter(function(x,i){return L.indexOf(x)===i}).sort();for(var a=0;a<u.length;a++)for(var b2=a+1;b2<u.length;b2++){var k=u[a]+" + "+u[b2];pr[k]=(pr[k]||0)+1}}else sin.push(j)});
+  var con=[],sin=[],pr=Object.create(null);done.forEach(function(j){var L=(lns(j).length?lns(j).map(function(l){return svcName(l.n,SV)}):its(j).map(function(n){return svcName(n,SV)})).filter(Boolean),u=L.filter(function(x,i){return L.indexOf(x)===i}).sort();
+    if(u.length>1){con.push(j); /* dos carros (o mascotas) con el mismo servicio no es «con extra»: cuentan los servicios distintos */for(var a=0;a<u.length;a++)for(var b2=a+1;b2<u.length;b2++){var k=u[a]+" + "+u[b2];pr[k]=(pr[k]||0)+1}}else sin.push(j)});
   if(con.length>=2&&sin.length){var tc=con.reduce(function(a,j){return a+tot(j)},0)/con.length,ts=sin.reduce(function(a,j){return a+tot(j)},0)/sin.length,pk=Object.keys(pr).sort(function(a,b){return pr[b]-pr[a]}).slice(0,3);
     cards.combos=K("combos","Extras y combos",P(pc(con.length,done.length)),'<div class="ng2">'+tile("Ticket con extra",crc(tc),con.length+" de "+done.length+" "+w(2))+tile("Ticket sin extra",crc(ts),sin.length+" de "+done.length+" "+w(2))+'</div>'
       +(tc>ts?tip("Cada "+w(1)+" con extra deja "+crc(tc-ts)+" más."):"")+(pk.length?'<p class="nsub">Lo que más se llevan junto:</p><div class="nlst">'+pk.map(function(k){return '<div class="nli"><span><b>'+esc(k)+'</b></span><b>'+P(pc(pr[k],done.length))+'</b></div>'}).join("")+'</div>':""))}
   /* cobros: por cobrar, descuentos y cómo te pagan */
-  var D=debts(),dn=0,dv=0;D.forEach(function(x){dn+=x.jobs.length;dv+=x.due});var disc=0,base=0,by={},pt=0;done.forEach(function(j){disc+=Math.max(0,n0(j.disc));base+=tot(j)+Math.max(0,n0(j.disc))});
+  var D=debts(),dn=0,dv=0;D.forEach(function(x){dn+=x.jobs.length;dv+=x.due});var disc=0,base=0,by=Object.create(null),pt=0;done.forEach(function(j){disc+=Math.max(0,n0(j.disc));base+=tot(j)+Math.max(0,n0(j.disc))});
   JOBS.forEach(function(j){if(!okD(j.date)||(!active(j)&&!Array.isArray(j.pays)))return;paysOf(j).forEach(function(p){var d=payDay(p,j);if(String(d).slice(0,7)!==c.pre)return;var a=Math.max(0,n0(p.a));if(!a)return;var m=p.m||"Sin anotar";by[m]=(by[m]||0)+a;pt+=a})});
   var bk=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
   if(dn||disc||bk.length)cards.cobros=K("cobros","Cobros",dv?crc(dv)+" por cobrar":"",'<div class="ng2">'+tile("Por cobrar",crc(dv),dn?nw(dn)+" "+at(dn):"nadie te debe")+tile("Descuentos que diste",crc(disc),base?P(pc(disc,base))+" de lo vendido":"")+'</div>'
-    +(bk.length&&!(bk.length===1&&bk[0]==="Sin anotar")?'<p class="nsub">Cómo te pagan en '+c.mes+':</p><div class="nlst">'+bk.map(function(m){return row(esc(m),P(pc(by[m],pt)),"",pc(by[m],pt),m==="Sin anotar"?"sf":"")}).join("")+'</div>':"")+(dn?'<div class="nbtn">'+btn("hoy-cobrar","Cobrar "+(dn===1?"la pendiente":"las "+dn+" pendientes"))+'</div>':""));
+    +(bk.length&&!(bk.length===1&&bk[0]==="Sin anotar")?'<p class="nsub">Cómo te pagan en '+c.mes+':</p><div class="nlst">'+bk.map(function(m){return row(esc(m),P(pc(by[m],pt)),"",pc(by[m],pt),m==="Sin anotar"?"sf":"")}).join("")+'</div>':"")+(dn?'<div class="nbtn">'+btn("hoy-cobrar","Cobrar "+(dn===1?gx("la","el")+" pendiente":gx("las ","los ")+dn+" pendientes"))+'</div>':""));
   /* por persona («Elegir con quién» con citas asignadas) */
   if(team()){var PR=C.prosAll(B),by2={},un=0;M.forEach(function(j){var k=wkOf(j);if(k<0){if(active(j))un++;return}var o=by2[k]||(by2[k]={inc:0,n:0,a:0});if(active(j))o.a++;if(j.st==="Lista"){o.inc+=tot(j);o.n++}});
     var PL=PR.filter(function(p){return by2[p.k]});if(PL.length){var mxI=Math.max.apply(null,PL.map(function(p){return by2[p.k].inc}))||1,d1=c.cur?c.t:c.dN;
@@ -385,20 +392,20 @@ function rGan(c){function K(){return Array.prototype.slice.call(arguments)}var M
         return row(esc(p.n)+(p.off?' <small class="mute">(en pausa)</small>':""),crc(o.inc),nw(o.n)+" "+at(o.n)+(oc.open?" · "+(r.lugar?r.lugar+" "+P(pc(oc.booked,oc.open))+" ocupada":"agenda "+P(pc(oc.booked,oc.open))+" llena"):""),o.inc/mxI*100)}).join("")
         +(un?tip(nw(un)+" sin asignar a nadie."):""))}}
   /* zonas a domicilio (nunca en barbería, salón, uñas, spa ni consultorio) */
-  if(r.zonas&&B.home){var Z={};M.forEach(function(j){var z=String(j.zone||"").trim();if(!z||!active(j))return;var o=Z[z]||(Z[z]={n:0,inc:0,fee:0,d:0});o.n++;if(j.st==="Lista"){o.inc+=tot(j);o.fee+=Math.max(0,n0(j.fee));o.d++}});
+  if(r.zonas&&B.home){var Z=Object.create(null);M.forEach(function(j){var z=String(j.zone||"").trim();if(!z||!active(j))return;var o=Z[z]||(Z[z]={n:0,inc:0,fee:0,d:0});o.n++;if(j.st==="Lista"){o.inc+=tot(j);o.fee+=Math.max(0,n0(j.fee));o.d++}});
     var ZK=Object.keys(Z).sort(function(a,b){return Z[b].inc-Z[a].inc||Z[b].n-Z[a].n});if(ZK.length){var mz=Z[ZK[0]].inc||1;
       cards.zonas=K("zonas","Zonas",ZK.length+(ZK.length===1?" zona":" zonas"),'<p class="nsub">Lo que dejó cada zona en '+c.mes+'.</p>'+ZK.slice(0,8).map(function(k){var o=Z[k];return row(esc(k),crc(o.inc),nw(o.n)+(o.fee?" · traslado cobrado "+crc(o.fee):"")+(o.d?" · "+crc(o.inc/o.d)+" por "+w(1):""),o.inc/mz*100)}).join(""))}}
   /* tipo de vehículo (solo negocios de carros con precio según vehículo) */
-  if(r.veh&&modOn("vehiculo")){var V={};done.forEach(function(j){var v=String(j.veh||"").trim();if(!v)return;if(/\s\+\s/.test(v))v="Varios carros";var o=V[v]||(V[v]={n:0,inc:0});o.n++;o.inc+=tot(j)});var VK=Object.keys(V).sort(function(a,b){return V[b].inc-V[a].inc});
+  if(r.veh&&modOn("vehiculo")){var V=Object.create(null);done.forEach(function(j){var v=String(j.veh||"").trim();if(!v)return;if(/\s\+\s/.test(v))v="Varios carros";var o=V[v]||(V[v]={n:0,inc:0});o.n++;o.inc+=tot(j)});var VK=Object.keys(V).sort(function(a,b){return V[b].inc-V[a].inc});
     if(VK.length){var mv=V[VK[0]].inc||1;cards.veh=K("veh","Por tipo de vehículo",VK.length+" tipos",VK.slice(0,6).map(function(k){var o=V[k];return row(esc(k),crc(o.inc),nw(o.n)+" · "+crc(o.inc/o.n)+" por "+w(1),o.inc/mv*100)}).join(""))}}
   /* por cotizar (taller, refrigeración y quien tenga servicios sin precio) */
   var cot=r.cotiza||(B.services||[]).some(function(s){return s&&s.n&&!(n0(s.p)>0)});if(cot){var pend=[],cero=[],cz=0,czv=0,a0=addD(c.t,-30);
     JOBS.forEach(function(j){if(!okD(j.date)||!active(j)||j.st==="Lista"||j.date<a0)return;if(!tot(j))pend.push(j)});
-    done.forEach(function(j){if(!tot(j))cero.push(j);else if((j.lines||[]).some(function(l){var s=SV[svcName(l.n,SV)];return !(n0(l.p)>0)||(s&&!(n0(s.p)>0))})){cz++;czv+=tot(j)}});
+    done.forEach(function(j){if(!tot(j))cero.push(j);else if(lns(j).some(function(l){var s=SV[svcName(l.n,SV)];return !(n0(l.p)>0)||(s&&!(n0(s.p)>0))})){cz++;czv+=tot(j)}});
     pend.sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});NUM._cot=pend.concat(cero);
     cards.cotiza=K("cotiza","Por cotizar",pend.length?pend.length+" sin precio":"",'<div class="ng2">'+tile("Sin precio todavía",pend.length,pend.length?w(pend.length)+" por cotizar":"todo cotizado")+tile("Cotizados en "+c.mes,cz,czv?crc(czv):"")+'</div>'
       +(cero.length?tip(nw(cero.length)+" "+at(cero.length)+" quedaron en ₡0: poneles el precio para que cuenten en tus ingresos."):"")
-      +(pend.length||cero.length?'<div class="nlst">'+pend.concat(cero).slice(0,4).map(function(j,i){return '<button type="button" class="nli nlb" data-cot="'+i+'"><span><b>'+esc(j.cli||"Sin nombre")+'</b><small>'+esc(niceDay(j.date))+' · '+esc((j.items||[]).join(" + ")||"—")+'</small></span><b>'+(j.st==="Lista"?"₡0":"Cotizar")+'</b></button>'}).join("")+'</div>':""))}
+      +(pend.length||cero.length?'<div class="nlst">'+pend.concat(cero).slice(0,4).map(function(j,i){return '<button type="button" class="nli nlb" data-cot="'+i+'"><span><b>'+esc(j.cli||"Sin nombre")+'</b><small>'+esc(niceDay(j.date))+' · '+esc(its(j).join(" + ")||"—")+'</small></span><b>'+(j.st==="Lista"?"₡0":"Cotizar")+'</b></button>'}).join("")+'</div>':""))}
   /* materiales (módulo de insumos) */
   if(modOn("insumos")&&(B.ins||[]).length){var IN=B.ins,lw=IN.filter(function(x){return x&&+x.min>0&&+x.q<=+x.min});
     cards.mat=K("mat","Tus materiales",lw.length?lw.length+" por acabarse":IN.length+" anotados",(lw.length?'<div class="nlst">'+lw.slice(0,5).map(function(x){return '<div class="nli"><span><b>'+esc(x.n)+'</b><small>'+n0(x.q)+" "+esc(x.u||"")+" · aviso en "+n0(x.min)+'</small></span><b class="wn">Por acabarse</b></div>'}).join("")+'</div>':vacio("Ningún material se está acabando ✅"))+'<div class="nbtn">'+btn("ins","Ver insumos",1)+'</div>')}
@@ -412,20 +419,20 @@ function fillBars(c,done){var per=[],tt=0;for(var d=1;d<=c.last;d++)per.push(0);
   $("bars").innerHTML=per.map(function(v,i){return '<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%" title="'+(i+1)+': '+crc(v)+'"></i>'}).join("");$("barsF").textContent=crc(tt);
   $("bars").setAttribute("aria-label","Ingresos por día de "+c.mes+": "+crc(tt)+" en total")}
 /* se agrupa por el servicio, sin la etiqueta de a quién se le hizo («Baño · Rocky», «Lavado · Carro 2»): «Lavado · SUV · Carro 2» cuenta como «Lavado · SUV» si ese servicio existe */
-function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=j.lines||[],cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0; /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
+function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=lns(j),cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0; /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
   L.forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=cz?Math.max(0,tot(j)-Math.max(0,n0(j.fee))):(+l.p||0)})});
   var tk=Object.keys(T).sort(function(a,b){return T[b].v-T[a].v}).slice(0,6);
   $("top").innerHTML=tk.length?tk.map(function(k){return '<div class="li"><span>'+esc(k)+' <span class="mute small">×'+T[k].n+'</span></span><b>'+crc(T[k].v)+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Marcá '+w(2)+' como '+at(2)+' para ver tus servicios estrella.</p>';
   $("topF").textContent=tk.length?tk[0]:""}
 function fillExps(c){var E=(EXP||[]).filter(function(e){return e&&String(e.date||"").indexOf(c.pre)===0}).sort(function(a,b){return String(b.date).localeCompare(String(a.date))}),t=E.reduce(function(a,e){return a+Math.max(0,n0(e.amt))},0);
-  $("exps").innerHTML=E.length?E.map(function(e){return '<div class="li" data-id="'+esc(e._id)+'" style="cursor:pointer"><span>'+esc(e.desc)+'<br><span class="mute small">'+pd(e.date).getDate()+" "+MN[pd(e.date).getMonth()].slice(0,3)+(e.cat?" · "+esc(e.cat):"")+'</span></span><b>'+crc(e.amt)+'</b></div>'}).join(""):'<p class="mute small" style="margin:6px 0 0">Anotá lo que gastás (materiales, alquiler, luz…) para saber tu ganancia real.</p>';
+  $("exps").innerHTML=E.length?E.map(function(e){var dd=okD(e.date)?pd(e.date):null;return '<div class="li" data-id="'+esc(e._id)+'" style="cursor:pointer"><span>'+esc(e.desc||"Gasto")+'<br><span class="mute small">'+(dd?dd.getDate()+" "+MN[dd.getMonth()].slice(0,3):"Sin fecha")+(e.cat?" · "+esc(e.cat):"")+'</span></span><b>'+crc(Math.max(0,n0(e.amt)))+'</b></div>'}).join(""):'<p class="mute small" style="margin:6px 0 0">Anotá lo que gastás (materiales, alquiler, luz…) para saber tu ganancia real.</p>';
   $("expsF").textContent=t?crc(t):"";
   Array.prototype.forEach.call(document.querySelectorAll("#exps .li"),function(el){el.onclick=function(){openExp(EXP.find(function(x){return x._id===el.dataset.id}))}})}
 
 /* ===================== hojas ===================== */
 function carteraSheet(){var c=ctx(),cr=cartera(cliAll(),c),L=cr.toca.concat(cr.riesgo).sort(function(a,b){return b.over-a.over});
   if(!L.length){toast("Nadie está atrasado ✅");return}
-  sheet('<h2>Ya les toca '+esc(R().toca)+'</h2><p class="mute small" style="margin-top:-4px">'+L.length+' '+cl(L.length)+' ya pasaron su tiempo. Un mensaje a tiempo los trae de vuelta.</p><div class="nwl">'
+  sheet('<h2>Ya les toca '+esc(R().toca)+'</h2><p class="mute small" style="margin-top:-4px">'+L.length+' '+cl(L.length)+' ya pasaron su tiempo (fijos o no). Un mensaje a tiempo los trae de vuelta.</p><div class="nwl">'
     +L.slice(0,40).map(function(o,i){var x=o.c,f=x.d&&+x.d.cada>0&&x.rdue!=null;return '<div class="fxr"><span style="flex:1;min-width:0"><b>'+esc(x.cli||"Sin nombre")+'</b><small>Vino '+ago(o.since)+' · suele volver '+cada(o.cy)+'</small></span>'
       +(x.tel?'<a class="btn sm wa" target="_blank" rel="noopener" aria-label="Escribirle a '+esc(x.cli||"")+' por WhatsApp" href="'+esc(waUrl(x.tel,msgFor(f?"fijo":"back",x)))+'">💬</a>':"")+'<button type="button" class="btn sm" data-ag="'+i+'">Agendar</button></div>'}).join("")+'</div>',
     function(){Array.prototype.forEach.call(document.querySelectorAll("#shC [data-ag]"),function(b){b.onclick=function(){var x=L[+b.dataset.ag].c;closeSheet();setTimeout(function(){openJob(null,preOf(x))},60)}})})}
