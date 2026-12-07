@@ -75,8 +75,19 @@ with Banco() as b:
     if not arranque:
         m = re.search(r"arranque:\s*\{[^}]*?crc:\s*(\d+)", lee("cfg.js"))
         arranque = int(m.group(1)) if m else 0
-    texto = p.evaluate("document.querySelector('.portada .bajada').innerText")
+    texto = p.evaluate("document.querySelector('.portada .bajada').innerText").replace("\u00a0", " ")   # van con espacio que no corta
     b.ok("el índice /para/ dice «desde %s al mes» en la portada" % plata(arranque), arranque and ("desde %s al mes" % plata(arranque)) in texto, texto)
+    # Las imágenes llevan ESCRITA la oferta (días de prueba y promo) y la frase de cada rubro: si eso cambió en cfg.js o en index.html
+    # y no se volvieron a dibujar, dirían algo que ya no es cierto. gen-para-og.py deja en img/og/firma.json con qué las dibujó.
+    import importlib.util, json
+    spec = importlib.util.spec_from_file_location("gen_para_og", os.path.join(RAIZ, "tools", "gen-para-og.py"))
+    gen_og = importlib.util.module_from_spec(spec); spec.loader.exec_module(gen_og)
+    if not p.evaluate("!!window.CITALY"):   # el índice /para/ no carga cfg.js: se le pone para leer la oferta igual que el generador
+        p.add_script_tag(url="/cfg.js")
+    ahora = gen_og.firma(gen_og.rb_de_venta(), p.evaluate(gen_og.OFERTA_JS))
+    guardada = json.load(open(gen_og.FIRMA, encoding="utf-8")) if os.path.exists(gen_og.FIRMA) else None
+    cambio = sorted(k for k in ahora if not guardada or json.dumps(ahora[k], sort_keys=True) != json.dumps(guardada.get(k), sort_keys=True))
+    b.ok("las imágenes de vista previa están al día con cfg.js, index.html, el molde y los íconos (si no: python3 tools/gen-para-og.py y node tools/gen-para.mjs)", not cambio, cambio)
     b.ok("y sigue diciendo los días de prueba sin tarjeta", re.search(r"\d+ días gratis, sin tarjeta", texto), texto)
     b.ok("el índice /para/ abre sin errores de JavaScript", not p.errs, p.errs[:3])
     ancho = p.evaluate("document.documentElement.scrollWidth")

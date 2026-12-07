@@ -147,6 +147,15 @@ with Banco() as b:
     elegir(p, "adelanto", "usted")
     poner(p, "monto", "la mitad")
     b.ok("mensajes: un monto que no es número se respeta tal cual", "adelanto de la mitad por SINPE" in texto(p), texto(p))
+    # Un monto no se adivina: solo se le da forma a un número entero. «5000.00» salía «₡500.000» (100 veces más) antes del 7 dic.
+    for escrito, sale in (("5000", "₡5.000"), ("₡ 5 000", "₡5.000"), ("15.000", "₡15.000"), ("1.250.000", "₡1.250.000"), ("5000.00", "5000.00"),
+                          ("5000.5", "5000.5"), ("12.5", "12.5"), ("5,000", "5,000"), ("5.00", "5.00")):
+        poner(p, "monto", escrito)
+        t = texto(p)
+        b.ok("mensajes: el monto «%s» sale «%s»" % (escrito, sale), ("adelanto de %s por SINPE" % sale) in t, t[:120])
+    # un campo no deja pegar un texto larguísimo
+    b.ok("mensajes: los campos tienen largo máximo", p.evaluate("[...document.querySelectorAll('#m-herr .fld input')].every(i=>i.maxLength>0&&i.maxLength<=300)"))
+    poner(p, "monto", "la mitad")
     # Copiar copia lo mismo que se ve
     p.click(".salida .copiar-b")
     p.wait_for_timeout(150)

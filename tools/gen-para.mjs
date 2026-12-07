@@ -507,7 +507,7 @@ function paginaIndice() {
 <section class="portada osc sola">
   <div class="texto">
     <h1 class="largo"><span class="sube">Un sistema de citas hecho para tu tipo de negocio</span></h1>
-    <p class="bajada sube d1">Elegís tu rubro y Citaly te arma la página de reservas, la agenda y los servicios de ejemplo. ${C.trialDays} días gratis, sin tarjeta. Después, desde ${crc(C.plans.arranque.crc)} al mes, sin contrato.</p>
+    <p class="bajada sube d1">Elegís tu rubro y Citaly te arma la página de reservas, la agenda y los servicios de ejemplo. ${C.trialDays}&nbsp;días gratis, sin tarjeta. Después, desde ${crc(C.plans.arranque.crc)}&nbsp;al&nbsp;mes, sin contrato.</p>
     <div class="hacer sube d2"><a class="btn btn-p" href="${CTA("inicio")}">Crear mi cuenta gratis</a></div>
   </div>
 </section>

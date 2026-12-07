@@ -6,14 +6,14 @@ img/og-citaly.png, que ya habla de carros.
 
 Uso:  python3 tools/gen-para-og.py          y después  node tools/gen-para.mjs  (que les pone el ?v= nuevo)
 
-Se corre a mano y las imágenes se suben al repo. Volver a correrlo si cambia la oferta de cfg.js (días de prueba o promo),
+Se corre a mano y las imágenes se suben al repo, junto con img/og/firma.json (con qué se dibujaron: la prueba avisa si quedaron viejas). Volver a correrlo si cambia la oferta de cfg.js (días de prueba o promo),
 el RB de index.html (frase o color de un rubro), un ícono de img/ic/ o el molde tools/para-og/og.html.
 
 Cómo funciona: abre el molde tools/para-og/og.html en el Chrome del banco de pruebas (tools/pruebas/comun/base.py, sin
 internet), le pasa lo que dice de cada rubro el RB de index.html (frase, color e ícono) y la oferta de cfg.js, y le toma la foto. Así la frase de
 cada rubro («Vos solo cortás pelo.») y la promo no se escriben dos veces. Necesita Playwright y Chrome, igual que las pruebas.
 """
-import io, json, os, re, sys
+import hashlib, io, json, os, re, sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, "pruebas"))
@@ -24,6 +24,27 @@ DESTINO = os.path.join(RAIZ, "img", "og")
 # carpeta de /para/ → clave del rubro en el RB de index.html ("" = el índice /para/, con la imagen general)
 PAGINAS = {"": None, "barberia": "barberia", "salon": "salon", "unas": "unas", "spa": "spa",
            "consultorio": "salud", "tatuajes": "tatuajes", "mascotas": "mascotas"}
+
+
+# La oferta que va en la pastilla, leída de cfg.js en el navegador (misma forma de escribir los colones que el sitio: ₡4.900)
+OFERTA_JS = """(function(){var C=window.CITALY,n=String(C.monthly.promo).replace(/\\B(?=(\\d{3})+(?!\\d))/g,".");
+    return {dias:C.trialDays,promo:"\\u20a1"+n,meses:C.promoMesesTxt()}})()"""
+FIRMA = os.path.join(DESTINO, "firma.json")
+
+
+def _h(ruta):
+    return hashlib.sha1(open(ruta, "rb").read()).hexdigest()[:12]
+
+
+def firma(rb, oferta):
+    """Con qué se dibujaron las imágenes. Si cambia la oferta de cfg.js, la frase, el color o el ícono de un rubro, el molde o
+    un ícono, la firma cambia: tools/pruebas/venta/prueba_vista_previa_para.py la compara y avisa que hay que volver a dibujar."""
+    molde = open(os.path.join(AQUI, "para-og", "og.html"), encoding="utf-8").read()
+    varios = re.findall(r'"([a-z_]+)"', (re.search(r"var VARIOS=\[([^\]]*)\]", molde) or [0, ""])[1])
+    usados = sorted(set(varios + [rb[k]["ic"] for k in PAGINAS.values() if k]))
+    return {"oferta": oferta, "rubros": {k: rb[k] for k in sorted(k for k in PAGINAS.values() if k)},
+            "molde": hashlib.sha1(molde.encode("utf-8")).hexdigest()[:12],
+            "iconos": dict({n: _h(os.path.join(RAIZ, "img", "ic", n + ".png")) for n in usados}, **{"icon-512": _h(os.path.join(RAIZ, "icon-512.png"))})}
 
 
 def archivo(carpeta):
@@ -78,8 +99,7 @@ def main():
     with Banco(nombre="gen-para-og") as b:
         p = b.abrir("/tools/para-og/og.html", ancho=1200, alto=630, movil=False, espera=200, reducir=True)
         p.add_script_tag(url="/cfg.js")
-        oferta = p.evaluate("""(function(){var C=window.CITALY,n=String(C.monthly.promo).replace(/\\B(?=(\\d{3})+(?!\\d))/g,".");
-            return {dias:C.trialDays,promo:"\\u20a1"+n,meses:C.promoMesesTxt()}})()""")
+        oferta = p.evaluate(OFERTA_JS)
         b.ok("la oferta sale de cfg.js", oferta["dias"] > 0 and oferta["promo"].startswith("₡") and oferta["meses"], oferta)
         for carpeta, k in PAGINAS.items():
             fotos = p.evaluate("pinta(%s,%s,%s)" % (json.dumps(rb), json.dumps(k), json.dumps(oferta)))
@@ -99,6 +119,9 @@ def main():
                 continue
             im.save(archivo(carpeta), "JPEG", quality=88, optimize=True, progressive=True)
             print("   %s · %d KB" % (os.path.relpath(archivo(carpeta), RAIZ), os.path.getsize(archivo(carpeta)) // 1024))
+        if all(o for _, o, _ in b.res):
+            json.dump(firma(rb, oferta), open(FIRMA, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+            open(FIRMA, "a", encoding="utf-8").write("\n")
 
 
 if __name__ == "__main__":

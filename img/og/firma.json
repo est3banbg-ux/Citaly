@@ -1,0 +1,70 @@
+{
+ "iconos": {
+  "esmalte": "76b7b87bc734",
+  "estetoscopio": "2deccc2939f9",
+  "icon-512": "37b34be59b93",
+  "lavados": "8b4ed9a2c04b",
+  "loto": "3fdf68c5a869",
+  "maquina_tatuar": "7b6b3a7bd08b",
+  "pata": "68ad71f93ff8",
+  "poste": "57c5b4ad5df7",
+  "secador": "7dd6631c9643"
+ },
+ "molde": "7e7684e37f7f",
+ "oferta": {
+  "dias": 7,
+  "meses": "el primer mes",
+  "promo": "₡500"
+ },
+ "rubros": {
+  "barberia": {
+   "de": "barberías",
+   "dos": "Vos solo cortás pelo.",
+   "fem": false,
+   "ic": "poste",
+   "l": "#e8b27a"
+  },
+  "mascotas": {
+   "de": "mascotas",
+   "dos": "Vos solo bañás peludos.",
+   "fem": false,
+   "ic": "pata",
+   "l": "#7fdca4"
+  },
+  "salon": {
+   "de": "salones",
+   "dos": "Vos solo peinás y teñís.",
+   "fem": true,
+   "ic": "secador",
+   "l": "#f08fbb"
+  },
+  "salud": {
+   "de": "consultorios",
+   "dos": "Vos solo ves pacientes.",
+   "fem": false,
+   "ic": "estetoscopio",
+   "l": "#8cb4ff"
+  },
+  "spa": {
+   "de": "spa",
+   "dos": "Vos solo das masajes.",
+   "fem": false,
+   "ic": "loto",
+   "l": "#6fd6c3"
+  },
+  "tatuajes": {
+   "de": "estudios de tatuajes",
+   "dos": "Vos solo tatuás.",
+   "fem": false,
+   "ic": "maquina_tatuar",
+   "l": "#ff8f8f"
+  },
+  "unas": {
+   "de": "uñas",
+   "dos": "Vos solo hacés uñas.",
+   "fem": true,
+   "ic": "esmalte",
+   "l": "#f597a8"
+  }
+ }
+}

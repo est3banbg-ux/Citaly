@@ -109,6 +109,8 @@ const HERR_RUTAS = new Set(["/herramientas/", ...HERR.map(h => `/herramientas/${
 
 // ---- Leer y validar las notas
 const archivos = fs.existsSync(NOTAS) ? fs.readdirSync(NOTAS).filter(f => f.endsWith(".html")).sort() : [];
+// Sin notas no se sigue: generar con una carpeta vacía (o mal escrita en BLOG_NOTAS) borraría todas las notas ya publicadas.
+if (!archivos.length) { console.error("\n❌ El blog no se generó: no encontré notas (*.html) en " + NOTAS); process.exit(1); }
 const notas = [];
 for (const f of archivos) {
   const donde = `notas/${f}`, src = fs.readFileSync(path.join(NOTAS, f), "utf8");
@@ -177,6 +179,20 @@ function cuerpoNota(n) {
     if (tag === "table" && a.class !== "tabla") mal(donde, `<table> va con class="tabla"`);
     if (tag === "a" && !a.href) mal(donde, "un <a> sin href");
   }
+  // Cada etiqueta que abre, cierra, y en orden (un <li> o un <p> sin cerrar descuadra todo lo que sigue)
+  const pila = [];
+  for (const t of html.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>/g)) {
+    const tag = t[2].toLowerCase();
+    if (tag === "br" || !PERMITIDO[tag]) continue;
+    if (!t[1]) { pila.push(tag); continue; }
+    const abre = pila.pop();
+    if (abre !== tag) { mal(donde, abre ? `se cierra </${tag}> pero lo que estaba abierto era <${abre}>` : `sobra un </${tag}>`); break; }
+  }
+  if (pila.length) mal(donde, `queda sin cerrar: <${pila.join(">, <")}>`);
+  // Los enlaces van exactos, <a href="…">: así pasan todos por enlaces() (que revisa a dónde llevan y abre los de afuera en otra pestaña)
+  if ((html.match(/<a\b/gi) || []).length !== (html.match(/<a href="[^"]*">/g) || []).length) mal(donde, 'los enlaces se escriben exactos: <a href="…"> (sin espacios ni atributos de más)');
+  // Un aviso es un solo párrafo: listas, tablas u otros bloques adentro dan HTML inválido
+  for (const m of html.matchAll(/<aside\b[^>]*>([\s\S]*?)<\/aside>/g)) if (/<(?:p|ul|ol|li|table|blockquote|h2|h3|aside)\b/i.test(m[1])) mal(donde, '<aside class="dato"> lleva solo texto (con <strong>, <em>, <a> o <br>): nada de listas, tablas ni párrafos adentro');
   const entradas = html.match(/<p class="entrada">/g) || [];
   if (entradas.length !== 1) mal(donde, `tiene que haber exactamente un <p class="entrada"> (hay ${entradas.length})`);
   else if (!html.startsWith('<p class="entrada">')) mal(donde, `<p class="entrada"> va de primero`);
@@ -225,7 +241,7 @@ const css = ESTILO + `
 /* --- blog y herramientas (tools/gen-blog.mjs) --- */
 .pega.dos{display:flex;gap:8px}
 .pega.dos .btn{flex:1 1 0;width:auto;min-width:0;padding:0 14px;white-space:nowrap}
-.pega.fuera{transform:translateY(160%)}
+.pega.fuera{transform:translateY(160%);visibility:hidden}
 .pega.dos .btn-w{flex:0 0 auto;padding:0 18px;background:#fff;color:var(--tinta);box-shadow:0 16px 34px -10px rgba(0,0,0,.7)}
 @media(min-width:860px){.pega.dos{display:none}}
 [hidden]{display:none!important}
@@ -341,7 +357,7 @@ const css = ESTILO + `
 .fld label small{font-weight:400;color:var(--gris)}
 .fld input{width:100%;min-height:50px;padding:0 14px;border:0;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px rgba(23,18,46,.25);font:400 17px var(--b);color:var(--tinta)}
 .fld input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--morado)}
-.fld input::placeholder{color:#8a85a3}
+.fld input::placeholder{color:#6f6a8a}
 .salida .copiar{padding-bottom:20px}
 .salida .copiar blockquote{font-size:17.5px}
 .hueco{background:rgba(234,217,162,.75);border-radius:4px;padding:0 2px}
@@ -358,7 +374,11 @@ const css = ESTILO + `
 // ---- Partes comunes de la página
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`;
 const ORG = { "@type": "Organization", "@id": `${ORIGIN}/#org`, name: "Citaly", url: ORIGIN + "/", logo: `${ORIGIN}/icon-512.png` };
-const OG_GEN = `${ORIGIN}/img/og-blog.jpg?v=1`;
+// ?v= de una imagen de vista previa = hash del archivo: si se vuelve a dibujar (título, categoría o diseño), las redes sueltan la vieja.
+// Por eso gen-blog-og.py se corre ANTES que este generador. Si la imagen todavía no existe, queda v=0 (y abajo sale el aviso).
+const vImg = rel => { const f = path.join(ROOT, rel); return fs.existsSync(f) ? crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0, 8) : "0"; };
+const OG_GEN = `${ORIGIN}/img/og-blog.jpg?v=${vImg("img/og-blog.jpg")}`;
+const OG_HERR = `${ORIGIN}/img/og-herramientas.jpg?v=${vImg("img/og-herramientas.jpg")}`;
 // p: {title, desc, ruta, ld, og, tipo: "article"|"website", publicada, modificada, pixel: true|false, cfg: true|false}
 const head = p => `<!DOCTYPE html>
 <html lang="es">
@@ -411,7 +431,7 @@ const guion = (...extra) => `<script>${GUION}</script>` + extra.map(s => `\n<scr
 const fin = cta => `\n</main>\n${foot()}${dock(cta)}\n`;
 const tarjeta = (n, nivel = "h3") => `<a class="tarjeta" href="/blog/${n.slug}/"><span class="cinta">${esc(n.categoria)}</span><${nivel}>${esc(n.h1)}</${nivel}><p>${esc(n.resumen)}</p><small>${n.min} min · ${fechaTxt(n.fecha)}</small></a>`;
 const tituloGoogle = t => (t + " | Citaly").length <= 60 ? t + " | Citaly" : t;
-const ogNota = n => `${ORIGIN}/blog/${n.slug}/og.jpg?v=${crypto.createHash("sha1").update(n.titulo).digest("hex").slice(0, 8)}`;
+const ogNota = n => `${ORIGIN}/blog/${n.slug}/og.jpg?v=${vImg(`blog/${n.slug}/og.jpg`)}`;
 
 // ---- Página de una nota
 for (const n of notas) Object.assign(n, cuerpoNota(n));
@@ -527,12 +547,12 @@ function paginaHerrIndice() {
     { "@type": "CollectionPage", name: "Herramientas gratis de Citaly", description: desc, url: ORIGIN + ruta, inLanguage: "es-CR", publisher: { "@id": ORG["@id"] },
       hasPart: HERR.map(h => ({ "@type": "WebApplication", name: h.nombre, url: `${ORIGIN}/herramientas/${h.clave}/` })) },
     { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Citaly", item: ORIGIN + "/" }, { "@type": "ListItem", position: 2, name: "Herramientas", item: ORIGIN + ruta }] }] };
-  return { title, desc, html: head({ title, desc, ruta, ld: ldI }) + nav(cta) + `
+  return { title, desc, html: head({ title, desc, ruta, ld: ldI, og: OG_HERR }) + nav(cta) + `
 <main>
 <header class="cab osc ancha">
   <div class="lee">
     <h1>Herramientas gratis para negocios con cita</h1>
-    <p class="bajada">Para usar hoy mismo, sin crear cuenta y sin dejar datos.</p>
+    <p class="bajada">Para usar hoy mismo, sin crear cuenta ni llenar formularios.</p>
   </div>
 </header>
 
@@ -570,7 +590,7 @@ function paginaMensajes() {
 <li><strong>Pedir la reseña:</strong> el mismo día del servicio, mientras el cliente todavía se acuerda de cómo le fue, con el link directo a tu perfil de Google. Pedísela a todos por igual, sin dar nada a cambio.</li>
 </ul>
 <p>Si los clientes se te pierden seguido, en el blog hay una nota sobre <a href="/blog/clientes-que-no-llegan-a-la-cita/">qué hacer con los clientes que no llegan</a> y otra con <a href="/blog/politica-de-cancelacion-citas/">ejemplos de política de cancelación</a>.</p>`, desde, donde);
-  const html = head({ title: h.title, desc: h.desc, ruta, ld: ldHerr(h, ruta), pixel: false }) + nav(cta) + `
+  const html = head({ title: h.title, desc: h.desc, ruta, ld: ldHerr(h, ruta), og: OG_HERR, pixel: false }) + nav(cta) + `
 <main>
 <header class="cab osc ancha">
   <div class="lee">
@@ -585,12 +605,12 @@ function paginaMensajes() {
     <div>
       <fieldset class="grupo"><legend>¿Qué mensaje necesitás?</legend><div class="opciones">${TIPOS_MSJ.map(([v, t], i) => `<label class="opcion"><input type="radio" name="tipo" value="${v}"${i ? "" : " checked"}><span>${t}</span></label>`).join("")}</div></fieldset>
       <fieldset class="grupo"><legend>¿Cómo le hablás al cliente?</legend><div class="opciones"><label class="opcion"><input type="radio" name="trato" value="usted" checked><span>De usted</span></label><label class="opcion"><input type="radio" name="trato" value="vos"><span>De vos</span></label></div></fieldset>
-      <div class="campos">${CAMPOS_MSJ.map(([k, l, ph]) => `<div class="fld" data-f="${k}"><label for="f-${k}">${l}</label><input id="f-${k}" type="text" autocomplete="off" placeholder="${esc(ph)}"${k === "link" ? ' inputmode="url"' : k === "sinpe" ? ' inputmode="tel"' : ""}></div>`).join("")}</div>
+      <div class="campos">${CAMPOS_MSJ.map(([k, l, ph]) => `<div class="fld" data-f="${k}"><label for="f-${k}">${l}</label><input id="f-${k}" type="text" autocomplete="off" maxlength="${k === "link" ? 300 : 120}" placeholder="${esc(ph)}"${k === "link" ? ' inputmode="url"' : k === "sinpe" ? ' inputmode="tel"' : ""}></div>`).join("")}</div>
     </div>
     <div class="salida">
       <div class="copiar"><div class="copiar-cab"><span class="copiar-t" id="m-tit">Tu mensaje</span><button type="button" class="copiar-b" data-copiar="m-texto" aria-label="Copiar el mensaje">Copiar</button></div><blockquote id="m-texto" aria-labelledby="m-tit"></blockquote><span class="vh" aria-live="polite" data-aviso></span></div>
       <a class="btn btn-p" id="m-wa" href="https://wa.me/" target="_blank" rel="noopener">Abrir en WhatsApp</a>
-      <p class="privado">Lo que escribís aquí se queda en tu celular: no se guarda ni se manda a ningún lado.</p>
+      <p class="privado">Lo que escribís aquí se queda en tu aparato: no se guarda ni se manda a ningún lado.</p>
     </div>
   </div>
 </section>
@@ -627,7 +647,7 @@ function paginaCalculadora() {
 <li>Tener una regla clara para cancelar. Hay <a href="/blog/politica-de-cancelacion-citas/">ejemplos de política de cancelación</a> para copiar.</li>
 <li>Entender por qué faltan tus clientes: lo contamos en <a href="/blog/clientes-que-no-llegan-a-la-cita/">qué hacer con los clientes que no llegan a la cita</a>.</li>
 </ul>`, desde, donde);
-  const html = head({ title: h.title, desc: h.desc, ruta, ld: ldHerr(h, ruta), cfg: true }) + nav(cta) + `
+  const html = head({ title: h.title, desc: h.desc, ruta, ld: ldHerr(h, ruta), og: OG_HERR, cfg: true }) + nav(cta) + `
 <main>
 <header class="cab osc ancha">
   <div class="lee">
@@ -663,7 +683,7 @@ for (const [rel, p] of Object.entries(out)) {
   for (const m of p.html.matchAll(/href="\/app\/\?nuevo=1&desde=([^"&]*)"/g)) if (!DESDE_RE.test(m[1])) mal(rel, `clave de origen inválida: ${m[1]}`);
 }
 for (const n of notas) if (!fs.existsSync(path.join(ROOT, "blog", n.slug, "og.jpg"))) aviso(n.donde, `falta blog/${n.slug}/og.jpg: correr python3 tools/gen-blog-og.py`);
-if (!fs.existsSync(path.join(ROOT, "img", "og-blog.jpg"))) aviso("img/og-blog.jpg", "falta: correr python3 tools/gen-blog-og.py");
+for (const g of ["og-blog.jpg", "og-herramientas.jpg"]) if (!fs.existsSync(path.join(ROOT, "img", g))) aviso("img/" + g, "falta: correr python3 tools/gen-blog-og.py");
 if (ESTRICTO && avisos.length) mal("BLOG_ESTRICTO", `${avisos.length} aviso(s): todo tiene que existir`);
 if (errores.length) {
   console.error("\n❌ El blog no se generó:\n" + errores.map(e => "  - " + e).join("\n"));

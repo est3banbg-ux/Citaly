@@ -82,8 +82,22 @@ with Banco() as b:
     try:
         cod, sal = correr_gen(NOTAS, tmp, estricto=True)
         b.ok("generador: con las notas del repo corre en modo estricto, sin avisos", cod == 0 and "⚠️" not in sal, sal[-600:])
-        iguales = all(open(os.path.join(tmp, "blog", h["slug"], "index.html"), encoding="utf-8").read() == open(os.path.join(RAIZ, "blog", h["slug"], "index.html"), encoding="utf-8").read() for h, _ in notas)
-        b.ok("generador: lo que está en el repo es lo mismo que sale al correrlo (no quedó sin regenerar)", iguales)
+        paginas = sorted(os.path.relpath(x, tmp) for base in ("blog", "herramientas") for x in glob.glob(os.path.join(tmp, base, "**", "index.html"), recursive=True))
+        distintas = [x for x in paginas if not os.path.exists(os.path.join(RAIZ, x)) or open(os.path.join(tmp, x), encoding="utf-8").read() != open(os.path.join(RAIZ, x), encoding="utf-8").read()]
+        b.ok("generador: lo que está en el repo es lo mismo que sale al correrlo, en notas, índices y herramientas (no quedó sin regenerar)", len(paginas) == len(notas) + 4 and not distintas, distintas or paginas)
+        # el ?v= de cada imagen de vista previa es el hash del archivo que está en el repo (si se redibuja, cambia solo)
+        import hashlib
+        def v_de(rel):
+            return hashlib.sha1(open(os.path.join(RAIZ, rel), "rb").read()).hexdigest()[:8]
+        malas = []
+        for x in paginas:
+            pag = open(os.path.join(RAIZ, x), encoding="utf-8").read()
+            m = re.search(r'<meta property="og:image" content="https://citalyapp\.com/([^"?]+)\?v=([0-9a-f]{8})"', pag)
+            if not m or not os.path.exists(os.path.join(RAIZ, m.group(1))) or v_de(m.group(1)) != m.group(2):
+                malas.append(x)
+            elif x.startswith("herramientas") != (m.group(1) == "img/og-herramientas.jpg"):
+                malas.append(x + " (imagen que no es la suya)")
+        b.ok("cada página lleva su imagen de vista previa con ?v= igual al hash del archivo (herramientas, la suya)", not malas, malas)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -104,6 +118,10 @@ with Banco() as b:
         ("categoría inventada", lambda s: s.replace('"categoria": "Agenda y ausencias"', '"categoria": "Varios"'), "categoria"),
         ("descripción corta", lambda s: re.sub(r'"desc": "[^"]*"', '"desc": "Muy corta."', s), "desc"),
         ("enlace a una página que no existe", lambda s: s.replace('href="/blog/adelanto-sinpe-apartar-cita/"', 'href="/no-existe/"'), "/no-existe/"),
+        ("un párrafo sin cerrar", lambda s: s.replace("<p>No sirve si nadie", "<p>Párrafo que no cierra<p>No sirve si nadie", 1), "sin cerrar"),
+        ("una etiqueta que cierra otra", lambda s: s.replace("<p>No sirve si nadie", "<p><strong>mal cerrado</p></strong><p>No sirve si nadie", 1), "se cierra"),
+        ("un enlace con espacios de más", lambda s: s.replace('<a href="{{registro}}">', '<a  href="{{registro}}" >', 1), "exactos"),
+        ("una lista dentro de un aviso", lambda s: re.sub(r'(<aside class="dato" data-t="Ojo">)', r"\1<ul><li>uno</li></ul>", s, count=1), "solo texto"),
     ]
     for nombre, cambio, pista in casos:
         d, out = con("nota-de-prueba", cambio), tempfile.mkdtemp()
@@ -112,6 +130,11 @@ with Banco() as b:
             b.ok("generador: falla con %s" % nombre, cod != 0 and pista in sal and not os.path.exists(os.path.join(out, "blog", "nota-de-prueba", "index.html")), sal[-400:])
         finally:
             shutil.rmtree(d, ignore_errors=True); shutil.rmtree(out, ignore_errors=True)
+    # carpeta de notas vacía: no genera (si generara, borraría del blog todas las notas publicadas)
+    d, out = tempfile.mkdtemp(), tempfile.mkdtemp()
+    cod, sal = correr_gen(d, out)
+    b.ok("generador: con la carpeta de notas vacía no genera nada", cod != 0 and "no encontré notas" in sal and not os.path.exists(os.path.join(out, "blog")), sal[-300:])
+    shutil.rmtree(d, ignore_errors=True); shutil.rmtree(out, ignore_errors=True)
     # slug de más de 35 caracteres
     d, out = con("x" * 36, lambda s: s), tempfile.mkdtemp()
     cod, sal = correr_gen(d, out)
@@ -201,7 +224,10 @@ with Banco() as b:
             if botones.count():
                 u = botones.count() - 1   # el último que se tocó
                 b.ok("%s: el botón dice «Copiado ✓» y lo anuncia" % e, botones.nth(u).inner_text() == "Copiado ✓" and p.locator(".copiar [data-aviso]").nth(u).inner_text() == "Mensaje copiado")
-                p.wait_for_timeout(2100)
+                try:
+                    p.wait_for_function("i=>document.querySelectorAll('.copiar-b')[i].textContent==='Copiar'", arg=u, timeout=6000)
+                except Exception:
+                    pass
                 b.ok("%s: a los 2 s vuelve a «Copiar»" % e, botones.nth(u).inner_text() == "Copiar")
                 alto = botones.nth(0).bounding_box()["height"]
                 b.ok("%s: el botón Copiar tiene alto táctil ≥ 44 px" % e, alto >= 44, alto)

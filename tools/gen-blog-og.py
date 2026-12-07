@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Imágenes de vista previa (1200×630) del blog: blog/<slug>/og.jpg por nota y la general img/og-blog.jpg
-(la usan /blog/ y /herramientas/). Se corre a mano, como tools/gen-blog.mjs, y las imágenes se suben al repo.
+"""Imágenes de vista previa (1200×630) del blog: blog/<slug>/og.jpg por nota, la general img/og-blog.jpg (para /blog/)
+e img/og-herramientas.jpg (para /herramientas/ y sus páginas). Se corre a mano, ANTES de tools/gen-blog.mjs (que les pone
+el ?v= con el hash de cada imagen), y las imágenes se suben al repo.
 
 Uso:  python3 tools/gen-blog-og.py          (lee tools/blog/notas/*.html; BLOG_NOTAS=<carpeta> para otra)
       python3 tools/gen-blog-og.py --solo politica-de-cancelacion-citas
@@ -14,6 +15,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 NOTAS = os.path.abspath(os.environ.get("BLOG_NOTAS") or os.path.join(RAIZ, "tools", "blog", "notas"))
+# BLOG_SALIDA=<carpeta>: escribe ahí (blog/<slug>/og.jpg, img/og-*.jpg) en vez de en el repo, igual que tools/gen-blog.mjs
+SAL = os.path.abspath(os.environ.get("BLOG_SALIDA") or RAIZ)
 FUENTE = os.path.join(RAIZ, "tools", "fonts", "BricolageGrotesque.ttf")
 W, H, M = 1200, 630, 80
 LACA, MORADO, CINTA, CINTA_T, HUMO = (7, 6, 12), (123, 92, 255), (234, 217, 162), (36, 27, 64), (169, 164, 196)
@@ -80,7 +83,7 @@ def cinta(im, texto, x, y):
     im.paste(capa, (x - 20, y - 20), capa)
 
 
-def pie(im):
+def pie(im, ruta="citalyapp.com/blog"):
     d = ImageDraw.Draw(im)
     ic = Image.open(os.path.join(RAIZ, "icon-192.png")).convert("RGBA").resize((56, 56), Image.LANCZOS)
     masc = Image.new("L", (112, 112), 0)
@@ -91,10 +94,10 @@ def pie(im):
     f1, f2 = fuente(36, 800), fuente(28, 600)
     d.text((M + 72, y + 28), "citaly", font=f1, fill=(255, 255, 255), anchor="lm")
     x = M + 72 + d.textlength("citaly", font=f1) + 14
-    d.text((x, y + 30), "·  citalyapp.com/blog", font=f2, fill=HUMO, anchor="lm")
+    d.text((x, y + 30), "·  " + ruta, font=f2, fill=HUMO, anchor="lm")
 
 
-def imagen(titulo, categoria, salida):
+def imagen(titulo, categoria, salida, ruta="citalyapp.com/blog"):
     im = fondo()
     cinta(im, categoria, M, 74)
     d = ImageDraw.Draw(im)
@@ -109,10 +112,10 @@ def imagen(titulo, categoria, salida):
     for ln in lineas:
         d.text((M - 3, y), ln, font=f, fill=(255, 255, 255))
         y += tam * 1.06
-    pie(im)
+    pie(im, ruta)
     os.makedirs(os.path.dirname(salida), exist_ok=True)
     im.save(salida, "JPEG", quality=88, optimize=True, progressive=True)
-    print(os.path.relpath(salida, RAIZ), "·", len(lineas), "renglones a", tam, "px")
+    print(os.path.relpath(salida, SAL), "·", len(lineas), "renglones a", tam, "px")
 
 
 def notas():
@@ -129,6 +132,7 @@ if __name__ == "__main__":
     for n in notas():
         if solo and n["slug"] != solo:
             continue
-        imagen(n["titulo"], n["categoria"], os.path.join(RAIZ, "blog", n["slug"], "og.jpg"))
+        imagen(n["titulo"], n["categoria"], os.path.join(SAL, "blog", n["slug"], "og.jpg"))
     if not solo:
-        imagen("Guías para negocios que trabajan con cita", "Blog de Citaly", os.path.join(RAIZ, "img", "og-blog.jpg"))
+        imagen("Guías para negocios que trabajan con cita", "Blog de Citaly", os.path.join(SAL, "img", "og-blog.jpg"))
+        imagen("Herramientas gratis para negocios con cita", "Herramientas gratis", os.path.join(SAL, "img", "og-herramientas.jpg"), "citalyapp.com/herramientas")
