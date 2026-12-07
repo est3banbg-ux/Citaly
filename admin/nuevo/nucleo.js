@@ -54,6 +54,11 @@ function addMonth(ms){var d=new Date(ms),day=d.getDate();d.setMonth(d.getMonth()
 function addMonths(ms,n){var d=new Date(ms),day=d.getDate();d.setMonth(d.getMonth()+n);if(d.getDate()!==day)d.setDate(0);return d.getTime()}
 var PLANS={trial:{n:"Prueba gratis "+(C.trialDays||30)+" días → mensual",p:0},mensual:{n:"Mensual",p:0},promo:{n:"Promo de lanzamiento",p:C.setup.promo},standard:{n:"Standard",p:C.setup.std},pers:{n:"Personalizado",p:C.setup.pers}};
 var FAR=function(){return TS.fromMillis(Date.now()+100*365*864e5)};
+/* 7 dic 2026: una cuenta de Demo vence en 100 años (FAR). Si al sacarla de Demo se le queda esa fecha, sale como
+   «Prueba · 36494 d» y no se le vence nunca. lejos(s) = tiene la fecha de una demo (más de 50 años: FAR da ~100 y ninguna fecha
+   real, ni una puesta a mano para una alianza, llega ahí); finHoy() = hoy a las 11:59 p. m. de Costa Rica. */
+function lejos(s){return untilMs(s)>Date.now()+50*365*864e5}
+function finHoy(){var d=new Date(Date.now()-6*3600e3);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),23,59)+6*3600e3}
 /* Estado público (30 nov): est/{id} = {status, until}, copia de subs/{id} que leen las páginas sin sesión (subs ya no es público).
    Todo lo que cambia status o until de subs escribe est en el MISMO lote (estTras = cómo queda subs después del merge).
    Si las reglas de Firebase todavía no conocen est (paso 1 sin pegar), el lote se repite sin est para no dejar de guardar;
@@ -101,7 +106,7 @@ $("list").onclick=function(e){var b=e.target.closest("[data-a]");if(!b)return;va
     var nq=+String(tq).trim();if(!(nq>=1&&nq<=TK.length+YR.length&&nq%1===0)){toast("Escribí un número del 1 al "+(TK.length+YR.length)+": no se registró nada");return}
     var qi=nq-1,yr=qi>=TK.length,tk=yr?YR[qi-TK.length]:TK[qi],lim=C.promoLim?C.promoLim(s):C.monthly.promoMonths;
     var mo=+s.months||0,left=!!s.leftPromo||(!!s.tier&&s.tier!==C.promoPlan&&s.status!=="trial")||tk!==C.promoPlan,promo=!yr&&tk===C.promoPlan&&!s.leftPromo&&mo<lim&&!(s.tier&&s.tier!==C.promoPlan&&s.status!=="trial"),def=yr?C.anual(tk).crc:promo?C.monthly.promo:C.plans[tk].crc,amt=prompt("¿Cuánto pagó "+(bz.name||"")+(yr?" por el año? (12 meses)":" de mensualidad? (mes "+(mo+1)+(promo?", precio de promo":"")+")"),def);if(amt==null)return;amt=+String(amt).replace(/\D/g,"")||0;if(!amt)return;
-    var base=s.demo?Date.now():Math.max(Date.now(),untilMs(s)),nu=yr?addMonths(base,12):addMonth(base),un=TS.fromMillis(nu);
+    var base=s.demo||lejos(s)?Date.now():Math.max(Date.now(),untilMs(s))  /* con fecha de demo, el mes cuenta desde hoy */,nu=yr?addMonths(base,12):addMonth(base),un=TS.fromMillis(nu);
     var sv={plan:"mensual",ciclo:yr?"anual":"mensual",demo:false,tier:tk,status:"active",price:amt,months:mo+(yr?12:1),leftPromo:left,until:un};
     if(tk===C.promoPlan&&!yr&&!left&&!(+s.promoMeses>0))sv.promoMeses=lim; // la promo que le tocó queda anotada, igual que en el Worker
     conEst(function(ce){var bt=db.batch();
@@ -370,7 +375,13 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
        no quedó vieja; si no, solo nombre y correo (merge: no se pisa plan/status/until/tier/price/total que cambió un pago).
        Sin documento subs: se crea la prueba gratis como a un negocio nuevo (nunca el modelo viejo ni "total"). */
     if(!nw){if(!SUBS[bid]){if(!E.demo)sub={name:E.name,email:E.email,plan:"trial",status:"trial",demo:false,start:now,until:TS.fromMillis(Date.now()+(C.trialDays||7)*864e5)}}
-      else if(!E.planTouched||E.stale)sub={name:E.name,email:E.email}}
+      else if(!E.planTouched||E.stale)sub={name:E.name,email:E.email}
+      /* Sale de Demo (o quedó con la fecha de demo) hacia Prueba o Mensual: fecha y estado de verdad, no los 100 años.
+         «Prueba gratis» = los días de prueba desde hoy; «Mensual» = vence hoy, a la espera del pago (se registra en «Plan y cobros»).
+         Una cuenta pausada sigue pausada. Entre Prueba y Mensual de una cuenta normal no se toca nada, como antes.
+         La que quedó con fecha de demo pero YA pagó (activa, con meses o pagos) tampoco se toca aquí: esa se corrige con
+         «Cambiar plan o fecha», para no dejar sin página a alguien que pagó. */
+      else if(mon&&(SUBS[bid].demo||(monthly(SUBS[bid])&&lejos(SUBS[bid])&&SUBS[bid].status==="trial"&&!(+SUBS[bid].months>0)&&!(paidOf(bid)>0)))){sub.until=TS.fromMillis(E.plan==="trial"?Date.now()+(C.trialDays||7)*864e5:finHoy());if(SUBS[bid].status!=="suspended")sub.status="trial"}}
     bt.set(db.doc("subs/"+bid),sub,{merge:true});
     /* est solo se escribe si este guardado cambia status o until (o el negocio es nuevo o no tenía subs): si solo cambia el nombre,
        no se toca, para no pisar con la copia vieja del admin el estado que acaba de dejar un pago con tarjeta. */
