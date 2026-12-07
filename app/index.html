@@ -327,10 +327,7 @@ nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--
   #v-clientes{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0 28px;align-items:start}
   #v-clientes>h2,#v-clientes>.chips,#v-clientes>#cq,#v-clientes>#cList{grid-column:1}
   #v-clientes>#notesC{grid-column:2;grid-row:1 / span 4}
-  /* Números */
-  #v-numeros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start}
-  #v-numeros>.wnav,#v-numeros>#goalC,#v-numeros>.stats{grid-column:1/-1}
-  #v-numeros>.stats{grid-template-columns:repeat(4,1fr)}
+  /* Números: el acomodo por pestañas (columnas en la compu) está en ios.css, bloque «Números por pestañas» */
   #v-numeros .bars{height:140px}
   /* Ajustes */
   #v-ajustes{display:grid;grid-template-columns:420px minmax(0,1fr);gap:0 24px;align-items:start}
@@ -561,13 +558,25 @@ fbq('init','1670659898178288');fbq('track','PageView');
 
     <div id="v-numeros" class="view" hidden>
       <div class="wnav"><button class="ib" id="mP" aria-label="Mes anterior">‹</button><b id="mT"></b><button class="ib" id="mN" aria-label="Mes siguiente">›</button></div>
-      <div id="goalC"></div>
-      <div class="stats" id="stats"></div>
-      <div class="card"><h2>Ingresos por día</h2><div class="bars" id="bars"></div></div>
-      <div class="card"><h2>Servicios más vendidos</h2><div id="top"></div></div>
-      <div class="card"><h2>¿Cómo te conocieron?</h2><div id="srcs"></div></div>
-      <div class="card" id="refcard" hidden><h2>🎁 Referidos</h2><div id="refb"></div></div>
-      <div class="card"><div class="between"><h2 style="margin:0">Gastos</h2><button class="btn sm alt" id="addExp">+ Agregar</button></div><div id="exps" style="margin-top:6px"></div></div>
+      <div class="ntb" role="tablist" aria-label="Secciones de Números" id="nTabs"><button type="button" role="tab" id="nt-res" data-t="res" aria-controls="np-res" aria-selected="true">Resumen</button><button type="button" role="tab" id="nt-age" data-t="age" aria-controls="np-age" aria-selected="false" tabindex="-1">Agenda</button><button type="button" role="tab" id="nt-cli" data-t="cli" aria-controls="np-cli" aria-selected="false" tabindex="-1">Clientes</button><button type="button" role="tab" id="nt-rsv" data-t="rsv" aria-controls="np-rsv" aria-selected="false" tabindex="-1">Reservas</button><button type="button" role="tab" id="nt-gan" data-t="gan" aria-controls="np-gan" aria-selected="false" tabindex="-1">Ganancia</button></div>
+      <section class="npn" id="np-res" role="tabpanel" aria-labelledby="nt-res">
+        <div id="goalC"></div>
+        <section class="card ncmp" id="nCmp" aria-labelledby="nCmpT"><h2 class="nH" id="nCmpT">Este mes</h2><div class="stats" id="stats"></div><button type="button" class="nmas" id="nMas" aria-expanded="false" aria-controls="stats">Ver 4 cifras más<i class="nchv" aria-hidden="true"></i></button><p class="nnote" id="nCmpN"></p></section>
+        <div id="nHoy"></div>
+        <div id="nMini"></div>
+      </section>
+      <section class="npn" id="np-age" role="tabpanel" aria-labelledby="nt-age" hidden><div class="ngr" id="ng-age"></div></section>
+      <section class="npn" id="np-cli" role="tabpanel" aria-labelledby="nt-cli" hidden><div class="ngr" id="ng-cli"></div></section>
+      <section class="npn" id="np-rsv" role="tabpanel" aria-labelledby="nt-rsv" hidden><div class="ngr"><div class="nsl" id="ng-rsv"></div>
+        <section class="card ncd" data-k="srcs"><h2 class="nh"><button type="button" class="nch" aria-expanded="false" aria-controls="ncb-srcs"><span class="nct">¿Cómo te conocieron?</span><span class="ncf" id="srcsF"></span><i class="nchv" aria-hidden="true"></i></button></h2><div class="ncb" id="ncb-srcs" hidden><div id="srcs"></div><div id="srcsX"></div></div></section>
+        <section class="card ncd" data-k="ref" id="refcard" hidden><h2 class="nh"><button type="button" class="nch" aria-expanded="false" aria-controls="ncb-ref"><span class="nct">🎁 Referidos</span><i class="nchv" aria-hidden="true"></i></button></h2><div class="ncb" id="ncb-ref" hidden><div id="refb"></div></div></section>
+      </div></section>
+      <section class="npn" id="np-gan" role="tabpanel" aria-labelledby="nt-gan" hidden><div class="ngr"><div class="nsl" id="ng-gan"></div>
+        <section class="card ncd" data-k="bars"><h2 class="nh"><button type="button" class="nch" aria-expanded="false" aria-controls="ncb-bars"><span class="nct">Ingresos por día</span><span class="ncf" id="barsF"></span><i class="nchv" aria-hidden="true"></i></button></h2><div class="ncb" id="ncb-bars" hidden><div class="bars" id="bars" role="img"></div></div></section>
+        <section class="card ncd" data-k="top"><h2 class="nh"><button type="button" class="nch" aria-expanded="false" aria-controls="ncb-top"><span class="nct">Servicios más vendidos</span><span class="ncf" id="topF"></span><i class="nchv" aria-hidden="true"></i></button></h2><div class="ncb" id="ncb-top" hidden><div id="top"></div></div></section>
+        <section class="card ncd" data-k="exp"><div class="nhx2"><h2 class="nh"><button type="button" class="nch" aria-expanded="false" aria-controls="ncb-exp"><span class="nct">Gastos</span><span class="ncf" id="expsF"></span><i class="nchv" aria-hidden="true"></i></button></h2><button class="btn sm alt" id="addExp">+ Agregar</button></div><div class="ncb" id="ncb-exp" hidden><div id="exps" style="margin-top:6px"></div></div></section>
+        <div class="nsl" id="ng-gan2"></div>
+      </div></section>
     </div>
 
     <div id="v-ajustes" class="view" hidden>
@@ -1593,38 +1602,10 @@ $("mP").onclick=function(){MON.setMonth(MON.getMonth()-1);renderNum()};$("mN").o
 function monthSums(y,m){var pre=y+"-"+pad(m+1),J1=JOBS.filter(function(j){return String(j.date).indexOf(pre)===0}),done=J1.filter(function(j){return j.st==="Lista"}),inc=done.reduce(function(a,j){return a+(+j.total||0)},0);
   var E=EXP.filter(function(e){return String(e.date).indexOf(pre)===0}),ex=E.reduce(function(a,e){return a+(+e.amt||0)},0);
   return {pre:pre,J:J1,done:done,inc:inc,E:E,ex:ex,gan:inc-ex,cnt:done.length,newC:clients().filter(function(c){return c.first.indexOf(pre)===0}).length}}
-function delta(c,p,inv){if(!p&&!c)return "";if(!p)return '<em class="up">nuevo</em>';var x=Math.round((c-p)/Math.abs(p)*100),good=inv?x<=0:x>=0;return '<em class="'+(good?"up":"down")+'">'+(x>=0?"▲ +":"▼ ")+x+'%</em>'}
-function renderNum(){renderRef();var y=MON.getFullYear(),m=MON.getMonth(),days=new Date(y,m+1,0).getDate();$("mT").textContent=MN[m]+" "+y;
-  var c=monthSums(y,m),pv=new Date(y,m-1,1),p=monthSums(pv.getFullYear(),pv.getMonth()),pn=MN[pv.getMonth()];
-  var nov=c.J.filter(function(j){return j.st==="No vino"}).length,fut=c.J.filter(function(j){return j.st==="Confirmada"||j.st==="Por confirmar"}).reduce(function(a,j){return a+(+j.total||0)},0);
-  renderGoal(c,y,m);
-  $("stats").innerHTML='<div class="stat big"><span>Ganancia del mes</span><b>'+crc(c.gan)+'</b>'+delta(c.gan,p.gan)+'</div>'
-   +stat("Ingresos",crc(c.inc),delta(c.inc,p.inc))+stat("Gastos",crc(c.ex),delta(c.ex,p.ex,1))+stat("Citas atendidas",c.cnt,delta(c.cnt,p.cnt))+stat("Ticket promedio",crc(c.cnt?c.inc/c.cnt:0))+stat("Clientes nuevos",c.newC,delta(c.newC,p.newC))+stat("Por cobrar (agendado)",crc(fut))+(nov?stat("No llegaron",nov):"")
-   +'<p class="mute small" style="grid-column:1/-1;margin:-2px 0 0">El ▲▼ compara con '+pn+'.</p>';
-  var per=[];for(var d=1;d<=days;d++)per.push(0);c.done.forEach(function(j){per[+j.date.slice(8)-1]+=+j.total||0});var mx=Math.max.apply(null,per)||1;
-  $("bars").innerHTML=per.map(function(v,i){return '<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%" title="'+(i+1)+': '+crc(v)+'"></i>'}).join("");
-  /* se agrupa por el servicio, sin la etiqueta de a quién se le hizo («Baño · Rocky», «Lavado · Carro 2») */
-  var T=Object.create(null),SV=Object.create(null);(B.services||[]).forEach(function(x){SV[x.n]=1});c.done.forEach(function(j){(j.lines||[]).forEach(function(l){var k=String(l.n||""),ix;while(!SV[k]&&(ix=k.lastIndexOf(" · "))>0)k=k.slice(0,ix).trim(); /* se quita la etiqueta del final hasta dar con un servicio del negocio: «Lavado · SUV · Carro 2» cuenta como «Lavado · SUV» si ese servicio existe */
-    var t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=+l.p||0})});
-  var tk=Object.keys(T).sort(function(a,b){return T[b].v-T[a].v}).slice(0,6);
-  $("top").innerHTML=tk.length?tk.map(function(k){return '<div class="li"><span>'+esc(k)+' <span class="mute small">×'+T[k].n+'</span></span><b>'+crc(T[k].v)+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Marca citas como atendidas para ver tus servicios estrella.</p>';
-  var S={},sn=0;c.J.filter(active).forEach(function(j){if(!j.how)return;S[j.how]=(S[j.how]||0)+1;sn++});var sk=Object.keys(S).sort(function(a,b){return S[b]-S[a]});
-  $("srcs").innerHTML=sk.length?sk.map(function(k){var pc=Math.round(S[k]/sn*100);return '<div class="src"><div class="between"><span>'+esc(k)+'</span><b>'+S[k]+' · '+pc+'%</b></div><div class="sb"><i style="width:'+pc+'%"></i></div></div>'}).join(""):'<p class="mute small" style="margin:0">Cuando anotes "¿Cómo nos conoció?" en las citas, aquí ves qué te trae más clientes.</p>';
-  c.E.sort(function(a,b){return String(b.date).localeCompare(a.date)});
-  $("exps").innerHTML=c.E.length?c.E.map(function(e){return '<div class="li" data-id="'+esc(e._id)+'" style="cursor:pointer"><span>'+esc(e.desc)+'<br><span class="mute small">'+pd(e.date).getDate()+" "+MN[pd(e.date).getMonth()].slice(0,3)+(e.cat?" · "+esc(e.cat):"")+'</span></span><b>'+crc(e.amt)+'</b></div>'}).join(""):'<p class="mute small" style="margin:6px 0 0">Anota lo que gastas (materiales, alquiler, luz…) para saber tu ganancia real.</p>';
-  Array.prototype.forEach.call(document.querySelectorAll("#exps .li"),function(el){el.onclick=function(){openExp(EXP.find(function(x){return x._id===el.dataset.id}))}})}
-function stat(l,v,d){return '<div class="stat"><span>'+l+'</span><b>'+v+'</b>'+(d||"")+'</div>'}
-function renderGoal(c,y,m){var G=+B.goal||0,now=new Date(),cur=y===now.getFullYear()&&m===now.getMonth(),Cc=263.9,pct=G?Math.min(1,c.inc/G):0,dl=new Date(y,m+1,0).getDate()-now.getDate()+1;
-  var msg=!G?"Ponte una meta para ver cuánto te falta":c.inc>=G?"¡Meta cumplida! 🎉 Vas "+crc(c.inc-G)+" arriba":cur?"Te faltan "+crc(G-c.inc)+" · unos "+crc((G-c.inc)/Math.max(1,dl))+" por día":"Te faltaron "+crc(G-c.inc);
-  var lim=addD(ymd(now),-90),wd=[0,0,0,0,0,0,0],cl={};JOBS.forEach(function(j){if(j.st==="Lista"&&j.date>=lim){wd[pd(j.date).getDay()]+=+j.total||0;cl[j.cli]=(cl[j.cli]||0)+(+j.total||0)}});
-  var bi=wd.indexOf(Math.max.apply(null,wd)),tc=Object.keys(cl).sort(function(a,b){return cl[b]-cl[a]})[0];
-  $("goalC").innerHTML='<div class="card"><h2>🎯 Meta del mes</h2><div class="goal"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="Avance de la meta"><circle cx="52" cy="52" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle class="gr" id="gpr" cx="52" cy="52" r="42" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+Cc+'" stroke-dashoffset="'+Cc+'" transform="rotate(-90 52 52)"/><text class="gp" x="52" y="60" text-anchor="middle">'+Math.round(pct*100)+'%</text></svg><div><div class="mute small">Ingresos de '+MN[m]+'</div><b style="font:800 22px Bricolage Grotesque,system-ui,sans-serif">'+crc(c.inc)+'</b><div class="mute small">'+msg+'</div></div></div>'
-   +(Math.max.apply(null,wd)>0?'<div class="ins"><div>📈 Tu mejor día (últimos 3 meses): <b>'+DN[bi]+'</b></div>'+(tc?'<div>⭐ Cliente que más te ha dejado: <b>'+esc(tc)+'</b> ('+crc(cl[tc])+')</div>':'')+'</div>':'')
-   +'<label for="goalIn">Mi meta de ingresos por mes (₡)</label><div class="row"><input id="goalIn" type="number" inputmode="numeric" min="0" step="10000" value="'+(G||"")+'" placeholder="Ej: 500000" style="flex:2"><button class="btn sm alt" id="gSv" style="flex:1">Guardar</button></div></div>';
-  var pr=$("gpr");requestAnimationFrame(function(){requestAnimationFrame(function(){pr.style.strokeDashoffset=Cc*(1-pct)})});
-  $("gSv").onclick=function(){var v=Math.max(0,+$("goalIn").value||0);db.doc("biz/"+BID).set({goal:v},{merge:true}).then(function(){B.goal=v;toast(v?"Meta guardada 🎯":"Meta quitada");renderNum()},function(e){toast(errEs(e))})}}
+/* Números por pestañas (Resumen, Agenda, Clientes, Reservas, Ganancia): todo en app/numeros.js (NUM). monthSums queda aquí porque lo usa el asistente (ia.js). */
+function renderNum(){if(window.NUM)NUM.render();else $("mT").textContent=MN[MON.getMonth()]+" "+MON.getFullYear()}
 $("addExp").onclick=function(){if(!can("gastos")){upsell("gastos");return}openExp(null)};
-function openExp(e){var nw=!e;e=e||{desc:"",amt:"",date:ymd(new Date()),cat:"Materiales"};
+function openExp(e,cat0){var nw=!e;e=e||{desc:"",amt:"",date:ymd(new Date()),cat:cat0||"Materiales"};
   sheet('<h2>'+(nw?"Nuevo gasto":"Gasto")+'</h2><label for="eD">¿En qué?</label><input id="eD" maxlength="60" value="'+esc(e.desc)+'" placeholder="Ej: Productos, gasolina, alquiler">'
    +'<div class="row"><div><label for="eA">Monto (₡)</label><input id="eA" type="number" inputmode="numeric" min="0" value="'+esc(e.amt)+'"></div><div><label for="eF">Fecha</label><input id="eF" type="date" value="'+e.date+'"></div></div>'
    +'<label for="eC">Categoría</label><select id="eC">'+["Materiales","Alquiler","Servicios (luz, agua, internet)","Transporte","Publicidad","Salarios","Otros"].map(function(c){return '<option'+(c===e.cat?" selected":"")+'>'+c+'</option>'}).join("")+'</select>'
@@ -2580,6 +2561,6 @@ function favSheet(){sheet('<div id="fvW"><h2>⭐ Mis atajos</h2><p class="mute s
 if($("favEd"))$("favEd").onclick=favSheet;
 if(typeof B!=="undefined"&&B)renderFavs();
 </script>
-<script src="temas.js?v=2"></script><script src="premium.js?v=3"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script>
+<script src="temas.js?v=2"></script><script src="premium.js?v=3"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=1"></script>
 </body>
 </html>

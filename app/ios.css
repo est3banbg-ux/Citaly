@@ -605,6 +605,207 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 }
 @media (prefers-reduced-motion:reduce){:root #iaPill:active{transform:none}}
 
+/* =====================================================================
+   Números por pestañas (7 dic 2026): Resumen · Agenda · Clientes · Reservas · Ganancia (app/numeros.js).
+   Celular: una columna, poco scroll (tarjetas secundarias cerradas). Compu: Resumen en 3 columnas y el resto en 2-3.
+   Colores SOLO de las variables del tema; lo que se debe distinguir (hecho / agendado / falta, estados de la cartera,
+   el mapa de calor) también cambia de claridad, no solo de color.
+   ===================================================================== */
+/* pestañas: control segmentado parejo, las 5 en un renglón aun a 360 px */
+:root .ntb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px;border-radius:16px;margin:0 0 14px}
+.ntb{background:var(--ios-fill)}
+:root .ntb [role=tab]{min-width:0;min-height:44px;border:0;border-radius:13px;padding:0 2px;font-size:14px;font-weight:600;letter-spacing:-.2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;
+  transition:background-color .2s ease-out,color .2s ease-out,transform .16s var(--ios-e)}
+.ntb [role=tab]{background:transparent;color:var(--ink)}
+.ntb [role=tab][aria-selected=true]{background:var(--card);color:var(--acc);box-shadow:0 2px 8px -3px color-mix(in srgb,var(--ink) 35%,transparent)}
+:root .ntb [role=tab]:active{transform:scale(.96)}
+:root .ntb [role=tab]:focus-visible,:root .nch:focus-visible,:root .nmi:focus-visible,:root .nlb:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 45%,transparent)}
+@media (max-width:380px){:root .ntb [role=tab]{font-size:13px;letter-spacing:-.35px}}
+/* tarjetas: título que abre y cierra (celular), cifra corta a la derecha */
+:root .ncd{margin-bottom:10px}
+:root .ncd.nmain{margin-bottom:14px}
+:root .ncd .nh,:root .nH{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:1.25;display:flex;align-items:center;gap:8px}
+:root .nch{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:-10px 0;padding:0 2px;border:0;background:none;border-radius:12px;font:inherit;font-weight:700;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nch{color:var(--ink)}
+:root .nct{flex:1;min-width:0}
+:root .ncf{flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600;letter-spacing:-.2px}
+.ncf{color:var(--mute)}
+:root .nchv{flex:none;width:9px;height:9px;margin:0 6px 4px 2px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);transition:transform .2s var(--ios-e)}
+.nchv{border-color:var(--mute)}
+:root .nch[aria-expanded=true] .nchv{transform:rotate(-135deg);margin-bottom:-4px}
+:root .ncb{margin-top:12px}
+:root .ncb[hidden]{display:none}
+:root .nhx2{display:flex;align-items:center;gap:10px}:root .nhx2 .nh{flex:1;min-width:0}:root .nhx2>.btn{flex:none;width:auto}
+/* piezas */
+:root .nbig{margin:0;font-size:34px;font-weight:700;letter-spacing:-.8px;line-height:1.05}
+:root .nbig.sm{font-size:22px;letter-spacing:-.4px;line-height:1.2}
+:root .nsub{margin:6px 0 0;font-size:14px;line-height:1.4}
+.nsub{color:var(--mute)}.nsub b{color:var(--ink)}
+:root .nvac{margin:2px 0 0;font-size:15px;line-height:1.4}
+.nvac{color:var(--mute)}
+:root .ntip{margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.4}
+.ntip{background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--ink)}
+:root .ng2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+:root .ng2.n1{grid-template-columns:minmax(0,1fr)}
+:root .ntl{display:flex;flex-direction:column;gap:1px;min-width:0;padding:10px 12px;border-radius:14px}
+.ntl{background:var(--ios-fill)}
+:root .ntl span{font-size:13px;font-weight:500;line-height:1.25}.ntl span{color:var(--mute)}
+:root .ntl b{font-size:19px;font-weight:700;letter-spacing:-.3px;line-height:1.2;overflow-wrap:anywhere}
+:root .ntl small{font-size:12.5px;line-height:1.3}.ntl small{color:var(--mute)}
+:root .ntr{height:8px;border-radius:99px;overflow:hidden;margin-top:8px}
+.ntr{background:var(--ios-fill)}
+:root .ntr i{display:block;height:100%;border-radius:99px}
+.ntr i{background:var(--acc)}.ntr i.sf{background:color-mix(in srgb,var(--acc) 45%,var(--card))}.ntr i.gd{background:var(--ok)}
+:root .nrw{margin-top:12px}
+:root .nrh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px;line-height:1.3}
+:root .nrh b:first-child{font-weight:600;min-width:0;overflow-wrap:anywhere}:root .nrh b:last-child{flex:none;font-weight:700}
+:root .nrs{margin:4px 0 0;font-size:13px;line-height:1.35}.nrs{color:var(--mute)}
+:root .nbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}:root .nbtn .btn{width:auto;flex:0 1 auto}
+:root .nlst{margin-top:8px}
+:root .nli{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 0;font-size:15px;line-height:1.3;width:100%}
+.nli{border-bottom:1px solid var(--ios-sep);color:var(--ink)}:root .nli:last-child{border-bottom:0}
+:root .nli>span{flex:1;min-width:0}:root .nli>span b{display:block;font-weight:600;overflow-wrap:anywhere}
+:root .nli small{display:block;font-size:13px}.nli small{color:var(--mute)}
+:root .nli>b{flex:none;font-weight:700}
+:root .nlb{border-top:0;border-left:0;border-right:0;background:none;font:inherit;text-align:left;cursor:pointer;border-radius:0;-webkit-tap-highlight-color:transparent}
+:root .nlb:active{opacity:.65}
+:root .wn{font-style:normal;font-weight:600;border-radius:8px;padding:2px 8px;justify-self:start}
+.wn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--ink)}
+:root .ndot{display:inline-block;flex:none;width:10px;height:10px;border-radius:3px}
+/* cartera: al día / les toca / en riesgo / perdidos (de más oscuro a más claro) */
+.ncb4>.c1,.ndot.c1{background:var(--acc)}.ncb4>.c2,.ndot.c2{background:var(--warn)}.ncb4>.c3,.ndot.c3{background:var(--bad)}.ncb4>.c4,.ndot.c4{background:color-mix(in srgb,var(--mute) 38%,var(--card))}
+.nsbc>.v1,.ndot.v1{background:var(--acc)}.nsbc>.v2,.ndot.v2{background:color-mix(in srgb,var(--acc) 38%,var(--card))}
+:root .ncb4{display:flex;gap:2px;height:10px;border-radius:99px;overflow:hidden;margin-top:10px;width:100%}
+:root .ncb4.big{height:12px}
+:root .ncb4 i{display:block;height:100%}
+/* Resumen: meta y cierre del mes */
+:root .nhero{display:flex;flex-direction:column;gap:7px;border-radius:24px;padding:16px;margin-bottom:12px}
+.nhero{background:color-mix(in srgb,var(--acc) 10%,var(--card));color:var(--ink)}
+:root .nhl{margin:2px 0 0;font-size:14px;font-weight:500}.nhl{color:var(--mute)}
+:root .nhb{margin:-4px 0 0;font-size:32px;font-weight:700;letter-spacing:-1px;line-height:1.08;overflow-wrap:anywhere}
+:root .nbar{position:relative;height:12px;margin:4px 0 2px}
+:root .nbi{display:flex;height:100%;border-radius:99px;overflow:hidden}
+.nbi{background:var(--ios-fill)}
+:root .nbi i{display:block;height:100%}
+.nbi>.b1,.nlg .b1{background:var(--acc)}.nbi>.b2,.nlg .b2{background:color-mix(in srgb,var(--acc) 42%,var(--card))}
+.nbi>.b3,.nlg .b3{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--acc) 30%,transparent) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent)}
+:root .ngo{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;border-radius:2px;text-decoration:none}
+.ngo{background:var(--ink)}
+:root .nlg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+:root .nlg span{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;min-width:0;font-size:12.5px;line-height:1.3}.nlg span{color:var(--mute)}
+:root .nlg b{flex:0 0 100%;font-size:15px;font-weight:700;letter-spacing:-.2px;overflow-wrap:anywhere}.nlg b{color:var(--ink)}
+:root .nlg i{display:inline-block;width:9px;height:9px;border-radius:3px}
+:root .nhs{margin:0;font-size:14px;line-height:1.4}
+:root .nsug{display:flex;align-items:center;gap:8px}:root .nsug .nhs{flex:1;min-width:0}:root .nsug .btn{flex:none;width:auto;padding:0 14px}
+:root .nlk{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding:0 4px;vertical-align:middle;font-size:14px}
+:root .ned{display:flex;flex-direction:column;gap:6px}
+:root .ned[hidden]{display:none}
+:root .ned label{margin:0}
+:root .ned .row input{min-width:0}
+:root .ned .link{align-self:flex-start}
+/* Resumen: cifras con la comparación pareja (cuadritos dentro de la tarjeta) */
+:root .ncmp{padding:16px;margin-bottom:12px}
+:root .ncmp .nH{margin:0 0 10px}
+:root #nCmp .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+:root #nCmp .stat,:root #nCmp .stat.big{grid-column:auto;min-height:0;padding:8px 12px 9px;border-radius:14px;gap:1px;border:0;box-shadow:none}
+#nCmp .stat,#nCmp .stat.big{background:var(--ios-fill);color:var(--ink)}
+:root #nCmp .stat{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+:root #nCmp .stat span{flex:0 0 100%;font-size:13px;font-weight:500;line-height:1.25}#nCmp .stat span,#nCmp .stat.big span{color:var(--mute)}
+:root #nCmp .stat b,:root #nCmp .stat.big b{font-size:20px;font-weight:700;letter-spacing:-.4px;line-height:1.15;margin:0;overflow-wrap:anywhere}
+html:not(.tm-prem) #nCmp .stat.big b{color:var(--acc)}
+:root #nCmp .stat em{font-size:12.5px;font-weight:600;margin-top:1px}
+#nCmp .stat em.up,#nCmp .stat.big em.up{color:var(--ok)}#nCmp .stat em.down,#nCmp .stat.big em.down{color:var(--bad)}#nCmp .stat em.eq{color:var(--mute)}
+:root #nCmp .stat.mini{padding:7px 12px 8px;border-radius:12px;gap:0}
+:root #nCmp .stat.mini span{font-size:12.5px;line-height:1.25}
+:root #nCmp .stat.mini b{font-size:16px;letter-spacing:-.2px;line-height:1.25}
+:root .nnote{margin:8px 0 0;font-size:13px;line-height:1.35}.nnote{color:var(--mute)}
+:root #nCmp.nmen .stat.mini{display:none}
+:root .nmas{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:4px 0 -8px;padding:0;border:0;border-radius:12px;background:none;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.nmas{color:var(--acc)}.nmas .nchv{border-color:var(--acc)}
+:root .nmas[aria-expanded=true] .nchv{transform:rotate(-135deg);margin-bottom:-4px}
+:root .nmas[hidden]{display:none}
+:root .nmas:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 45%,transparent)}
+/* Resumen: qué hacer hoy */
+:root .nhoy{padding:16px 16px 6px;margin-bottom:12px}
+:root .nhoy .nH{margin:0 0 2px}
+:root .nhoy .nvac{margin:6px 0 10px}
+:root .nac{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0}
+.nac+.nac{border-top:1px solid var(--ios-sep)}
+:root .nai{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:17px}
+.nai{background:var(--soft)}
+:root .nam{flex:1;min-width:0;line-height:1.25}
+:root .nam b{display:block;font-size:15px;font-weight:600}
+:root .nam span{display:block;font-size:13px;margin-top:1px}.nam span{color:var(--mute)}
+:root .nac{min-height:56px;padding:6px 0;gap:10px}
+:root .nac .btn{flex:none;width:auto;padding:0 12px;font-size:14px}
+/* Resumen: una tarjeta corta por pestaña («Ver más ›») */
+:root .nmis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+:root .nmi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;column-gap:6px;row-gap:1px;min-width:0;padding:11px 13px 12px;border:0;border-radius:20px;text-align:left;font:inherit;cursor:pointer;
+  transition:transform .16s var(--ios-e);-webkit-tap-highlight-color:transparent}
+.nmi{background:var(--card);color:var(--ink)}
+.tm-prem .nmi{background:var(--p-solid);border:1px solid var(--p-edge);box-shadow:var(--sh)}
+html.glass .nmi{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+:root .nmi:active{transform:scale(.97)}
+:root .nmt{grid-row:1;grid-column:1;font-size:13px;font-weight:600}.nmt{color:var(--mute)}
+:root .nmv{grid-row:1;grid-column:2;font-size:13px;font-weight:600;white-space:nowrap}.nmv{color:var(--acc)}
+:root .nmf{grid-column:1/-1;font-size:18px;font-weight:700;letter-spacing:-.3px;line-height:1.2;overflow-wrap:anywhere}
+:root .nms{grid-column:1/-1;font-size:12.5px;line-height:1.3}.nms{color:var(--mute)}
+:root .nmi>.ngw,:root .nmi>.ncb4,:root .nmi>.nghr{grid-column:1/-1}
+:root .nmi .ngw,:root .nmi .ncb4,:root .nmi .nghr{display:none}
+:root .ngw{align-items:flex-end;gap:3px;height:36px;width:100%;margin-top:10px}
+:root .ngw i{flex:1;border-radius:3px}.ngw i{background:color-mix(in srgb,var(--acc) 35%,var(--card))}.ngw i.top1{background:var(--acc)}
+:root .nghr{flex-direction:column;gap:5px;width:100%;margin-top:10px}
+:root .nghr i{display:block;height:7px;border-radius:99px}.nghr i{background:color-mix(in srgb,var(--acc) 35%,var(--card))}.nghr i.top1{background:var(--acc)}
+/* Agenda: próximos 7 días y mapa de calor */
+:root .nds{margin-top:10px}
+:root .nd7{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:34px;font-size:14px}
+:root .nd7>span:first-child{font-weight:600}.nd7>span:first-child{color:var(--mute)}
+:root .nd7 .ntr{margin:0}
+:root .nd7 b{font-size:14px;text-align:right}
+:root .nd7 em{grid-column:2/-1;font-style:normal;font-size:13px}.nd7 em{color:var(--mute)}
+:root .nheat{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));gap:3px;align-items:center;margin-top:10px}
+:root .nhx{font-size:11.5px;font-weight:600;text-align:center}.nhx{color:var(--mute)}
+:root .nhh{font-size:11px;white-space:nowrap}.nhh{color:var(--mute)}
+:root .nhc{display:block;height:22px;border-radius:5px}
+.nhc.l0{background:color-mix(in srgb,var(--acc) 9%,var(--card))}.nhc.l1{background:color-mix(in srgb,var(--acc) 28%,var(--card))}.nhc.l2{background:color-mix(in srgb,var(--acc) 50%,var(--card))}
+.nhc.l3{background:color-mix(in srgb,var(--acc) 74%,var(--card))}.nhc.l4{background:var(--acc)}.nhc.lx{background:transparent;box-shadow:inset 0 0 0 1px var(--ios-sep)}
+:root .nhk{display:flex;align-items:center;gap:4px;margin-top:8px;font-size:12px}.nhk{color:var(--mute)}
+:root .nhk .nhc{width:16px;height:12px}
+/* Clientes: nuevos y los que vuelven */
+:root .nsb{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:120px;margin-top:10px}
+:root .nsb>span{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+:root .nsbc{flex:1;display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:36px;border-radius:8px;overflow:hidden}
+.nsbc{background:var(--ios-fill)}
+:root .nsbc i{display:block;width:100%}
+:root .nsb small{font-size:11.5px}.nsb small{color:var(--mute)}
+:root .nkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px}.nkey{color:var(--mute)}
+:root .nkey span{display:inline-flex;align-items:center;gap:6px}
+/* hojas de Números */
+:root .nwl .fxr{gap:8px}
+:root .nwl .fxr small{display:block;font-size:13px;font-weight:500}
+:root .nhw select{flex:none;width:auto;max-width:52%;min-height:44px;padding:8px 10px;font-size:15px}
+/* compu: mes y pestañas en un renglón; Resumen en 3 columnas (cabe en una pantalla) y las demás en 2-3 columnas */
+@media (min-width:1024px){
+  :root #v-numeros:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:24px;align-items:center}
+  :root #v-numeros>.wnav{margin:0 0 16px;gap:12px;justify-content:flex-start}
+  :root #v-numeros>.wnav b{min-width:150px;text-align:center}
+  :root #v-numeros>.ntb{justify-self:end;width:100%;max-width:640px;margin:0 0 16px}
+  :root #v-numeros>.npn{grid-column:1/-1;align-self:start}
+  :root #np-res:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+  :root #np-res:has(>#nHoy[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root #np-res>*{min-width:0;margin:0}
+  :root #np-res>#goalC>.nhero,:root #np-res>#nHoy>.card{height:100%;margin:0}
+  :root #np-res>#nMini{grid-column:1/-1}
+  :root .nmis{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0}
+  :root .nmi{min-height:0;padding:16px 18px;border-radius:24px}
+  :root .nmi .ngw,:root .nmi .ncb4,:root .nmi .nghr{display:flex}
+  :root .nmf{font-size:22px}
+  :root .ngr{columns:3 320px;column-gap:16px}
+  :root .nsl{display:contents}
+  :root .ngr .card{display:block;width:100%;margin:0 0 16px;break-inside:avoid;-webkit-column-break-inside:avoid}
+  :root .ncd .ncf{display:none}
+}
+
 /* === rendimiento === (29 nov 2026)
    Medido en celular emulado y en los videos del dueño: lo que hacía esperar eran las animaciones, no el código.
    Mismo movimiento tipo iPhone, más corto. Solo se cambian DURACIONES y RETRASOS (y dos blur): los fundidos de
