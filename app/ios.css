@@ -673,7 +673,7 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 .wn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--ink)}
 :root .ndot{display:inline-block;flex:none;width:10px;height:10px;border-radius:3px}
 /* cartera: al día / les toca / en riesgo / perdidos (de más oscuro a más claro) */
-.ncb4>.c1,.ndot.c1{background:var(--acc)}.ncb4>.c2,.ndot.c2{background:var(--warn)}.ncb4>.c3,.ndot.c3{background:var(--bad)}.ncb4>.c4,.ndot.c4{background:color-mix(in srgb,var(--mute) 38%,var(--card))}
+.ncb4>.c1,.ndot.c1{background:var(--acc)}.ncb4>.c2,.ndot.c2{background:var(--warn)}.ncb4>.c3,.ndot.c3{background:repeating-linear-gradient(135deg,var(--bad) 0 3px,color-mix(in srgb,var(--bad) 40%,var(--card)) 3px 6px)}.ncb4>.c4,.ndot.c4{background:color-mix(in srgb,var(--mute) 38%,var(--card))}
 .nsbc>.v1,.ndot.v1{background:var(--acc)}.nsbc>.v2,.ndot.v2{background:color-mix(in srgb,var(--acc) 38%,var(--card))}
 :root .ncb4{display:flex;gap:2px;height:10px;border-radius:99px;overflow:hidden;margin-top:10px;width:100%}
 :root .ncb4.big{height:12px}

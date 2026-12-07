@@ -1,5 +1,6 @@
 """Números y gastos: agregar/editar/borrar un gasto (Turbo), totales del mes (ingresos = citas atendidas,
-ganancia = ingresos - gastos), cierre del día con citas pagadas y que en Arranque «+ Agregar» gasto ofrece subir de plan."""
+ganancia = ingresos - gastos), cierre del día con citas pagadas y que en Arranque «+ Agregar» gasto ofrece subir de plan.
+(7 dic: las cifras siguen en Resumen; la lista de gastos está en la pestaña Ganancia, por eso la prueba la abre.)"""
 import datetime, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, html_mal, escribir, clic
@@ -45,6 +46,7 @@ with Banco() as b:
     p.wait_for_timeout(200)
     s = stats(p)
     b.ok("Gasto nuevo: los totales se actualizan solos (gastos 8.000, ganancia 27.000)", num(s.get("Gastos", "")) == 8000 and num(s.get("Ganancia del mes", "")) == 27000, s)
+    p.evaluate("()=>NUM.show('gan')"); p.wait_for_timeout(200)  # desde el 7 dic los gastos están en la pestaña Ganancia de Números
     b.ok("Gasto nuevo: aparece en la lista de gastos", "Gasolina" in p.evaluate("()=>document.getElementById('exps').innerText"))
     # Editar y borrar
     p.evaluate("()=>{var e=[...document.querySelectorAll('#exps .li')].find(x=>x.innerText.indexOf('Gasolina')>=0);e.click()}"); p.wait_for_timeout(200)

@@ -102,7 +102,7 @@ function occ(d0,d1,who){var o=0,bk=0,wd=[0,0,0,0,0,0,0],wo=[0,0,0,0,0,0,0];if(!h
     onDay(s).forEach(function(j){if(!active(j))return;if(who&&wkOf(j)!==who.k)return;b+=jIn(j,x.a,x.b)});b=Math.min(b,om);o+=om;bk+=b;var q=(pd(s).getDay()+6)%7;wd[q]+=b;wo[q]+=om}
   return {open:o,booked:bk,wd:wd,wo:wo}}
 /* horas libres de hoy (desde ahora) a 6 días más */
-function libres(c){var o=0,bk=0,hoy=0;if(!hoursOk())return null;for(var i=0;i<7;i++){var s=addD(c.t,i),x=win(s);if(!x)continue;var a=i?x.a:Math.max(x.a,c.nowMin);if(a>=x.b)continue;
+function libres(c){var o=0,bk=0;if(!hoursOk())return null;for(var i=0;i<7;i++){var s=addD(c.t,i),x=win(s);if(!x)continue;var a=i?x.a:Math.max(x.a,c.nowMin);if(a>=x.b)continue;
     var om=span(a,x.b)*capOf(s);if(!om)continue;var b=0;onDay(s).forEach(function(j){if(active(j))b+=jIn(j,a,x.b)});o+=om;bk+=Math.min(b,om)}
   return {open:o,booked:bk,free:Math.max(0,o-bk)}}
 
@@ -191,14 +191,14 @@ function rRes(c){var A=cliAll(),H=c.cur?hist(c):{ok:false,avg:[0,0,0,0,0,0,0],n:
   var cu=full,pv=null,ttl,note;
   if(c.cur){var dd=+c.t.slice(8),pe=Math.min(dd,c.plast);cu=sums(c.pre,c.d1,c.t);pv=sums(c.ppre,c.ppre+"-01",c.ppre+"-"+pad(pe));cu.nc=newC(A,c.d1,c.t);pv.nc=newC(A,c.ppre+"-01",c.ppre+"-"+pad(pe));
     ttl=dd===1?"Hoy, contra el 1 de "+MN[c.pm]:"Del 1 al "+dd+", contra "+MN[c.pm];note=dd===1?"El ▲▼ compara hoy con el 1 de "+MN[c.pm]+".":"El ▲▼ compara del 1 al "+dd+" con los mismos días de "+MN[c.pm]+"."}
-  else if(c.past){pv=sums(c.ppre,c.ppre+"-01",c.ppre+"-"+pad(c.plast));ttl=up(c.mes)+", contra "+MN[c.pm];note="El ▲▼ compara todo "+c.mes+" con todo "+MN[c.pm]+"."}
+  else if(c.past){pv=sums(c.ppre,c.ppre+"-01",c.ppre+"-"+pad(c.plast));cu.nc=newC(A,c.d1,c.dN);pv.nc=newC(A,c.ppre+"-01",c.ppre+"-"+pad(c.plast));ttl=up(c.mes)+", contra "+MN[c.pm];note="El ▲▼ compara todo "+c.mes+" con todo "+MN[c.pm]+"."}
   else{ttl=up(c.mes)+": lo agendado";note="Mes que viene: todavía no hay nada que comparar."}
   var M=inMon(c.pre),nov=0,fut=0;M.forEach(function(j){if(j.st==="No vino")nov++;else if(j.st==="Confirmada"||j.st==="Por confirmar")fut+=tot(j)});
   var nc=newC(A,c.d1,c.dN),k=pv?1:0;
   $("nCmpT").textContent=ttl;
   $("stats").innerHTML=sv("Ganancia del mes",crc(full.gan),k?dl(cu.gan,pv.gan):"","big")+sv("Ingresos",crc(full.inc),k?dl(cu.inc,pv.inc):"")+sv("Gastos",crc(full.ex),k?dl(cu.ex,pv.ex,{inv:1}):"")
     +sv(W(2)+" "+at(2),full.cnt,k?dl(cu.cnt,pv.cnt,{cnt:1}):"")
-    +sv("Ticket promedio",full.cnt?crc(full.tk):"—","","mini")+sv(up(cl(2))+" nuevos",nc,"","mini")+sv("Por cobrar (agendado)",crc(fut),"","mini")+sv("No llegaron",nov,"","mini");
+    +sv("Ticket promedio",full.cnt?crc(full.tk):"—",k&&cu.cnt&&pv.cnt?dl(cu.tk,pv.tk):"","mini")+sv(up(cl(2))+" nuevos",nc,k?dl(cu.nc,pv.nc,{cnt:1}):"","mini")+sv("Por cobrar (agendado)",crc(fut),"","mini")+sv("No llegaron",nov,"","mini");
   $("nCmpN").textContent=note;var mo=NUM.open.cifras===true||pcW(),mb=$("nMas");$("nCmp").classList.toggle("nmen",!mo);mb.setAttribute("aria-expanded",mo);mb.hidden=pcW();mb.firstChild.textContent=mo?"Menos cifras":"Ver 4 cifras más";
   /* ---- qué hacer hoy (solo el mes en curso) ---- */
   $("nHoy").innerHTML=c.cur?hoy(c,A,H,CR):"";$("nHoy").hidden=!c.cur;
@@ -412,7 +412,8 @@ function fillBars(c,done){var per=[],tt=0;for(var d=1;d<=c.last;d++)per.push(0);
   $("bars").innerHTML=per.map(function(v,i){return '<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%" title="'+(i+1)+': '+crc(v)+'"></i>'}).join("");$("barsF").textContent=crc(tt);
   $("bars").setAttribute("aria-label","Ingresos por día de "+c.mes+": "+crc(tt)+" en total")}
 /* se agrupa por el servicio, sin la etiqueta de a quién se le hizo («Baño · Rocky», «Lavado · Carro 2»): «Lavado · SUV · Carro 2» cuenta como «Lavado · SUV» si ese servicio existe */
-function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){(j.lines||[]).forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=+l.p||0})});
+function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=j.lines||[],cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0; /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
+  L.forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=cz?Math.max(0,tot(j)-Math.max(0,n0(j.fee))):(+l.p||0)})});
   var tk=Object.keys(T).sort(function(a,b){return T[b].v-T[a].v}).slice(0,6);
   $("top").innerHTML=tk.length?tk.map(function(k){return '<div class="li"><span>'+esc(k)+' <span class="mute small">×'+T[k].n+'</span></span><b>'+crc(T[k].v)+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Marcá '+w(2)+' como '+at(2)+' para ver tus servicios estrella.</p>';
   $("topF").textContent=tk.length?tk[0]:""}
