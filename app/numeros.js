@@ -214,7 +214,7 @@ function hoy(c,A,H,cr){var L=[],t=c.t;
   if(vac.length){var nm=vac.map(function(s){return s===t?"hoy":s===addD(t,1)?"mañana":"el "+DN[pd(s).getDay()]}),tt=vac.length>2?vac.length+" días de esta semana van vacíos":up(list(nm))+(vac.length>1?" van vacíos":" va vacío");
     L.push({k:"vacio",i:"📅",t:tt,s:H.n>=8&&vv>0?"Suelen dejarte unos "+aprox(vv):"Compartí tu link para llenarlos",b:"Compartir"})}
   var sm=[],smv=0;for(var d=addD(t,-14);d<t;d=addD(d,1))onDay(d).forEach(function(j){if(j.st==="Confirmada"||j.st==="Por confirmar"){sm.push(j);smv+=tot(j)}});
-  if(sm.length)L.push({k:"marcar",i:"🧾",t:nw(sm.length)+" "+(R().at[0].slice(-1)==="a"?"pasada":"pasado")+(sm.length===1?"":"s")+" sin marcar",s:smv?crc(smv)+" que no cuentan en tus ingresos":"Marcalas como "+at(2)+" o «No vino»",b:"Revisar"});
+  if(sm.length)L.push({k:"marcar",i:"🧾",t:nw(sm.length)+" sin marcar",s:"De días pasados"+(smv?" · "+crc(smv):""),b:"Revisar"});
   var hw=sinComo(c);if(hw.L.length>=3)L.push({k:"como",i:"📈",t:nw(hw.L.length)+" sin «cómo te conoció»",s:hw.v?crc(hw.v)+" sin saber de dónde vino":"Así sabés qué te trae "+cl(2),b:"Completar"});
   L=L.slice(0,3);
   return '<section class="card nhoy"><h2 class="nH">Qué hacer hoy</h2>'+(L.length?L.map(function(a){return '<div class="nac"><span class="nai" aria-hidden="true">'+a.i+'</span><span class="nam"><b>'+esc(a.t)+'</b><span>'+esc(a.s)+'</span></span>'+btn("hoy-"+a.k,a.b)+'</div>'}).join("")
@@ -232,13 +232,13 @@ function mini(c,A,cr){var o=[],d1=c.cur?c.t:c.dN;
     g:cr.n?'<span class="ncb4" aria-hidden="true"><i class="c1" style="width:'+pc(cr.dia.length,cn)+'%"></i><i class="c2" style="width:'+pc(cr.toca.length,cn)+'%"></i><i class="c3" style="width:'+pc(cr.riesgo.length,cn)+'%"></i><i class="c4" style="width:'+pc(cr.perd.length,cn)+'%"></i></span>':""});
   /* Reservas */
   var M=inMon(c.pre),web=0,nv=0;M.forEach(function(j){if(j.web===true)web++;if(j.st==="No vino")nv++});
-  o.push({t:"rsv",n:"Reservas",f:M.length?web+" de "+M.length:"—",s:M.length?(web===1?"reservó solo en tu página":"reservaron solos en tu página")+(nv?" · "+nv+" no "+(nv===1?"llegó":"llegaron"):""):"Sin "+w(2)+" este mes",
+  o.push({t:"rsv",n:"Reservas",f:M.length?web+" de "+M.length:"—",s:M.length?"por tu página":"Sin "+w(2)+" este mes",a:"Reservas: "+web+" de "+M.length+" "+w(M.length)+" reservaron solos por tu página",
     g:M.length?'<span class="ncb4" aria-hidden="true"><i class="c1" style="width:'+pc(web,M.length)+'%"></i><i class="c4" style="width:'+(100-pc(web,M.length))+'%"></i></span>':""});
   /* Ganancia */
   var S=porHora().slice(0,3),g=sums(c.pre,c.d1,c.dN);
-  o.push(S.length?{t:"gan",n:"Ganancia",f:crc(S[0].r)+" la hora",s:S[0].n+" es lo que más deja",g:'<span class="nghr" aria-hidden="true">'+S.map(function(x,i){return '<i style="width:'+Math.round(x.r/S[0].r*100)+'%"'+(i?"":' class="top1"')+'></i>'}).join("")+'</span>'}
+  o.push(S.length?{t:"gan",n:"Ganancia",f:crc(S[0].r)+" la hora",s:S[0].n,a:"Ganancia: "+S[0].n+" es lo que más deja, "+crc(S[0].r)+" la hora",g:'<span class="nghr" aria-hidden="true">'+S.map(function(x,i){return '<i style="width:'+Math.round(x.r/S[0].r*100)+'%"'+(i?"":' class="top1"')+'></i>'}).join("")+'</span>'}
     :{t:"gan",n:"Ganancia",f:crc(g.gan),s:"ganancia de "+c.mes,g:""});
-  return '<div class="nmis">'+o.map(function(x){return '<button type="button" class="nmi" data-go="'+x.t+'" aria-label="'+esc(x.n+": "+x.f+". "+x.s+". Ver más")+'"><span class="nmt">'+x.n+'</span><span class="nmv">Ver más ›</span><b class="nmf">'+esc(x.f)+'</b><span class="nms">'+esc(x.s)+'</span>'+x.g+'</button>'}).join("")+'</div>'}
+  return '<div class="nmis">'+o.map(function(x){return '<button type="button" class="nmi" data-go="'+x.t+'" aria-label="'+esc((x.a||x.n+": "+x.f+". "+x.s)+". Ver más")+'"><span class="nmt">'+x.n+'</span><span class="nmv">Ver más ›</span><b class="nmf">'+esc(x.f)+'</b><span class="nms">'+esc(x.s)+'</span>'+x.g+'</button>'}).join("")+'</div>'}
 
 /* ===================== AGENDA ===================== */
 function rAge(c){var h="",d1=c.cur?c.t:c.dN,per=c.cur?(+c.t.slice(8)===1?"hoy":"del 1 al "+(+c.t.slice(8))):"en "+c.mes,g=sums(c.pre,c.d1,c.dN);
