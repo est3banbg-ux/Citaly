@@ -189,3 +189,43 @@ with Banco() as b:
         b.ok("HTML en nombres a %d px: se ve como texto en las 5 pestañas y en las hojas, nada se ejecuta" % ancho, not mal and vis and not p.evaluate("()=>window.__ALERTS||[]"), mal)
         b.ok("…sin errores de JS ni HTML roto (%d px)" % ancho, not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
         p.context.close()
+
+    # ---------- 9. «Nuevos y los que vuelven»: nunca contra un mes en 0 (el primer mes de historia son todos nuevos) ----------
+    datos, u = negocio(type="barberia")
+    def vis(k, f, c):
+        datos["biz/U1/jobs/" + k] = job(k, f, "Lista", 6000, cli="Cli " + c, tel="8877%04d" % (ord(c) * 7))
+    for c in "ABCDE":
+        vis("jul" + c, "2026-07-10", c)            # julio: todos nuevos
+    for c in "AB":
+        vis("ago" + c, "2026-08-10", c)            # agosto: 2 vuelven
+    vis("agoF", "2026-08-11", "F")
+    for c in "ABCF":
+        vis("nov" + c, "2026-11-10", c)            # noviembre: 4 vuelven
+    vis("novG", "2026-11-11", "G")
+    vis("dicH", "2026-12-02", "H")
+    p = abrir(b, datos, u)
+    t = texto(p, "cli")
+    i = t.find("Nuevos y los que vuelven")
+    b.ok("Nuevos y los que vuelven: compara noviembre contra agosto (primer mes con gente que vuelve), no contra julio en 0",
+         "4 en noviembre contra 2 en agosto" in t and "contra 0 en" not in t, t[i:i + 300])
+    p.context.close()
+    datos, u = negocio(type="barberia")
+    for c in "ABC":
+        vis("oct" + c, "2026-10-10", c)
+    for c in "AB":
+        vis("nov" + c, "2026-11-10", c)
+    p = abrir(b, datos, u)
+    t = texto(p, "cli")
+    i = t.find("Nuevos y los que vuelven")
+    b.ok("…con solo 2 meses de datos sale la gráfica pero no la frase (no hay base razonable)", i >= 0 and "gente que ya te conoce" not in t, t[i:i + 300])
+    p.context.close()
+
+    # ---------- 10. recordatorios: etiquetas cortas que no se parten feo ----------
+    datos, u = negocio(type="barberia")
+    for k in range(4):
+        f = "2026-12-0%d" % (1 + k)
+        datos["biz/U1/jobs/R%d" % k] = job("R%d" % k, f, "Lista", 6000, web=True, waR=1, waC=1, waRd=f, waA="no" if k == 0 else "si", tel="8866%04d" % k)
+    p = abrir(b, datos, u, ancho=1440)
+    t = texto(p, "rsv")
+    b.ok("Recordatorios: «Confirmaron» y «Dijeron que no pueden» (sin «Tocaron «No puedo ir»»)", "Confirmaron\n3 de 4" in t and "Dijeron que no pueden\n1 de 4" in t and "Tocaron" not in t, t[t.find("Recordatorios"):][:300])
+    p.context.close()
