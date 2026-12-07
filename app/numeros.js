@@ -214,7 +214,7 @@ function hoy(c,A,H,cr){var L=[],t=c.t;
   if(vac.length){var nm=vac.map(function(s){return s===t?"hoy":s===addD(t,1)?"mañana":"el "+DN[pd(s).getDay()]}),tt=vac.length>2?vac.length+" días de esta semana van vacíos":up(list(nm))+(vac.length>1?" van vacíos":" va vacío");
     L.push({k:"vacio",i:"📅",t:tt,s:H.n>=8&&vv>0?"Suelen dejarte unos "+aprox(vv):"Compartí tu link para llenarlos",b:"Compartir"})}
   var sm=[],smv=0;for(var d=addD(t,-14);d<t;d=addD(d,1))onDay(d).forEach(function(j){if(j.st==="Confirmada"||j.st==="Por confirmar"){sm.push(j);smv+=tot(j)}});
-  if(sm.length)L.push({k:"marcar",i:"🧾",t:nw(sm.length)+(R().at[0].slice(-1)==="a"?" pasadas":" pasados")+" sin marcar",s:smv?crc(smv)+" que no cuentan en tus ingresos":"Marcalas como "+at(2)+" o «No vino»",b:"Revisar"});
+  if(sm.length)L.push({k:"marcar",i:"🧾",t:nw(sm.length)+" "+(R().at[0].slice(-1)==="a"?"pasada":"pasado")+(sm.length===1?"":"s")+" sin marcar",s:smv?crc(smv)+" que no cuentan en tus ingresos":"Marcalas como "+at(2)+" o «No vino»",b:"Revisar"});
   var hw=sinComo(c);if(hw.L.length>=3)L.push({k:"como",i:"📈",t:nw(hw.L.length)+" sin «cómo te conoció»",s:hw.v?crc(hw.v)+" sin saber de dónde vino":"Así sabés qué te trae "+cl(2),b:"Completar"});
   L=L.slice(0,3);
   return '<section class="card nhoy"><h2 class="nH">Qué hacer hoy</h2>'+(L.length?L.map(function(a){return '<div class="nac"><span class="nai" aria-hidden="true">'+a.i+'</span><span class="nam"><b>'+esc(a.t)+'</b><span>'+esc(a.s)+'</span></span>'+btn("hoy-"+a.k,a.b)+'</div>'}).join("")
@@ -307,8 +307,8 @@ function rCli(c){var A=cliAll(),h="",vis=[],gaps=[],sp=0,act=0,y1=addD(c.t,-365)
   var f0=Object.create(null);A.forEach(function(x){var ds=doneDates(x);if(ds.length)f0[x._k]=ds[0]});var Ms=[];for(var k=5;k>=0;k--){var dt=new Date(c.y,c.m-k,1);Ms.push({pre:dt.getFullYear()+"-"+pad(dt.getMonth()+1),n:MN[dt.getMonth()],nu:0,vu:0})}
   Ms.forEach(function(m){inMon(m.pre).forEach(function(j){if(j.st!=="Lista")return;var f=f0[cliK(j)];if(f&&f.slice(0,7)<m.pre)m.vu++;else m.nu++})});
   var mm=Math.max.apply(null,Ms.map(function(m){return m.nu+m.vu}))||1,act6=Ms.filter(function(m){return m.nu+m.vu}).length;
-  if(act6>=2){var fm=Ms.filter(function(m){return m.nu+m.vu})[0],lm=Ms[Ms.length-1];
-    h+=card("nuevos","Nuevos y los que vuelven",lm.vu+" vuelven",'<div class="nsb" role="img" aria-label="'+esc(Ms.map(function(m){return m.n+": "+m.vu+" vuelven, "+m.nu+" nuevos"}).join("; "))+'">'+Ms.map(function(m){return '<span><span class="nsbc"><i class="v2" style="height:'+Math.round(m.nu/mm*100)+'%"></i><i class="v1" style="height:'+Math.round(m.vu/mm*100)+'%"></i></span><small>'+m.n.slice(0,3)+'</small></span>'}).join("")+'</div>'
+  if(act6>=2){var fm=Ms.filter(function(m){return m.nu+m.vu})[0],lm=Ms[Ms.length-(c.cur?2:1)]; /* el mes en curso va a medias: se compara el último mes completo */
+    h+=card("nuevos","Nuevos y los que vuelven",lm.vu+lm.nu?P(pc(lm.vu,lm.vu+lm.nu))+" vuelven":"",'<div class="nsb" role="img" aria-label="'+esc(Ms.map(function(m){return m.n+": "+m.vu+" vuelven, "+m.nu+" nuevos"}).join("; "))+'">'+Ms.map(function(m){return '<span><span class="nsbc"><i class="v2" style="height:'+Math.round(m.nu/mm*100)+'%"></i><i class="v1" style="height:'+Math.round(m.vu/mm*100)+'%"></i></span><small>'+m.n.slice(0,3)+'</small></span>'}).join("")+'</div>'
       +'<div class="nkey"><span><i class="ndot v1"></i>Vuelven</span><span><i class="ndot v2"></i>Nuevos</span></div>'+(fm!==lm?tip(up(w(2))+" de gente que ya te conoce: "+lm.vu+" en "+lm.n+" contra "+fm.vu+" en "+fm.n+"."):""))}
   /* mejores clientes */
   var top=vis.slice().sort(function(a,b){return b.spent-a.spent}).slice(0,5);if(top.length>=2){var kk=Math.max(1,Math.ceil(vis.length*.2)),ts=vis.slice().sort(function(a,b){return b.spent-a.spent}).slice(0,kk).reduce(function(a,x){return a+x.spent},0);
