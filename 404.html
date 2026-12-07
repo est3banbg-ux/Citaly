@@ -3,7 +3,10 @@
 <script>
 // citalyapp.com/mi-negocio           →  página web de ese negocio  (/w/)
 // citalyapp.com/mi-negocio/reservar  →  página de reservas         (/r/)
+// citalyapp.com/blog/algo-que-no-existe →  /blog/  (igual /herramientas/ y /para/: son carpetas del sitio, no negocios).
+// Si lo que falta es el índice mismo (/blog/ sin nada), va a la portada: mandarlo a /blog/ otra vez sería recargar para siempre.
 (function(){var parts=location.pathname.replace(/^\/+|\/+$/g,"").toLowerCase().split("/"),p=parts[0],sub=parts[1]||"";
+if(p==="blog"||p==="herramientas"||p==="para"){location.replace(sub?"/"+p+"/"+location.search:"/");return}
 var q=location.search.replace(/^\?/,"");q=q?"&"+q:"";
 if(!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(p)){location.replace("/");return}
 location.replace((sub==="reservar"||sub==="r"?"/r/?n=":"/w/?n=")+p+q+location.hash)})();
