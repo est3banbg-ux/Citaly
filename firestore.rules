@@ -28,6 +28,15 @@ service cloud.firestore {
       return s.status != 'suspended' && s.until > request.time;
     }
     function str(v, max) { return v is string && v.size() <= max; }
+    // «Mi cita»: lo que el dueño puede cambiar además de día, hora y estado. Solo se revisa lo que cambia.
+    function mineOwnerOk(n, o) {
+      let ch = n.diff(o).affectedKeys();
+      return ch.hasOnly(['items', 'total', 'dur', 'zone', 'upd'])
+        && (!ch.hasAny(['items']) || (n.items is list && n.items.size() <= 30))
+        && (!ch.hasAny(['total']) || (n.total is number && n.total >= 0))
+        && (!ch.hasAny(['dur']) || (n.dur is number && n.dur > 0 && n.dur <= 1440))
+        && (!ch.hasAny(['zone']) || str(n.zone, 60));
+    }
     // Campos opcionales: si vienen, con su tipo y tamaño
     function opcStr(d, k, max) { return !(k in d) || str(d[k], max); }
     function opcNum(d, k, lo, hi) { return !(k in d) || (d[k] is number && d[k] >= lo && d[k] <= hi); }
@@ -296,8 +305,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['job', 'cli', 'tel', 'date', 'time', 'dur', 'items', 'total', 'zone', 'st', 'at'])
           && str(request.resource.data.job, 30) && str(request.resource.data.cli, 60) && str(request.resource.data.tel, 15)
           && request.resource.data.st == 'activa';
+        // El cliente (con su link) y el dueño mueven o cancelan: día, hora y estado.
         allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'time', 'st', 'upd'])
           && (request.resource.data.st == 'activa' || request.resource.data.st == 'cancelada');
+        // Solo el dueño: si cambia servicios, total, duración o zona desde la app, el link del cliente lo refleja (8 dic).
+        allow update: if isOwner(bid) && mineOwnerOk(request.resource.data, resource.data);
         allow delete: if isOwner(bid);
       }
 

@@ -2,7 +2,7 @@
    Para publicar algo nuevo: agregá una línea ARRIBA en items (la más nueva primero) y cambiá "v".
    Al cambiar "v", a cada dueño le sale el aviso una sola vez. */
 var CITALY_NEWS={
- v:"2026-11-27a",
+ v:"2026-12-08a",
  items:[
   {d:"2026-11-27",ic:"🖼️",t:"Logo y portada automáticos",x:"Si todavía no subiste logo ni fotos, tu página muestra un logo con tus iniciales y una portada según tu tipo de negocio. Cuando subís los tuyos, se usan los tuyos."},
   {d:"2026-11-27",ic:"🔗",t:"Tu link se ve mejor al compartirlo",x:"Al pegar tu link en WhatsApp, Facebook o TikTok ahora sale una vista previa con el nombre de tu negocio."},
@@ -54,6 +54,11 @@ var CITALY_NEWS={
   {d:"2026-11-05",ic:"🎯",t:"Metas y notas",x:"Metas de ingresos, notas, ubicación y portada de tus reservas."}
  ],
  fixes:[
+  {d:"2026-12-07",x:"En Números, «Nuevos y los que vuelven» ya no te compara contra un mes en cero."},
+  {d:"2026-11-28",x:"Guardar ya no falla si a tu negocio todavía le falta el horario."},
+  {d:"2026-11-28",x:"La hora de «Nueva cita» se lee completa en celulares angostos."},
+  {d:"2026-11-28",x:"El nombre de tu negocio, arriba en la app, cabe siempre en un renglón."},
+  {d:"2026-11-27",x:"En tu página Pro, un precio o un nombre muy largo ya no saca la tarjeta de la pantalla."},
   {d:"2026-11-26",x:"En Servicios y precios solo se podía editar o borrar el primer servicio. Ya se pueden todos."},
   {d:"2026-11-26",x:"Una reserva ya no se puede montar sobre otra cita cuando la hora no empieza en punto o y media."},
   {d:"2026-11-26",x:"Al abrir y guardar una cita larga (por ejemplo de 3 h 30) ya no se cambia sola a 1 hora."},
@@ -79,18 +84,15 @@ var CITALY_NEWS={
   {d:"2026-11-18",x:"Si te faltaba un dato al crear tu cuenta, el aviso sale junto a ese dato."}
  ],
  soon:[
-  {ic:"🔄",t:"Horario que cambia por semana",x:"Para quien trabaja una semana con un horario y la otra con otro: lo dejás armado una vez y se alterna solo.",s:"En camino"},
-  {ic:"🚘",t:"Placa y carro en cada cita",x:"Guardá la placa y el carro dentro de la cita y encontrala con el buscador escribiendo la placa.",s:"En camino"},
-  {ic:"📣",t:"Avisos fáciles de arreglar",x:"Una guía paso a paso para que los avisos te lleguen bien en iPhone, Huawei y Android.",s:"En camino"},
-  {ic:"🔑",t:"Iniciar sesión con Google y Facebook desde el celular",x:"Iniciar sesión más fácil desde el celular, sin pasos de más.",s:"En camino"},
-  {ic:"🧱",t:"Editor de páginas por niveles",x:"Personalizá tu página sección por sección, con más opciones en los planes altos.",s:"En camino"},
-  {ic:"✏️",t:"«Mi cita» siempre al día",x:"Si cambiás los servicios o el total de una cita, tu cliente también lo ve en su link.",s:"En camino"},
-  {ic:"🧑‍🤝‍🧑",t:"Equipo sin pisarse",x:"Si dos personas de tu equipo editan clientes al mismo tiempo, no se borran los cambios del otro.",s:"Más adelante"},
-  {ic:"📱",t:"El ícono de tu negocio en la app",x:"Al instalar Citaly en el celular, que salga con tu logo en vez del de Citaly.",s:"Más adelante"},
-  {ic:"🪄",t:"Diseñador de tu página con IA",x:"Contale a Citaly cómo querés tu página y te arma una propuesta.",s:"Más adelante"},
-  {ic:"🎥",t:"Subir videos directo",x:"Subí tus videos desde el celular, sin necesidad de links.",s:"Más adelante"},
-  {ic:"🏪",t:"App en Play Store",x:"Descargá Citaly desde la tienda, además de instalarla desde el navegador.",s:"Más adelante"},
-  {ic:"🍎",t:"Iniciar sesión con Apple",x:"Otra forma de iniciar sesión.",s:"Más adelante"}
+  {ic:"💬",t:"Recordatorios por WhatsApp, solos",x:"Tus clientes reciben el recordatorio de su cita por WhatsApp sin que movás un dedo, y confirman con un botón. Menos gente que se olvida y no llega.",s:"En camino"},
+  {ic:"🧱",t:"Armá tu página a tu gusto",x:"Un editor por bloques, desde el celular o la compu: mové secciones, cambiá textos y fotos y mirá cómo queda al instante. Más bloques en Turbo y Nitro.",s:"En camino"},
+  {ic:"🔄",t:"Horario que rota solo",x:"¿Una semana trabajás de mañana y la otra de tarde? Lo dejás armado una vez y tu página de reservas cambia sola cada semana.",s:"En camino"},
+  {ic:"🚘",t:"Buscá por placa",x:"Guardá la placa y el carro en cada cita: escribís la placa y aparece todo lo que le has hecho a ese carro.",s:"En camino"},
+  {ic:"🤖",t:"Tu WhatsApp contesta solo",x:"Un asistente con IA les responde precios y horarios a tus clientes y les deja la cita agendada mientras vos trabajás.",s:"Más adelante"},
+  {ic:"🪄",t:"Tu página hecha con IA",x:"Contale a Citaly de tu negocio y en un minuto te arma textos, colores y secciones listos para publicar.",s:"Más adelante"},
+  {ic:"🎥",t:"Videos directo desde tu celular",x:"Subí tus trabajos en video sin pegar links, y se ven en tu página junto a tus fotos.",s:"Más adelante"},
+  {ic:"🎨",t:"Más temas premium",x:"Nuevos acabados para tu app, con más fondos y animaciones para que trabajar en Citaly se sienta tuyo.",s:"Más adelante"},
+  {ic:"🏪",t:"Citaly en Play Store",x:"Descargala desde la tienda, como cualquier app, con tus avisos funcionando desde el primer día.",s:"Más adelante"}
  ]
 };
 
@@ -149,10 +151,22 @@ function newsBanner(){
   t=setTimeout(function(){bye(true)},9000);
 }
 
-/* Novedades automáticas: se suman las generadas desde los commits (novedades-auto.js) a las escritas a mano */
+/* Novedades automáticas: se suman las generadas desde los commits (novedades-auto.js) a las escritas a mano.
+   Líneas de commit «Novedad: emoji | Título | Texto» → Lo nuevo; «Arreglo: texto» → Arreglos.
+   Lo que ya salió en Lo nuevo con el mismo título que en Próximamente se quita solo de Próximamente. */
 (function(){try{
-  if(typeof CITALY_NEWS_AUTO==="undefined"||!CITALY_NEWS_AUTO.items||!CITALY_NEWS_AUTO.items.length)return;
-  var seen={},all=[];CITALY_NEWS_AUTO.items.concat(CITALY_NEWS.items).forEach(function(i){var k=i.d+"|"+i.t;if(seen[k])return;seen[k]=1;all.push(i)});
-  var idx=all.map(function(x,n){return[x,n]});idx.sort(function(a,b){return a[0].d<b[0].d?1:a[0].d>b[0].d?-1:a[1]-b[1]});
-  CITALY_NEWS.items=idx.map(function(x){return x[0]});CITALY_NEWS.v=CITALY_NEWS.v+"."+CITALY_NEWS_AUTO.v;
+  var A=typeof CITALY_NEWS_AUTO!=="undefined"&&CITALY_NEWS_AUTO?CITALY_NEWS_AUTO:null;
+  if(A&&A.items&&A.items.length){
+    var seen={},all=[];A.items.concat(CITALY_NEWS.items).forEach(function(i){var k=i.d+"|"+i.t;if(seen[k])return;seen[k]=1;all.push(i)});
+    var idx=all.map(function(x,n){return[x,n]});idx.sort(function(a,b){return a[0].d<b[0].d?1:a[0].d>b[0].d?-1:a[1]-b[1]});
+    CITALY_NEWS.items=idx.map(function(x){return x[0]});CITALY_NEWS.v=CITALY_NEWS.v+"."+A.v}
+  if(A&&A.fixes&&A.fixes.length){
+    var fs={},fa=[];A.fixes.concat(CITALY_NEWS.fixes||[]).forEach(function(i){var k=i.d+"|"+i.x;if(fs[k])return;fs[k]=1;fa.push(i)});
+    var fi=fa.map(function(x,n){return[x,n]});fi.sort(function(a,b){return a[0].d<b[0].d?1:a[0].d>b[0].d?-1:a[1]-b[1]});
+    CITALY_NEWS.fixes=fi.map(function(x){return x[0]})}
+}catch(e){}
+try{
+  function nk(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
+  var done={};CITALY_NEWS.items.forEach(function(i){done[nk(i.t)]=1});
+  CITALY_NEWS.soon=(CITALY_NEWS.soon||[]).filter(function(i){return !done[nk(i.t)]});
 }catch(e){}})();

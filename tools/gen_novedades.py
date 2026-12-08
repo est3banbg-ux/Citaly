@@ -4,6 +4,9 @@
 Convención: cualquier línea del mensaje de commit con el formato
     Novedad: <emoji> | <Título corto> | <Texto de 1-2 frases>
 agrega una novedad (el emoji puede faltar -> se usa 🆕). Varias líneas = varias novedades.
+Y cualquier línea
+    Arreglo: <Texto de 1 frase, en palabras del dueño>
+agrega un arreglo a la pestaña «Arreglos».
 La fecha es la del commit en hora de Costa Rica (UTC-6, sin horario de verano).
 
 Uso:  python3 tools/gen_novedades.py [--ref main] [--out app/novedades-auto.js]
@@ -22,6 +25,9 @@ MAX_ITEMS = 60
 DEFAULT_EMOJI = "\U0001F195"  # 🆕
 HEADER = "/* Generado automáticamente por tools/gen_novedades.py. No editar a mano. */\n"
 LINE_RE = re.compile(r"^\s*[-*>]?\s*Novedad\s*:\s*(.+?)\s*$", re.IGNORECASE)
+FIX_RE = re.compile(r"^\s*[-*>]?\s*Arreglo\s*:\s*(.+?)\s*$", re.IGNORECASE)
+MAX_FIXES = 60
+FIX_DESDE = "2026-12-08"  # antes de esta fecha «Arreglo:» se usaba para notas internas: no se publican
 FS, RS = "\x1f", "\x00"  # separador de campos / de commits (git log -z)
 
 
@@ -61,6 +67,7 @@ def collect(repo, ref):
     raw = git(repo, "log", ref, "-z", "--format=%H" + FS + "%h" + FS + "%ct" + FS + "%B")
     text = raw.decode("utf-8", errors="replace")
     items, seen, version = [], set(), None
+    fixes, fseen = [], set()
     for rec in text.split(RS):
         if not rec.strip():
             continue
@@ -71,6 +78,14 @@ def collect(repo, ref):
         d = datetime.fromtimestamp(int(ts), CR_TZ).strftime("%Y-%m-%d")
         found = False
         for line in msg.splitlines():
+            fm = FIX_RE.match(line)
+            if fm and d >= FIX_DESDE:
+                fx = fm.group(1).strip()
+                if fx and (fx.casefold(), d) not in fseen:
+                    fseen.add((fx.casefold(), d))
+                    fixes.append({"d": d, "x": fx})
+                found = True
+                continue
             m = LINE_RE.match(line)
             if not m:
                 continue
@@ -88,14 +103,16 @@ def collect(repo, ref):
             version = short  # git log va del más nuevo al más viejo
     # Orden estable: más nuevo primero (fecha desc; dentro del mismo día, orden de git log)
     items.sort(key=lambda it: it["d"], reverse=True)
-    return version or "0", items[:MAX_ITEMS]
+    fixes.sort(key=lambda it: it["d"], reverse=True)
+    return version or "0", items[:MAX_ITEMS], fixes[:MAX_FIXES]
 
 
-def render(version, items):
+def render(version, items, fixes=()):
     j = lambda s: json.dumps(s, ensure_ascii=False)
     objs = ",".join("{d:%s,ic:%s,t:%s,x:%s}" % (j(i["d"]), j(i["ic"]), j(i["t"]), j(i["x"]))
                     for i in items)
-    return HEADER + "var CITALY_NEWS_AUTO={v:%s,items:[%s]};\n" % (j(version), objs)
+    fx = ",".join("{d:%s,x:%s}" % (j(i["d"]), j(i["x"])) for i in fixes)
+    return HEADER + "var CITALY_NEWS_AUTO={v:%s,items:[%s],fixes:[%s]};\n" % (j(version), objs, fx)
 
 
 def main():
@@ -106,19 +123,19 @@ def main():
     a = ap.parse_args()
     out = a.out or os.path.join(a.repo, "app", "novedades-auto.js")
     ref = resolve_ref(a.repo, a.ref)
-    version, items = collect(a.repo, ref) if ref else ("0", [])
-    content = render(version, items)
+    version, items, fixes = collect(a.repo, ref) if ref else ("0", [], [])
+    content = render(version, items, fixes)
     try:
         with open(out, "r", encoding="utf-8", newline="") as f:
             if f.read() == content:
-                print("Sin cambios (%d novedades, v=%s)" % (len(items), version))
+                print("Sin cambios (%d novedades, %d arreglos, v=%s)" % (len(items), len(fixes), version))
                 return 0
     except FileNotFoundError:
         pass
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(content)
-    print("Escrito %s (%d novedades, v=%s)" % (out, len(items), version))
+    print("Escrito %s (%d novedades, %d arreglos, v=%s)" % (out, len(items), len(fixes), version))
     return 0
 
 

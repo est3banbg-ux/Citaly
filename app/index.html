@@ -1290,10 +1290,21 @@ function proAssign(data,old,want,newB,docs){var PR=prosOn();if(!PR.length||!newB
    que la cita se asignó (wkAt) o se reservó (at), la cita era de quien tenía ese cupo antes: cuenta como sin asignar. */
 function wkOf(j){var k=j&&j.wk;if(typeof k!=="number"||!(k>=0))return -1;var p=C.prosAll(B).filter(function(x){return x.k===k})[0];
   if(!p)return -1;if(+p.at>0&&+p.at>(+j.wkAt||+j.at||0)&&String(j.who||"")!==p.n)return -1;return k}
-/* El link «Mi cita» del cliente (mine/{tk}) guarda su propia copia del día y la hora: si el dueño mueve o cancela la cita
-   desde la app, se actualiza para que el cliente no vea la fecha vieja. Va aparte del guardado: si falla, la cita igual queda bien. */
+/* El link «Mi cita» del cliente (mine/{tk}) guarda su propia copia de la cita: si el dueño la mueve, la cancela o le cambia
+   los servicios, el total o la duración desde la app, se actualiza para que el cliente vea lo mismo que el dueño.
+   Va en dos pasos: primero día, hora y estado (lo que las reglas permiten desde siempre) y después servicios, total, duración y
+   zona (solo el dueño, reglas del 8 dic). Si las reglas nuevas todavía no están publicadas, el segundo paso falla callado y el
+   primero igual queda. Va aparte del guardado: si algo falla, la cita igual queda bien. */
+function mineExtra(j){var x={};
+  if(Array.isArray(j.items))x.items=j.items.slice(0,30).map(function(s){return String(s).slice(0,80)});
+  if(typeof j.total==="number"&&isFinite(j.total))x.total=Math.max(0,Math.round(j.total));
+  if(+j.dur>0)x.dur=Math.min(1440,Math.round(+j.dur));
+  if(typeof j.zone==="string")x.zone=j.zone.slice(0,60);
+  return x}
 function syncMine(j,gone){var tk=j&&j.tk;if(!tk||String(tk).length<20||!j.date||!j.time)return;
-  try{db.doc("biz/"+BID+"/mine/"+tk).update({date:j.date,time:j.time,st:gone||j.st==="Cancelada"||j.st==="No vino"?"cancelada":"activa",upd:Date.now()}).catch(function(){})}catch(e){}}
+  try{var ref=db.doc("biz/"+BID+"/mine/"+tk),x=gone?{}:mineExtra(j);
+    ref.update({date:j.date,time:j.time,st:gone||j.st==="Cancelada"||j.st==="No vino"?"cancelada":"activa",upd:Date.now()})
+      .then(function(){if(Object.keys(x).length)return ref.update(x)}).catch(function(){})}catch(e){}}
 /* Slots (bloques ocupados) de ciertos días, con la cita a la que pertenecen */
 function slotDocs(days){return Promise.all(days.map(function(d){return db.collection("biz/"+BID+"/slots").where("date","==",d).get().then(function(sn){var r=[];sn.forEach(function(x){r.push({id:x.id,job:(x.data()||{}).job})});return r})})).then(function(a){return [].concat.apply([],a)})}
 function restoreJob(cp){var d=Object.assign({},cp);delete d._id;writeJob(d,{},undefined,true).then(function(){toast("Cita recuperada ✓")},function(e){toast(errEs(e))})}

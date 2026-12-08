@@ -183,6 +183,12 @@ Rutas: `POST /` webhook de Polar `order.paid` (activa el plan por id de referenc
 18. **Velocidad de la app del dueño** (29 nov): los tiempos de animación (hoja .34/.24 s, grupo .32/.26 s, pestaña Laca/Perla .12 s) y los blur más livianos viven en el bloque `/* === rendimiento === */` al FINAL de `app/ios.css`; si cambia una duración, cambia también `setTimeout(shOffEnd,260)` en `closeSheet`. Lo que llega de Firestore se dibuja con `renderSoon()` (una vez por cuadro); `render()` directo sigue inmediato. `fitBn()` solo mide si cambió nombre/ancho/tema (`BNK`). El fundido `.fade` de tarjetas, «hoy» y primeros pasos es solo la primera vez (`html.ya`). El buscador de Clientes espera 120 ms. Prueba: `app/prueba_rendimiento.py`; medición en celular emulado: fuera del repo (`rendimiento.py`).
 19. **Blog y herramientas**: las notas siguen `tools/blog/LEEME.md` (máximo 2 por semana, cero inventos, precios solo con variables de `cfg.js`, nada legal como hecho). Se publican con `BLOG_ESTRICTO=1 node tools/gen-blog.mjs` + `python3 tools/gen-blog-og.py` y las pruebas de `venta/`. Las páginas con campos donde se escriben datos de clientes no llevan el píxel de Meta.
 
+20. **Novedades siempre al día** (pedido de Esteban, 8 dic; la gente entra a verlas). En el MISMO commit que publica algo que ve el dueño:
+    - Lo nuevo: línea `Novedad: emoji | Título | Texto` (sale sola con `novedades.yml`).
+    - Arreglo que nota el dueño: línea `Arreglo: texto en palabras del dueño` (sale sola en «Arreglos»; solo cuentan desde el 8 dic). Nada técnico ni interno.
+    - Si lo publicado estaba en Próximamente (`soon` de `app/novedades.js`), usar el MISMO título en la línea `Novedad:`: se quita solo de Próximamente. Si cambia el título, quitarlo a mano.
+    - Próximamente lleva solo lo que entusiasma (lo que hace decir «ya quiero que llegue»), nada técnico, máximo ~10, «En camino» = se está haciendo; «Más adelante» = decidido pero sin fecha. Al prometer algo nuevo, agregarlo también a `claude/proximamente-citaly.md` del proyecto.
+
 ## 7. Clientes (27 nov)
 - **Car keyss Detailing**: primer cliente, prueba hasta el **30 nov** → convertir a plan pago.
 - **Carwash Isabi (Luis)**, a domicilio (`carwash-isabi-a-domicilio`): de su pedido salieron "Mis clientes / clientes fijos"; pidió horario que rota por semana. Reportó que su link de reserva dice "No encontramos este negocio" (sale cuando no existe `pub/<slug>` del slug del link).
@@ -201,7 +207,7 @@ Después: horario que rota por semana (Carwash Isabi), editor de página por pla
 
 Pendientes técnicos:
 - `auth.citalyapp.com`: CNAME ya en Hostinger, falta verificar en Firebase (login Google/Facebook en celular).
-- Link "Mi cita" no refleja cambios de servicios o total hechos por el dueño (requiere cambiar reglas de `mine`, las publica Esteban).
+- ~~Link "Mi cita" no refleja cambios de servicios o total~~: código listo el 8 dic (`syncMine` en dos pasos + `mineOwnerOk` en las reglas). Solo se ve cuando Esteban publique las reglas del 8 dic; mientras tanto día, hora y estado siguen igual que antes.
 - `gen-seo.mjs` baja toda la colección `pub` en cada corrida (con logos/portadas en data URI): pedir solo los campos necesarios cuando crezcan los negocios.
 - Clientes del negocio a su propia colección para que el equipo no se pise (hoy el último que guarda gana). Requiere reglas nuevas.
 - Placa y carro dentro de cada cita; buscador general que encuentre por placa.

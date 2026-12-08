@@ -58,3 +58,35 @@ with Banco() as b:
     abrir_cita(p); poner(p, "jD", D2); poner(p, "jH", "14:00"); p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(800)
     j = p.evaluate("()=>window.__DB['biz/U1/jobs/J1']")
     b.ok("Si el link no existe, la cita igual se guarda y no se crea nada raro", j["date"] == D2 and mine(p) is None and not p.errs, [j, mine(p), p.errs])
+
+    # 8 dic: si el dueño cambia los servicios, el total o la duración, el link del cliente también lo muestra
+    datos, usuario = datos_con_cita()
+    p = abrir_app(b, datos, usuario)
+    abrir_cita(p)
+    p.evaluate("()=>{J.pick=['Lavado básico','Pulido de focos'];jApplyPick()}"); p.wait_for_timeout(200)
+    poner(p, "jP", "23000"); poner(p, "jDu", "150")
+    p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(900)
+    j = p.evaluate("()=>window.__DB['biz/U1/jobs/J1']"); m = mine(p)
+    b.ok("Servicios nuevos en la cita", j["items"] == ["Lavado básico", "Pulido de focos"], j.get("items"))
+    b.ok("El link del cliente muestra los servicios nuevos", m["items"] == ["Lavado básico", "Pulido de focos"], m)
+    b.ok("El link del cliente muestra el total nuevo", m["total"] == j["total"] == 23000, [m.get("total"), j.get("total")])
+    b.ok("El link del cliente muestra la duración nueva", m["dur"] == j["dur"] == 150, [m.get("dur"), j.get("dur")])
+    b.ok("Sigue activa y con sus datos", m["st"] == "activa" and m["cli"] == "Ana Web" and m["job"] == "J1", m)
+    b.ok("Sin errores (servicios)", not p.errs, p.errs[:3])
+
+    # Con las reglas de antes (todavía sin publicar las del 8 dic): servicios/total no pasan, pero día y hora sí
+    datos, usuario = datos_con_cita()
+    p = abrir_app(b, datos, usuario)
+    p.evaluate("""()=>{var od=db.doc.bind(db);db.doc=function(x){var r=od(x);if(String(x).indexOf('/mine/')>0){var ou=r.update.bind(r);
+      r.update=function(v){if('items' in v||'total' in v||'dur' in v)return Promise.reject({code:'permission-denied'});return ou(v)}}return r}}""")
+    abrir_cita(p); poner(p, "jD", D2); poner(p, "jH", "14:00"); poner(p, "jP", "20000")
+    p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(900)
+    j = p.evaluate("()=>window.__DB['biz/U1/jobs/J1']"); m = mine(p)
+    b.ok("Reglas viejas: la cita se guarda completa", j["date"] == D2 and j["total"] == 20000, j)
+    b.ok("Reglas viejas: el link igual tiene el día y la hora nuevos", m["date"] == D2 and m["time"] == "14:00" and m["st"] == "activa", m)
+    b.ok("Reglas viejas: el total del link queda como estaba, sin romper nada", m["total"] == 8000 and not p.errs, [m, p.errs[:3]])
+
+    # Al cancelar no se manda el segundo paso
+    abrir_cita(p); poner(p, "jE", "Cancelada"); p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(800)
+    w = p.evaluate("()=>window.__WRITES.filter(x=>x[1].indexOf('/mine/')>0).slice(-1)[0]")
+    b.ok("Al cancelar solo se cambia el estado del link", mine(p)["st"] == "cancelada" and "items" not in (w[2] or {}), w)
