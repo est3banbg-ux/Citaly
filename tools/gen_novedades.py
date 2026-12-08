@@ -25,7 +25,7 @@ MAX_ITEMS = 60
 DEFAULT_EMOJI = "\U0001F195"  # 🆕
 HEADER = "/* Generado automáticamente por tools/gen_novedades.py. No editar a mano. */\n"
 LINE_RE = re.compile(r"^\s*[-*>]?\s*Novedad\s*:\s*(.+?)\s*$", re.IGNORECASE)
-FIX_RE = re.compile(r"^\s*[-*>]?\s*Arreglo\s*:\s*(.+?)\s*$", re.IGNORECASE)
+FIX_RE = re.compile(r"^Arreglo\s*:\s*(.+?)\s*$", re.IGNORECASE)
 MAX_FIXES = 60
 FIX_DESDE = "2026-12-08"  # antes de esta fecha «Arreglo:» se usaba para notas internas: no se publican
 FS, RS = "\x1f", "\x00"  # separador de campos / de commits (git log -z)
@@ -84,8 +84,7 @@ def collect(repo, ref):
                 if fx and (fx.casefold(), d) not in fseen:
                     fseen.add((fx.casefold(), d))
                     fixes.append({"d": d, "x": fx})
-                found = True
-                continue
+                continue  # un arreglo solo no cambia la versión: no saca el aviso de «Hay novedades»
             m = LINE_RE.match(line)
             if not m:
                 continue

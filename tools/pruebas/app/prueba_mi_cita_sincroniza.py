@@ -90,3 +90,17 @@ with Banco() as b:
     abrir_cita(p); poner(p, "jE", "Cancelada"); p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(800)
     w = p.evaluate("()=>window.__WRITES.filter(x=>x[1].indexOf('/mine/')>0).slice(-1)[0]")
     b.ok("Al cancelar solo se cambia el estado del link", mine(p)["st"] == "cancelada" and "items" not in (w[2] or {}), w)
+
+# Los topes de mineExtra (app) calzan con mineOwnerOk (firestore.rules): si no, el segundo paso fallaría callado siempre
+import re as _re
+_raiz = os.path.join(os.path.dirname(__file__), "..", "..", "..")
+_reglas = open(os.path.join(_raiz, "firestore.rules"), encoding="utf-8").read()
+_app = open(os.path.join(_raiz, "app", "index.html"), encoding="utf-8").read()
+_f = _reglas[_reglas.index("function mineOwnerOk"):]; _f = _f[:_f.index("\n    }\n")]
+_m = _app[_app.index("function mineExtra"):]; _m = _m[:_m.index("return x}")]
+with Banco() as b:
+    b.ok("Reglas: mineOwnerOk deja items, total, dur, zone y upd", "['items', 'total', 'dur', 'zone', 'upd']" in _f, _f)
+    b.ok("Tope de servicios igual (30)", "size() <= 30" in _f and "slice(0,30)" in _m)
+    b.ok("Tope de duración igual (1440)", "<= 1440" in _f and "1440" in _m and "Math.max(1," in _m)
+    b.ok("Tope de zona igual (60)", "str(n.zone, 60)" in _f and "slice(0,60)" in _m)
+    b.ok("Las reglas del cliente no cambiaron", "affectedKeys().hasOnly(['date', 'time', 'st', 'upd'])" in _reglas)

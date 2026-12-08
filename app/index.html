@@ -1298,7 +1298,7 @@ function wkOf(j){var k=j&&j.wk;if(typeof k!=="number"||!(k>=0))return -1;var p=C
 function mineExtra(j){var x={};
   if(Array.isArray(j.items))x.items=j.items.slice(0,30).map(function(s){return String(s).slice(0,80)});
   if(typeof j.total==="number"&&isFinite(j.total))x.total=Math.max(0,Math.round(j.total));
-  if(+j.dur>0)x.dur=Math.min(1440,Math.round(+j.dur));
+  if(+j.dur>0)x.dur=Math.max(1,Math.min(1440,Math.round(+j.dur)));
   if(typeof j.zone==="string")x.zone=j.zone.slice(0,60);
   return x}
 function syncMine(j,gone){var tk=j&&j.tk;if(!tk||String(tk).length<20||!j.date||!j.time)return;

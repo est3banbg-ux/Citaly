@@ -54,7 +54,7 @@ var CITALY_NEWS={
   {d:"2026-11-05",ic:"🎯",t:"Metas y notas",x:"Metas de ingresos, notas, ubicación y portada de tus reservas."}
  ],
  fixes:[
-  {d:"2026-12-07",x:"En Números, «Nuevos y los que vuelven» ya no te compara contra un mes en cero."},
+  {d:"2026-12-07",x:"En Números, «Nuevos y los que vuelven» ya no muestra un cambio raro cuando el mes anterior no tuvo clientes."},
   {d:"2026-11-28",x:"Guardar ya no falla si a tu negocio todavía le falta el horario."},
   {d:"2026-11-28",x:"La hora de «Nueva cita» se lee completa en celulares angostos."},
   {d:"2026-11-28",x:"El nombre de tu negocio, arriba en la app, cabe siempre en un renglón."},
@@ -84,15 +84,16 @@ var CITALY_NEWS={
   {d:"2026-11-18",x:"Si te faltaba un dato al crear tu cuenta, el aviso sale junto a ese dato."}
  ],
  soon:[
-  {ic:"💬",t:"Recordatorios por WhatsApp, solos",x:"Tus clientes reciben el recordatorio de su cita por WhatsApp sin que movás un dedo, y confirman con un botón. Menos gente que se olvida y no llega.",s:"En camino"},
+  {ic:"💬",t:"Recordatorios por WhatsApp, solos",x:"Los clientes que reservan en tu página reciben el recordatorio por WhatsApp sin que movás un dedo, y confirman con un botón. En Nitro o como extra.",s:"En camino"},
   {ic:"🧱",t:"Armá tu página a tu gusto",x:"Un editor por bloques, desde el celular o la compu: mové secciones, cambiá textos y fotos y mirá cómo queda al instante. Más bloques en Turbo y Nitro.",s:"En camino"},
   {ic:"🔄",t:"Horario que rota solo",x:"¿Una semana trabajás de mañana y la otra de tarde? Lo dejás armado una vez y tu página de reservas cambia sola cada semana.",s:"En camino"},
-  {ic:"🚘",t:"Buscá por placa",x:"Guardá la placa y el carro en cada cita: escribís la placa y aparece todo lo que le has hecho a ese carro.",s:"En camino"},
-  {ic:"🤖",t:"Tu WhatsApp contesta solo",x:"Un asistente con IA les responde precios y horarios a tus clientes y les deja la cita agendada mientras vos trabajás.",s:"Más adelante"},
-  {ic:"🪄",t:"Tu página hecha con IA",x:"Contale a Citaly de tu negocio y en un minuto te arma textos, colores y secciones listos para publicar.",s:"Más adelante"},
+  {ic:"✏️",t:"«Mi cita» siempre al día",x:"Si cambiás los servicios, el total o la duración de una cita, tu cliente lo ve igualito en su link.",s:"En camino"},
+  {ic:"🚘",car:1,t:"Buscá por placa",x:"Guardá la placa y el carro en cada cita: escribís la placa y aparece todo lo que le has hecho a ese carro.",s:"En camino"},
+  {ic:"🤖",t:"Tu WhatsApp contesta solo",x:"Un asistente con IA les responde precios y horarios a tus clientes y les deja la cita agendada mientras vos trabajás. Como extra aparte.",s:"Más adelante"},
+  {ic:"🪄",t:"Tu página hecha con IA",x:"Contale a Citaly de tu negocio y te arma una propuesta de textos, colores y secciones para tu página.",s:"Más adelante"},
   {ic:"🎥",t:"Videos directo desde tu celular",x:"Subí tus trabajos en video sin pegar links, y se ven en tu página junto a tus fotos.",s:"Más adelante"},
-  {ic:"🎨",t:"Más temas premium",x:"Nuevos acabados para tu app, con más fondos y animaciones para que trabajar en Citaly se sienta tuyo.",s:"Más adelante"},
-  {ic:"🏪",t:"Citaly en Play Store",x:"Descargala desde la tienda, como cualquier app, con tus avisos funcionando desde el primer día.",s:"Más adelante"}
+  {ic:"🎨",t:"Más temas premium",x:"Nuevos acabados para tu app, con más colores y fondos para que trabajar en Citaly se sienta tuyo.",s:"Más adelante"},
+  {ic:"🏪",t:"Citaly en Play Store",x:"Descargala desde la tienda de Android, como cualquier app.",s:"Más adelante"}
  ]
 };
 
@@ -113,7 +114,7 @@ function newsSheet(tab){
     var h="";if(i.d!==last){last=i.d;h='<div class="ngh">'+esc(newsDate(i.d))+'</div>'}
     var old=ix>=SHOW;if(old)nOld++;
     return (old?'<div class="nold" hidden>':'<div>')+h+'<div class="nw"><span class="ic">'+esc(i.ic)+'</span><div><b>'+esc(i.t)+(isNew(i)?' <span class="npill">Nuevo</span>':'')+'</b><p>'+esc(i.x)+'</p></div></div></div>'}).join("")+(nOld?'<button type="button" class="btn alt" id="nMore" style="width:100%;margin-top:12px">Mostrar más ('+nOld+')</button>':'');
-  var so=N.soon.map(function(i){return '<div class="nw"><span class="ic">'+esc(i.ic)+'</span><div><b>'+esc(i.t)+' <span class="nst'+(i.s==="En camino"?' go':'')+'">'+esc(i.s)+'</span></b><p>'+esc(i.x)+'</p></div></div>'}).join("");
+  var so=N.soon.filter(function(i){return !i.car||typeof carBiz!=="function"||carBiz()}).map(function(i){return '<div class="nw"><span class="ic">'+esc(i.ic)+'</span><div><b>'+esc(i.t)+' <span class="nst'+(i.s==="En camino"?' go':'')+'">'+esc(i.s)+'</span></b><p>'+esc(i.x)+'</p></div></div>'}).join("");
   var fxl="",fl="";(N.fixes||[]).forEach(function(i){if(i.d!==fl){fl=i.d;fxl+='<div class="ngh">'+esc(newsDate(i.d))+'</div>'}fxl+='<div class="nw"><span class="ic">🛠️</span><div><p style="margin:0;color:var(--ink)">'+esc(i.x)+'</p></div></div>'});
   sheet('<div class="nhd"><h2>🚀 Novedades</h2><button type="button" class="nclose" id="nX" aria-label="Cerrar">✕</button></div><p class="mute small" style="margin-top:-4px">Lo que mejoramos en Citaly y lo que viene.</p>'
     +'<div class="chips ntabs" role="tablist"><button type="button" class="chip" role="tab" id="ntN" data-nt="new" aria-selected="true">✨ Lo nuevo</button><button type="button" class="chip" role="tab" id="ntS" data-nt="soon" aria-selected="false">🔜 Próximamente</button>'+((N.fixes||[]).length?'<button type="button" class="chip" role="tab" id="ntF" data-nt="fix" aria-selected="false">🛠️ Arreglos</button>':'')+'</div>'
@@ -166,7 +167,7 @@ function newsBanner(){
     CITALY_NEWS.fixes=fi.map(function(x){return x[0]})}
 }catch(e){}
 try{
-  function nk(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
+  function nk(t){var x=String(t||"").toLowerCase();if(x.normalize)x=x.normalize("NFD");return x.replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
   var done={};CITALY_NEWS.items.forEach(function(i){done[nk(i.t)]=1});
   CITALY_NEWS.soon=(CITALY_NEWS.soon||[]).filter(function(i){return !done[nk(i.t)]});
 }catch(e){}})();
