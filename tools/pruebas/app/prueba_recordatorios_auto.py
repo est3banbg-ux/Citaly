@@ -61,35 +61,65 @@ def waauto(b, p):
 USO = {"ok": True, "live": True, "plan": "nitro", "max": 150, "n": 37, "on": False}
 
 with Banco() as b:
-    # ---------- 1) Arranque: candado, sin interruptor, sin llamadas ----------
+    # ---------- 1) Plan pausado (o vencido): candado, sin interruptor, sin llamadas ----------
+    # (desde el 8 dic todos los planes traen mensajes: Arranque 30, Turbo 90, Nitro 150; el candado queda solo para quien no tiene un plan activo)
     d, u = datos()
-    p = abrir_app(b, d, u, "arranque", antes=ESPIA)
-    b.ok("[arranque] la fila de Ajustes existe y trae el candado «Nitro»",
-         p.evaluate("()=>{var r=document.querySelector('.set[data-s=\"waa\"]');return !!r&&/Nitro/.test((r.querySelector('.lk')||{}).textContent||'')}"))
+    d["subs/U1"] = dict(PLANES["arranque"], status="suspended")
+    p = abrir_app(b, d, u, None, antes=ESPIA)
+    b.ok("[pausado] la fila de Ajustes existe y trae el candado «Arranque»",
+         p.evaluate("()=>{var r=document.querySelector('.set[data-s=\"waa\"]');return !!r&&/Arranque/.test((r.querySelector('.lk')||{}).textContent||'')}"))
     abrir_hoja(p)
     t = texto_hoja(p)
-    b.ok("[arranque] la hoja explica y muestra la vista previa con el nombre del negocio",
+    b.ok("[pausado] la hoja explica y muestra la vista previa con el nombre del negocio",
          "Recordatorios automáticos por WhatsApp" in t and "te recordamos tu cita en Taller Prueba" in t and "↩ Confirmo" in t and "↩ No puedo ir" in t and "Ver mi cita" not in t, t[:400])
-    b.ok("[arranque] la hoja dice para qué citas sale", "Sale para las citas que tus clientes reservan en tu página." in t, t[:500])
-    b.ok("[arranque] candado «Viene incluido en Nitro» y botón «Ver planes»", "Viene incluido en" in t and "Nitro" in t and p.evaluate("()=>!!document.getElementById('waPl')"), t[:400])
-    b.ok("[arranque] no hay interruptor ni botón de prueba", p.evaluate("()=>!document.getElementById('waaOn')&&!document.getElementById('waaT')"))
-    href = p.evaluate("()=>(document.getElementById('waEx')||{}).href||''")
-    b.ok("[arranque] «Pedir el extra» abre WhatsApp a soporte con el mensaje listo",
-         "50661506610" in href and "quiero agregar los recordatorios automáticos a mi plan. Mi negocio es Taller Prueba." in __import__("urllib.parse").parse.unquote(href), href[:200])
-    b.ok("[arranque] el extra muestra su precio y los 150 mensajes", "2" in t and "900 al mes" in t.replace("\xa0", " ").replace(".", " ") and "150 mensajes" in t, t)
+    b.ok("[pausado] la hoja dice para qué citas sale", "Sale para las citas que tus clientes reservan en tu página." in t, t[:500])
+    b.ok("[pausado] candado «Viene en todos los planes» con los mensajes de cada plan y «Ver planes»",
+         "Viene en todos los planes" in t and "Arranque 30" in t and "Turbo 90" in t and "Nitro 150" in t and p.evaluate("()=>!!document.getElementById('waPl')"), t[:500])
+    b.ok("[pausado] no hay interruptor, botón de prueba ni «Pedir el extra»", p.evaluate("()=>!document.getElementById('waaOn')&&!document.getElementById('waaT')&&!document.getElementById('waEx')"))
     p.evaluate("()=>document.getElementById('waPl').click()"); p.wait_for_timeout(500)
-    b.ok("[arranque] «Ver planes» abre los planes", p.evaluate("()=>/Turbo/.test(document.getElementById('shC').textContent)&&/Nitro/.test(document.getElementById('shC').textContent)&&!document.getElementById('waLk')"))
-    b.ok("[arranque] ninguna llamada a /wa/", p.evaluate(WA) == [], p.evaluate(WA))
-    b.ok("[arranque] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
+    b.ok("[pausado] «Ver planes» abre los planes", p.evaluate("()=>/Turbo/.test(document.getElementById('shC').textContent)&&/Nitro/.test(document.getElementById('shC').textContent)&&!document.getElementById('waLk')"))
+    b.ok("[pausado] ninguna llamada a /wa/", p.evaluate(WA) == [], p.evaluate(WA))
+    b.ok("[pausado] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
+    p.context.close()
+
+    # ---------- 1b) Arranque y Turbo sin el extra: ya lo tienen (30 y 90 al mes) ----------
+    for plan, mx in (("arranque", 30), ("turbo", 90)):
+        d, u = datos()
+        p = abrir_app(b, d, u, plan, antes=ESPIA)
+        worker(p, uso=dict(USO, plan=plan, max=mx, n=4))
+        b.ok(f"[{plan}] la fila no trae candado", p.evaluate("()=>!document.querySelector('.set[data-s=\"waa\"] .lk')"))
+        abrir_hoja(p); p.wait_for_timeout(400)
+        t = texto_hoja(p)
+        b.ok(f"[{plan}] tiene interruptor y botón de prueba", p.evaluate("()=>!!document.getElementById('waaOn')&&!!document.getElementById('waaT')&&!document.getElementById('waLk')"))
+        b.ok(f"[{plan}] dice «4 de {mx} mensajes este mes» y que cada mensaje usa 1", f"4 de {mx} mensajes este mes" in t and "Cada mensaje que sale usa 1" in t, t[-600:])
+        href = p.evaluate("()=>(document.getElementById('waEx')||{}).href||''")
+        b.ok(f"[{plan}] ofrece el extra (150 más al mes, con su precio) y «Pedir el extra» abre WhatsApp a soporte con el mensaje listo",
+             "150 más al mes" in t and "900" in t and "50661506610" in href and "quiero agregar el extra de recordatorios automáticos (150 mensajes más al mes). Mi negocio es Taller Prueba." in __import__("urllib.parse").parse.unquote(href), [t[-400:], href[:160]])
+        b.ok(f"[{plan}] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
+        p.context.close()
+
+    # Se acabaron los mensajes del mes (biz.waTope, lo anota el Worker): no se promete ningún WhatsApp automático (revisión de Opus, 9 dic)
+    d, u = datos(waAuto={"on": True, "conf": True, "rem": True}, waLive=True)
+    p = abrir_app(b, d, u, "arranque")
+    MES = p.evaluate("()=>ymd(new Date()).slice(0,7)")
+    J = "{date:addD(ymd(new Date()),3),time:'10:00',web:true,cli:'Ana',items:['Lavado'],total:8000,st:'Confirmada'}"
+    b.ok("[tope] con mensajes: publica waC y la confirmación avisa del recordatorio", p.evaluate("()=>waPub(B)&&/El día antes te llega/.test(msgFor('conf',%s))" % J))
+    p.evaluate("m=>{B.waTope=m+'|30'}", MES)
+    b.ok("[tope] sin mensajes este mes: ya no publica waC ni promete el recordatorio", p.evaluate("()=>waTopeOn(B)&&!waPub(B)&&!/El día antes te llega/.test(msgFor('conf',%s))" % J))
+    p.evaluate("()=>{B.waTope='2020-01|30'}")
+    b.ok("[tope] el de un mes pasado no cuenta: vuelve a prometer", p.evaluate("()=>!waTopeOn(B)&&waPub(B)"))
+    p.evaluate("m=>{B.waTope=m+'|30';SUB=Object.assign({},SUB,{waauto:true})}", MES)
+    b.ok("[tope] si le activaron el extra (30 → 180), vuelve a prometer aunque el tope sea de este mes", p.evaluate("()=>waMax(waPlan())===180&&!waTopeOn(B)&&waPub(B)"))
     p.context.close()
 
     # Arranque en la app de Play Store: sin precio ni «Pedir el extra»
     d, u = datos()
     p = abrir_app(b, d, u, "arranque", antes=ESPIA + "try{localStorage.setItem('citaly_play','1')}catch(e){};")
-    abrir_hoja(p)
+    worker(p, uso=dict(USO, plan="arranque", max=30, n=4))
+    abrir_hoja(p); p.wait_for_timeout(400)
     t = texto_hoja(p)
-    b.ok("[arranque · Play Store] candado y «Ver planes», pero sin precio ni «Pedir el extra»",
-         p.evaluate("()=>!!document.getElementById('waPl')&&!document.getElementById('waEx')") and "₡" not in t and "agregalo" not in t, t[:300])
+    b.ok("[arranque · Play Store] lo tiene, pero sin precio ni «Pedir el extra»",
+         p.evaluate("()=>!!document.getElementById('waaOn')&&!document.getElementById('waEx')") and "₡" not in t and "Pedir el extra" not in t, t[-300:])
     p.context.close()
 
     # Arranque con el extra activado por el admin (subs.waauto): lo tiene, sin candado
@@ -118,13 +148,28 @@ with Banco() as b:
     b.ok("[nitro] la hoja dice para qué citas sale (las reservadas en la página)", p.evaluate("()=>(document.getElementById('waaWeb')||{}).textContent") == "Sale para las citas que tus clientes reservan en tu página.")
     p.evaluate("()=>document.getElementById('waaOn').click()"); p.wait_for_timeout(400)
     w = waauto(b, p)
-    b.ok("[nitro] encender guarda waAuto {on:true, conf:true, rem:true} con set+merge", len(w) == 1 and w[0][0] == "set" and w[0][2] == {"waAuto": {"on": True, "conf": True, "rem": True}}, w)
-    b.ok("[nitro] y queda en la base y en B", p.evaluate("()=>JSON.stringify(window.__DB['biz/U1'].waAuto)+JSON.stringify(B.waAuto)") == '{"on":true,"conf":true,"rem":true}' * 2)
+    b.ok("[nitro] encender guarda waAuto {on:true, conf:true, rem:true} con set+merge", len(w) == 1 and w[0][0] == "set" and w[0][2] == {"waAuto": {"on": True, "conf": True, "rem": True, "antes": 0}}, w)
+    b.ok("[nitro] y queda en la base y en B", p.evaluate("()=>JSON.stringify(window.__DB['biz/U1'].waAuto)+JSON.stringify(B.waAuto)") == '{"on":true,"conf":true,"rem":true,"antes":0}' * 2)
     b.ok("[nitro] el resto del negocio sigue igual", p.evaluate("()=>window.__DB['biz/U1'].name==='Taller Prueba'&&window.__DB['biz/U1'].services.length===2"))
     b.ok("[nitro] encendido: aparecen las dos casillas marcadas", p.evaluate("()=>document.getElementById('waaC').checked&&document.getElementById('waaR').checked"))
     p.evaluate("()=>document.getElementById('waaC').click()"); p.wait_for_timeout(400)
-    b.ok("[nitro] quitar «Confirmación cuando reserva» guarda conf:false", waauto(b, p)[-1][2] == {"waAuto": {"on": True, "conf": False, "rem": True}}, waauto(b, p)[-1])
-    b.ok("[nitro] encendido cuenta para recomendar Nitro", p.evaluate("()=>usedFeats().some(f=>/Recordatorios automáticos/.test(f.n)&&f.k==='nitro')&&recPlan()==='nitro'"))
+    b.ok("[nitro] quitar «Confirmación cuando reserva» guarda conf:false", waauto(b, p)[-1][2] == {"waAuto": {"on": True, "conf": False, "rem": True, "antes": 0}}, waauto(b, p)[-1])
+    # Recordatorio del mismo día (8 dic): selector Apagado / 30 min / 1 hora / 2 horas antes
+    b.ok("[nitro] mismo día: el selector arranca en Apagado y trae las 4 opciones", p.evaluate("()=>{var s=document.getElementById('waaA');return !!s&&s.value==='0'&&[].map.call(s.options,function(o){return o.textContent}).join('|')==='Apagado|30 minutos antes|1 hora antes|2 horas antes'}"))
+    b.ok("[nitro] mismo día apagado: no muestra la vista previa de hoy", "El mismo día le llega" not in texto_hoja(p))
+    p.evaluate("()=>{var s=document.getElementById('waaA');s.value='30';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(400)
+    b.ok("[nitro] elegir 30 minutos guarda antes:30 (número) con set+merge", waauto(b, p)[-1][2] == {"waAuto": {"on": True, "conf": False, "rem": True, "antes": 30}}, waauto(b, p)[-1])
+    b.ok("[nitro] y muestra la vista previa con «hoy» y la hora de envío (9:30 a. m. para una cita a las 10:00)", "El mismo día le llega" in texto_hoja(p) and "hoy viernes 4 de diciembre a las 10:00 am" in texto_hoja(p) and "9:30 a. m." in texto_hoja(p), texto_hoja(p)[-400:])
+    b.ok("[nitro] el renglón dice cuándo sale y cuándo no", "30 minutos antes de la cita. Sale entre 6 a. m. y 9 p. m., y no si el cliente reservó hace menos de 1 hora." in texto_hoja(p), texto_hoja(p)[-700:])
+    p.evaluate("()=>{var s=document.getElementById('waaA');s.value='120';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(400)
+    b.ok("[nitro] elegir 2 horas guarda antes:120 y la vista previa dice 8:00 a. m.", waauto(b, p)[-1][2]["waAuto"]["antes"] == 120 and "8:00 a. m." in texto_hoja(p), waauto(b, p)[-1])
+    p.evaluate("()=>{var s=document.getElementById('waaA');s.value='0';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(400)
+    b.ok("[nitro] volver a Apagado guarda antes:0", waauto(b, p)[-1][2]["waAuto"]["antes"] == 0, waauto(b, p)[-1])
+    b.ok("[nitro] encendido ya no obliga a recomendar Nitro (desde el 8 dic viene en todos los planes)", p.evaluate("()=>!usedFeats().some(f=>/Recordatorios automáticos/.test(f.n))"))
+    p.evaluate("()=>{B.country='MX';closeSheet(true);openSet('waa')}"); p.wait_for_timeout(500)
+    b.ok("[nitro · México] el mismo día no sale en países con horario de verano o varias zonas: lo dice y no trae selector",
+         "Todavía no está disponible en tu país." in texto_hoja(p) and p.evaluate("()=>!document.getElementById('waaA')"), texto_hoja(p)[-500:])
+    p.evaluate("()=>{B.country='CR';closeSheet(true);openSet('waa')}"); p.wait_for_timeout(500)
     b.ok("[nitro] la fila de Ajustes dice «Encendidos»", "Encendidos" in p.evaluate("()=>document.getElementById('waaN').textContent"))
     p.evaluate("()=>document.getElementById('waaT').click()")
     b.ok("[nitro] «Enviarme una prueba» llama /wa/prueba y avisa a qué número", esperar(p, "()=>/te mandamos la prueba/.test(document.getElementById('toast').textContent)&&/8888/.test(document.getElementById('toast').textContent)"),
@@ -138,7 +183,7 @@ with Banco() as b:
     p.evaluate("()=>{document.getElementById('toast').textContent='';document.getElementById('waaT').click()}")
     b.ok("[nitro] prueba sin internet: «Sin conexión» y el botón vuelve", esperar(p, "()=>/Sin conexión/.test(document.getElementById('toast').textContent)&&!document.getElementById('waaT').disabled"))
     p.evaluate("()=>document.getElementById('waaOn').click()"); p.wait_for_timeout(400)
-    b.ok("[nitro] apagar guarda on:false y conserva las casillas", waauto(b, p)[-1][2] == {"waAuto": {"on": False, "conf": False, "rem": True}}, waauto(b, p)[-1])
+    b.ok("[nitro] apagar guarda on:false y conserva las casillas", waauto(b, p)[-1][2] == {"waAuto": {"on": False, "conf": False, "rem": True, "antes": 0}}, waauto(b, p)[-1])
     b.ok("[nitro] apagado ya no cuenta para la recomendación", p.evaluate("()=>!usedFeats().some(f=>/Recordatorios automáticos/.test(f.n))"))
     b.ok("[nitro] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
     p.context.close()
@@ -202,6 +247,10 @@ with Banco() as b:
     d["biz/U1/jobs/712"] = cita("712", waR=1700000100000, waRd=HOY, waA="no", waAt=1700000200000, waAd=HOY + " 10:00")                      # tocó «No puedo ir»
     d["biz/U1/jobs/713"] = cita("713", waR=1700000100000, waRd=HOY, waA="si", waAt=1700000200000, waAd=HOY + " 08:00")                      # confirmó, pero después le cambiaron la hora
     d["biz/U1/jobs/714"] = cita("714", waA="tal vez", waAd=HOY + " 12:00")                                                                 # dato raro: no se muestra
+    d["biz/U1/jobs/715"] = cita("715", waR=1700000100000, waRd=HOY, waP=1700000300000, waPd=HOY + " 13:00")  # recordatorio del mismo día (8 dic), para su hora
+    d["biz/U1/jobs/716"] = cita("716", waP=1700000300000, waPd=HOY + " 09:00")                                  # salió para otra hora (la movieron): no cuenta
+    d["biz/U1/jobs/717"] = cita("717", waC=1700000000000, waPt=HOY + " 15:00", waE="tel", waPn=1)               # el de hoy no salió (número)
+    d["biz/U1/jobs/718"] = cita("718", waR=1700000100000, waRd=HOY, waP=1700000300000, waPd=HOY + " 16:00")   # día antes + hoy, sin confirmación
     p = abrir_app(b, d, u, "nitro", antes=ESPIA)
     M = """(id)=>waMarks(JOBS.find(x=>x._id===id)).map(m=>m[1])"""
     K = """(id)=>[].map.call(document.querySelectorAll('.job[data-id="'+id+'"] .wamk'),x=>x.textContent)"""
@@ -216,6 +265,11 @@ with Banco() as b:
     b.ok("[cita] el cliente tocó «Confirmo» → va primero «✅ El cliente confirmó que llega»", p.evaluate(M, "711") == ["✅ El cliente confirmó que llega", "✓ Confirmación automática enviada", "✓ Recordatorio automático enviado"], p.evaluate(M, "711"))
     b.ok("[cita] el cliente tocó «No puedo ir» → «⚠️ El cliente avisó que no puede llegar»", p.evaluate(M, "712") == ["⚠️ El cliente avisó que no puede llegar", "✓ Recordatorio automático enviado"], p.evaluate(M, "712"))
     b.ok("[cita] si después le cambiaron la hora, la respuesta vieja ya no se muestra", p.evaluate(M, "713") == ["✓ Recordatorio automático enviado"], p.evaluate(M, "713"))
+    b.ok("[cita] recordatorio del mismo día para su hora → «✓ Recordatorio de hoy enviado»", p.evaluate(M, "715") == ["✓ Recordatorio automático enviado", "✓ Recordatorio de hoy enviado"], p.evaluate(M, "715"))
+    b.ok("[cita] recordatorio del mismo día de otra hora no cuenta", p.evaluate(M, "716") == [], p.evaluate(M, "716"))
+    b.ok("[cita] si el de hoy no salió, lo dice", p.evaluate(M, "717") == ["✓ Confirmación automática enviada", "No salió el recordatorio de hoy: el número del cliente no es válido o no tiene WhatsApp"], p.evaluate(M, "717"))
+    b.ok("[tarjeta] día antes + hoy sin confirmación → «✓ Recordatorios enviados»", "✓ Recordatorios enviados" in p.evaluate("id=>waMarkS(JOBS.find(x=>x._id===id))", "718") and "Confirmación" not in p.evaluate("id=>waMarkS(JOBS.find(x=>x._id===id))", "718"), p.evaluate("id=>waMarkS(JOBS.find(x=>x._id===id))", "718"))
+    b.ok("[tarjeta] el de hoy que no salió se dice corto", "No salió el recordatorio de hoy" in p.evaluate("id=>waMarkS(JOBS.find(x=>x._id===id))", "717"), p.evaluate("id=>waMarkS(JOBS.find(x=>x._id===id))", "717"))
     b.ok("[cita] una respuesta con un dato raro no se muestra", p.evaluate(M, "714") == [] and p.evaluate(K, "714") == [], p.evaluate(M, "714"))
     b.ok("[agenda] tarjeta: «✅ Confirmó que llega», sola y en verde", p.evaluate(K, "711") == ["✅ Confirmó que llega"] and p.evaluate("()=>!document.querySelector('.job[data-id=\"711\"] .wamk').classList.contains('wbad')"), p.evaluate(K, "711"))
     b.ok("[agenda] tarjeta: «⚠️ Avisó que no puede llegar», como aviso", p.evaluate(K, "712") == ["⚠️ Avisó que no puede llegar"] and p.evaluate("()=>document.querySelector('.job[data-id=\"712\"] .wamk').classList.contains('wbad')"), p.evaluate(K, "712"))

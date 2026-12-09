@@ -20,7 +20,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="../cfg.js?v=20261206a"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261125b"></script><script src="frases.js?v=20261124a"></script>
+<script src="../cfg.js?v=20261206a"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261209a"></script><script src="frases.js?v=20261124a"></script>
 <style>
 .screen{display:none}.screen.on{display:block}
 /* auth */
@@ -930,7 +930,10 @@ function pubOf(b){return {biz:BID,tier:tier(),cap:{fot:lim("fot"),vid:lim("vid")
 /* ¿La confirmación por WhatsApp le sale sola al cliente al reservar? Lo usa la página de reservas para el texto de «¡Listo!».
    biz.waLive = lo último que dijo /wa/uso sobre si WhatsApp ya está conectado para este negocio (salida por etapas, WA_SOLO):
    se guarda al abrir la hoja de recordatorios. Sin ese «sí», la página no promete nada. */
-function waPub(b){var w=b&&b.waAuto||{};return w.on===true&&w.conf!==false&&b.waLive===true&&!!waPlan()}
+function waPub(b){var w=b&&b.waAuto||{};return w.on===true&&w.conf!==false&&b.waLive===true&&!!waPlan()&&!waTopeOn(b)}
+/* Se acabaron los mensajes del mes (o de la prueba): lo anota el Worker en biz.waTope = "AAAA-MM|max" o "prueba|max" (waFull). Mientras tanto no se promete
+   ningún WhatsApp automático. Vuelve sola: el mes siguiente, o si el cupo sube (el extra suma 150). */
+function waTopeOn(b){var t=String(b&&b.waTope||"").split("|"),pl=waPlan();if(!t[0]||!pl)return false;return t[0]===(pl==="prueba"?"prueba":ymd(new Date()).slice(0,7))&&waMax(pl)<=(+t[1]||0)}
 
 /* ---------- ARRANQUE ---------- */
 var PAGO_OK=/[?&]pago=ok/.test(location.search);
@@ -970,7 +973,7 @@ function fitBn(force){var h=$("bn");if(!h)return;var R=document.documentElement,
 /* ---------- RENDER GENERAL ---------- */
 function render(){if(RQ){cancelAnimationFrame(RQ);RQ=0}if(!B)return;renderOnb();instNote();renderInstBar();if(typeof renderFrase==="function"&&!$("qd").firstChild)renderFrase();pagoOk();
   Array.prototype.forEach.call(document.querySelectorAll(".set[data-s]"),function(b){var f=b.dataset.s,lk=b.querySelector(".lk");if(FEAT[f]&&!can(f)){if(!lk)b.querySelector("b").insertAdjacentHTML("beforeend",' <span class="lk">'+C.plans[FEAT[f]].n+'</span>')}else if(lk)lk.remove()});
-  var wr=document.querySelector('.set[data-s="waa"]');if(wr){var wl=wr.querySelector(".lk");if(!waPlan()){if(!wl)wr.querySelector("b").insertAdjacentHTML("beforeend",' <span class="lk">'+C.plans.nitro.n+'</span>')}else if(wl)wl.remove();
+  var wr=document.querySelector('.set[data-s="waa"]');if(wr){var wl=wr.querySelector(".lk");if(!waPlan()){if(!wl)wr.querySelector("b").insertAdjacentHTML("beforeend",' <span class="lk">'+C.plans.arranque.n+'</span>')}else if(wl)wl.remove();
     if($("waaN"))$("waaN").textContent=waPlan()&&waCfg().on?"Encendidos ✓ salen solos por WhatsApp":"Confirmación y recordatorio por WhatsApp, solos"}
   if($("pxN"))$("pxN").textContent=pxOk(B.px)?"Conectado ✓ · "+String(B.px):"Medí tus anuncios de Facebook e Instagram";
   if($("planN"))$("planN").textContent=SUB&&SUB.status==="trial"?"Prueba gratis · probando todo":C.plans[tier()].ic+" "+C.plans[tier()].n+(anualAct()?" · anual":"");
@@ -1158,7 +1161,7 @@ function rejJob(id){setTimeout(function(){var n=jNow(id);closeSheet();if(!rejOk(
 /* «el mañana, martes…» suena mal: con hoy/mañana no va el artículo */
 function elD(d){return (/^(hoy|mañana|ayer),/.test(d)?"":"el ")+d}
 function msgFor(k,j){var n=first(j.cli),d=j.date?niceDay(j.date).toLowerCase()+" a las "+fh(j.time):"",it=(j.items||[]).length?"\n\n"+j.items.join(" + "):"";
-  if(k==="conf"){var wc=waCfg();return "¡Hola "+n+"! 👋 Te confirmamos tu cita en "+B.name+" "+elD(d)+"."+it+(+j.total>0?"\n💰 Total: "+crc(j.total):"")+(B.addr&&!B.home?"\n📍 "+B.addr:"")+(j.web===true&&wc.on&&wc.rem&&waPlan()&&B.waLive===true&&j.date>=addD(ymd(new Date()),2)?"\n\nEl día antes te llega un recordatorio por WhatsApp.":"")+"\n\n¡Te esperamos!"}
+  if(k==="conf"){var wc=waCfg();return "¡Hola "+n+"! 👋 Te confirmamos tu cita en "+B.name+" "+elD(d)+"."+it+(+j.total>0?"\n💰 Total: "+crc(j.total):"")+(B.addr&&!B.home?"\n📍 "+B.addr:"")+(j.web===true&&wc.on&&wc.rem&&waPlan()&&!waTopeOn(B)&&B.waLive===true&&j.date>=addD(ymd(new Date()),2)?"\n\nEl día antes te llega un recordatorio por WhatsApp.":"")+"\n\n¡Te esperamos!"}
   if(k==="rej")return "¡Hola "+n+"! 👋 Te escribo de "+B.name+". Qué pena, para "+elD(d)+" no vamos a poder atenderte 🙏\n\nSi quieres, puedes reservar otro día u hora aquí: "+link()+"\n\n¡Gracias por entender!";
   if(k==="rec")return "¡Hola "+n+"! 👋 Te recordamos tu cita en "+B.name+" el "+d+"."+it+(B.addr&&!B.home?"\n📍 "+B.addr:"")+"\n\n¡Te esperamos!";
   if(k==="rev")return "¡Hola "+n+"! Gracias por confiar en "+B.name+" 🙌\n\nSi algo no te quedó perfecto, avísame y lo arreglamos.\n\nY si quedaste contento, ¿nos ayudas con una reseña en Google? Es 1 minuto y nos ayuda muchísimo a que más gente nos encuentre ⭐\n"+B.rev+"\n\n¡Muchas gracias!";
@@ -1926,44 +1929,56 @@ h+='<div class="card" style="box-shadow:none;margin-top:14px"><b>✉️ Respaldo
       if($("ntnO"))$("ntnO").onclick=function(){saveBiz({ntf:""}).then(function(){t="";draw()})}})}
   draw()}
 /* ---------- Recordatorios automáticos por WhatsApp ----------
-   Los manda el Worker desde el número de Citaly (confirmación al reservar y recordatorio el día antes). La app solo guarda
-   biz.waAuto {on,conf,rem} (apagado si no existe; conf y rem valen true si faltan), muestra el uso (/wa/uso) y pide una prueba (/wa/prueba).
+   Los manda el Worker desde el número de Citaly (confirmación al reservar, recordatorio el día antes y, si el dueño quiere, el del mismo día).
+   Desde el 8 dic vienen en todos los planes: Arranque 30, Turbo 90 y Nitro 150 al mes; el extra suma 150; la prueba gratis, 20 en total. La app solo guarda
+   biz.waAuto {on,conf,rem,antes} (apagado si no existe; conf y rem valen true si faltan), muestra el uso (/wa/uso) y pide una prueba (/wa/prueba).
    En cada cita el Worker escribe waC / waR / waRd / waE y, cuando el cliente toca un botón del recordatorio, waA ("si" = confirmó,
    "no" = avisó que no puede llegar) con waAd = fecha y hora a las que respondió: la app solo los lee. Mismo criterio de plan que el Worker. */
-var WA_MAX={prueba:20,nitro:150,extra:150};
+/* Mensajes al mes por plan (8 dic 2026: todos los planes los tienen; = WA_LIM del Worker). El extra SUMA 150 a cualquier plan; la prueba gratis, 20 en total. */
+var WA_BASE={arranque:30,turbo:90,nitro:150},WA_MAX={prueba:20,extra:150};
+function waMax(pl){return pl==="prueba"?WA_MAX.prueba:pl?(WA_BASE[tier()]||WA_BASE.arranque)+(pl==="extra"?WA_MAX.extra:0):0}
 function waPlan(){if(!SUB||SUB.demo===true||SUB.status==="suspended")return "";var u=SUB.until&&SUB.until.toDate?SUB.until.toDate().getTime():0;if(!(u>Date.now()))return "";
-  if(SUB.status==="trial")return "prueba";if(tier()==="nitro")return "nitro";if(SUB.waauto===true)return "extra";return ""}
-function waCfg(){var w=B&&B.waAuto||{};return {on:w.on===true,conf:w.conf!==false,rem:w.rem!==false}}
+  if(SUB.status==="trial")return "prueba";if(SUB.waauto===true)return "extra";return tier()} // = waPlan() del Worker: arranque, turbo o nitro (o extra, que suma 150)
+/* antes = recordatorio del MISMO día (8 dic): 30, 60 o 120 minutos antes; 0 = apagado. Lo manda el Worker (waAntes) con la misma plantilla y «hoy …». */
+var WA_ANTES=[30,60,120];
+function waCfg(){var w=B&&B.waAuto||{};return {on:w.on===true,conf:w.conf!==false,rem:w.rem!==false,antes:typeof w.antes==="number"&&WA_ANTES.indexOf(w.antes)>=0?w.antes:0}}
+/* Solo en países con una hora fija todo el año (= WA_PRE_PAIS del Worker): en México, Chile, EE. UU. y España la hora podría salir corrida. */
+var WA_PRE_PAIS=["CR","PA","NI","HN","SV","GT","CO","PE","EC","DO","PR","AR","UY","PY","BO","VE"];
+function waPrePais(){return WA_PRE_PAIS.indexOf(B&&B.country||"CR")>=0}
+function waAntesTxt(m){return m===60?"1 hora":m===120?"2 horas":m+" minutos"}
 function waCall(path){return auth.currentUser.getIdToken().then(function(t){return fetch((C.pushUrl||"").replace(/\/push$/,"")+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken:t})})}).then(function(r){return r.json()})}
 var WA_ERR_S={tope:"se acabaron los mensajes de tu plan",tel:"ese número no tiene WhatsApp",error:"WhatsApp no lo aceptó",freno:"se llegó al máximo de hoy"}; // corto, para la tarjeta
 var WA_ERR={tope:"se acabaron los mensajes",tel:"el número del cliente no es válido o no tiene WhatsApp",error:"WhatsApp no lo aceptó",freno:"se llegó al máximo de mensajes de hoy"};
 /* Lo que contestó el cliente con los botones del recordatorio. Solo vale si la cita sigue en la misma fecha y hora. */
 function waAns(j){return (j.waA==="si"||j.waA==="no")&&j.waAd===j.date+" "+j.time?j.waA:""}
-function waMarks(j){var o=[],c=!!j.waC,r=!!(j.waR&&j.waRd===j.date),a=waAns(j);if(a)o.push(a==="si"?[1,"✅ El cliente confirmó que llega"]:[0,"⚠️ El cliente avisó que no puede llegar"]);
-  if(c)o.push([1,"✓ Confirmación automática enviada"]);if(r)o.push([1,"✓ Recordatorio automático enviado"]);
-  if(j.waE&&!(c&&r))o.push([0,"No salió el WhatsApp automático"+(WA_ERR[j.waE]?": "+WA_ERR[j.waE]:"")]);return o}
+function waMarks(j){var o=[],c=!!j.waC,r=!!(j.waR&&j.waRd===j.date),h=!!(j.waP&&j.waPd===j.date+" "+j.time),a=waAns(j);if(a)o.push(a==="si"?[1,"✅ El cliente confirmó que llega"]:[0,"⚠️ El cliente avisó que no puede llegar"]);
+  if(c)o.push([1,"✓ Confirmación automática enviada"]);if(r)o.push([1,"✓ Recordatorio automático enviado"]);if(h)o.push([1,"✓ Recordatorio de hoy enviado"]);
+  var k=j.date+" "+j.time;if(j.waE&&j.waPt===k&&!h)o.push([0,"No salió el recordatorio de hoy"+(WA_ERR[j.waE]?": "+WA_ERR[j.waE]:"")]); // el último intento fue el del mismo día
+  else if(j.waE&&!(c&&r))o.push([0,"No salió el WhatsApp automático"+(WA_ERR[j.waE]?": "+WA_ERR[j.waE]:"")]);return o}
 /* En la tarjeta de la agenda, corto (el detalle de la cita trae el texto completo) */
 function waMarkS(j){var a=waAns(j);if(a)return '<span class="wamk'+(a==="si"?"":" wbad")+'">'+(a==="si"?"✅ Confirmó que llega":"⚠️ Avisó que no puede llegar")+'</span>'; // lo que contestó el cliente es lo que más importa: va solo
   var m=waMarks(j),ok=m.filter(function(x){return x[0]}),bad=m.filter(function(x){return !x[0]})[0];
-  return (ok.length?'<span class="wamk">'+(ok.length>1?"✓ Confirmación y recordatorio enviados":esc(ok[0][1]))+'</span>':"")+(bad?'<span class="wamk wbad" title="'+esc(bad[1])+'">No salió el WhatsApp automático'+(WA_ERR_S[j.waE]?": "+WA_ERR_S[j.waE]:"")+'</span>'+(j.waE==="tel"&&active(j)?'<span class="wamk wfix">✏️ Corregir el número</span>':""):"")}
+  return (ok.length?'<span class="wamk">'+(ok.length>1?(ok[0][1].indexOf("Confirmación")>=0?"✓ Confirmación y recordatorio enviados":"✓ Recordatorios enviados"):esc(ok[0][1]))+'</span>':"")+(bad?'<span class="wamk wbad" title="'+esc(bad[1])+'">'+(bad[1].indexOf("de hoy")>=0?"No salió el recordatorio de hoy":"No salió el WhatsApp automático")+(WA_ERR_S[j.waE]?": "+WA_ERR_S[j.waE]:"")+'</span>'+(j.waE==="tel"&&active(j)?'<span class="wamk wfix">✏️ Corregir el número</span>':""):"")}
 function waaSheet(){var pl=waPlan(),A=C.addons&&C.addons.waauto||{n:"Recordatorios automáticos por WhatsApp",crc:2900,usd:5},U0=null;
   var prev='<div class="waP noi"><small>Así le llega a tu cliente:</small><div class="waB">Hola Ana, te recordamos tu cita en <b>'+esc(B.name||"tu negocio")+'</b>: mañana viernes 4 de diciembre a las 10:00 am. Toca <b>Confirmo</b> si vas a llegar o <b>No puedo ir</b> si no puedes. Este es un mensaje automático.<em>4:05 p. m.</em><span class="wbt" aria-hidden="true">↩ Confirmo</span><span class="wbt" aria-hidden="true">↩ No puedo ir</span></div></div>';
-  var head='<h2>Recordatorios automáticos por WhatsApp</h2><p class="mute small" style="margin-top:-4px">Citaly le escribe solo a tu cliente: una confirmación cuando reserva y un recordatorio el día antes, con botones para que confirme o avise que no puede llegar. Salen del número de Citaly con el nombre de tu negocio, y lo que conteste te llega a vos.</p><p class="small" id="waaWeb" style="margin:0 0 4px">Sale para las citas que tus clientes reservan en tu página.</p>'+prev; // decisión del 30 nov: las citas que el dueño mete a mano no reciben nada automático
-  if(!pl){var msg="Hola, quiero agregar los recordatorios automáticos a mi plan. Mi negocio es "+(B.name||"")+".";
-    sheet(head+'<div class="card" style="box-shadow:none" id="waLk"><b>🔒 Viene incluido en '+C.plans.nitro.ic+' '+C.plans.nitro.n+'</b><p class="mute small" style="margin:4px 0 10px">'+WA_MAX.nitro+' mensajes al mes que salen solos.</p><button class="btn" id="waPl">Ver planes</button>'
-      +(PLAY?'':'<p class="small" style="margin:14px 0 8px">O agregalo a tu plan por <b>'+(intl()?"US$"+A.usd:crcF(A.crc))+' al mes</b> ('+WA_MAX.extra+' mensajes)</p><a class="btn wa" id="waEx" target="_blank" rel="noopener" href="'+esc(waUrl(C.wa,msg))+'">Pedir el extra</a>')+'</div>',
+  var head='<h2>Recordatorios automáticos por WhatsApp</h2><p class="mute small" style="margin-top:-4px">Citaly le escribe solo a tu cliente: una confirmación cuando reserva, un recordatorio el día antes y, si querés, otro el mismo día, con botones para que confirme o avise que no puede llegar. Salen del número de Citaly con el nombre de tu negocio, y lo que conteste te llega a vos.</p><p class="small" id="waaWeb" style="margin:0 0 4px">Sale para las citas que tus clientes reservan en tu página.</p>'+prev; // decisión del 30 nov: las citas que el dueño mete a mano no reciben nada automático
+  var msg="Hola, quiero agregar el extra de recordatorios automáticos (150 mensajes más al mes). Mi negocio es "+(B.name||"")+".";
+  if(!pl){
+    sheet(head+'<div class="card" style="box-shadow:none" id="waLk"><b>🔒 Viene en todos los planes</b><p class="mute small" style="margin:4px 0 10px">Mensajes al mes que salen solos: '+C.plans.arranque.n+' '+WA_BASE.arranque+', '+C.plans.turbo.n+' '+WA_BASE.turbo+' y '+C.plans.nitro.n+' '+WA_BASE.nitro+'.</p><button class="btn" id="waPl">Ver planes</button></div>',
       function(){$("waPl").onclick=function(){closeSheet();setTimeout(planSheet,250)}});return}
   var w=waCfg();
-  function save(){var o={on:$("waaOn").checked,conf:$("waaC")?$("waaC").checked:w.conf,rem:$("waaR")?$("waaR").checked:w.rem},old=B.waAuto;w=o;B.waAuto=o;draw();render();
+  function save(){var o={on:$("waaOn").checked,conf:$("waaC")?$("waaC").checked:w.conf,rem:$("waaR")?$("waaR").checked:w.rem,antes:$("waaA")?+$("waaA").value||0:w.antes},old=B.waAuto;w=o;B.waAuto=o;draw();render();
     db.doc("biz/"+BID).set({waAuto:o},{merge:true}).then(function(){if(B.slug)db.doc("pub/"+B.slug).update({waC:waPub(B)}).catch(function(){});toast(o.on?"Recordatorios automáticos encendidos ✓":"Recordatorios automáticos apagados")},function(e){B.waAuto=old;w=waCfg();draw();render();toast(errEs(e))})}
-  function uso(){var max=U0&&U0.ok&&U0.plan?+U0.max||WA_MAX[pl]:WA_MAX[pl];return U0&&U0.ok&&U0.n!=null?(+U0.n||0)+" de "+max+(pl==="prueba"?" mensajes de tu prueba":" mensajes este mes"):"—"}
+  function uso(){var max=U0&&U0.ok&&U0.plan?+U0.max||waMax(pl):waMax(pl);return U0&&U0.ok&&U0.n!=null?(+U0.n||0)+" de "+max+(pl==="prueba"?" mensajes de tu prueba":" mensajes este mes"):"—"}
   function draw(){if(!$("waaBox"))return;var off=!!(U0&&U0.ok&&U0.live===false),lk=off&&!w.on;
     $("waaBox").innerHTML=(off?'<div class="warnbox" id="waaLive" style="margin-bottom:8px">🚧 Muy pronto: estamos terminando de conectar WhatsApp</div>':'')
       +'<div class="waRw" style="border-top:0"><div><b>Encender recordatorios automáticos</b><small>'+(w.on?"Encendidos: salen solos":"Apagados: no sale nada automático")+'</small></div><label class="toggle"><input type="checkbox" class="tg" id="waaOn" aria-label="Encender recordatorios automáticos"'+(w.on?" checked":"")+(lk?" disabled":"")+'><span></span></label></div>'
-      +(w.on?'<div class="waRw"><div><b>Confirmación cuando reserva</b><small>Apenas reserva en tu página</small></div><label class="toggle"><input type="checkbox" class="tg" id="waaC" aria-label="Confirmación cuando reserva"'+(w.conf?" checked":"")+'><span></span></label></div><div class="waRw"><div><b>Recordatorio el día antes</b><small>Con botones: «Confirmo» y «No puedo ir»</small></div><label class="toggle"><input type="checkbox" class="tg" id="waaR" aria-label="Recordatorio el día antes"'+(w.rem?" checked":"")+'><span></span></label></div>':'')
-      +'<div class="waRw" style="display:block"><div class="waU" id="waaU">'+uso()+'</div>'+(pl==="prueba"?'<small>Son '+WA_MAX.prueba+' mensajes para que lo veás funcionar. Con Nitro tenés '+WA_MAX.nitro+' al mes.</small>':'<small>Se renuevan cada mes.</small>')+'</div>'
-      +'<button class="btn alt" id="waaT"'+(off?" disabled":"")+'>📩 Enviarme una prueba</button><p class="mute small" style="text-align:center;margin:6px 0 0">Te llega al WhatsApp de tu negocio.</p>';
-    $("waaOn").onchange=save;if($("waaC"))$("waaC").onchange=save;if($("waaR"))$("waaR").onchange=save;
+      +(w.on?'<div class="waRw"><div><b>Confirmación cuando reserva</b><small>Apenas reserva en tu página</small></div><label class="toggle"><input type="checkbox" class="tg" id="waaC" aria-label="Confirmación cuando reserva"'+(w.conf?" checked":"")+'><span></span></label></div><div class="waRw"><div><b>Recordatorio el día antes</b><small>Con botones: «Confirmo» y «No puedo ir»</small></div><label class="toggle"><input type="checkbox" class="tg" id="waaR" aria-label="Recordatorio el día antes"'+(w.rem?" checked":"")+'><span></span></label></div>'
+        +(!waPrePais()?'<div class="waRw" id="waaNoP"><div><b>Otro recordatorio el mismo día</b><small>Todavía no está disponible en tu país.</small></div></div>':'<div class="waRw" style="display:block"><div><b>Otro recordatorio el mismo día</b><small>'+(w.antes?waAntesTxt(w.antes)+' antes de la cita. Sale entre 6 a. m. y 9 p. m., y no si el cliente reservó hace menos de 1 hora.':'Apagado')+'</small></div><select id="waaA" aria-label="Otro recordatorio el mismo día" style="width:100%;margin-top:8px">'+[0].concat(WA_ANTES).map(function(m){return '<option value="'+m+'"'+(w.antes===m?" selected":"")+'>'+(m?waAntesTxt(m)+" antes":"Apagado")+'</option>'}).join("")+'</select></div>')
+        +(w.antes&&waPrePais()?'<div class="waP noi" style="margin:4px 0 8px"><small>El mismo día le llega:</small><div class="waB">Hola Ana, te recordamos tu cita en <b>'+esc(B.name||"tu negocio")+'</b>: hoy viernes 4 de diciembre a las 10:00 am. Toca <b>Confirmo</b> si vas a llegar o <b>No puedo ir</b> si no puedes. Este es un mensaje automático.<em>'+(function(){var t=600-w.antes,h=Math.floor(t/60),mi=t%60;return h+":"+(mi<10?"0":"")+mi+" a. m."})()+'</em><span class="wbt" aria-hidden="true">↩ Confirmo</span><span class="wbt" aria-hidden="true">↩ No puedo ir</span></div></div>':''):'')
+      +'<div class="waRw" style="display:block"><div class="waU" id="waaU">'+uso()+'</div>'+(pl==="prueba"?'<small>Son '+WA_MAX.prueba+' mensajes para que lo veás funcionar. Con un plan tenés de '+WA_BASE.arranque+' a '+WA_BASE.nitro+' al mes. Cada mensaje que sale usa 1.</small>':'<small>Cada mensaje que sale usa 1. Se renuevan cada mes.</small>'+(pl!=="extra"&&!PLAY?'<small id="waaMas" style="margin-top:6px">¿Necesitás más? Con el extra tenés '+WA_MAX.extra+' más al mes por <span style="font-weight:600;white-space:nowrap">'+(intl()?"US$"+A.usd:crcF(A.crc))+'</span>. <a id="waEx" target="_blank" rel="noopener" href="'+esc(waUrl(C.wa,msg))+'">Pedir el extra</a></small>':''))+'</div>'
+      +'<button class="btn alt" id="waaT"'+(off?" disabled":"")+'>📩 Enviarme una prueba</button><p class="mute small" style="text-align:center;margin:6px 0 0">Te llega al WhatsApp de tu negocio y usa 1 mensaje de tu plan.</p>';
+    $("waaOn").onchange=save;if($("waaC"))$("waaC").onchange=save;if($("waaR"))$("waaR").onchange=save;if($("waaA"))$("waaA").onchange=save;
     $("waaT").onclick=function(){var b=this;b.disabled=true;b.textContent="Enviando…";waCall("/wa/prueba").then(function(j){b.disabled=false;b.textContent="📩 Enviarme una prueba";
         var E={no_config:"Todavía estamos conectando WhatsApp. Probá más tarde.",plan:"Tu plan no incluye los recordatorios automáticos.",tope:"Ya se acabaron los mensajes de este mes.",limite:"Ya pediste 3 pruebas hoy. Probá mañana.",limite_prueba:"Ya te mandaste las 3 muestras que trae la prueba gratis.",ocupado:"Por hoy ya no se pueden mandar más muestras. Probá mañana.",tel:"Revisá el WhatsApp de tu negocio en «Mi negocio»: no es un número válido.",wa:"WhatsApp no aceptó el mensaje. Probá de nuevo en un rato.",sesion:"Tu sesión venció. Cerrá sesión y volvé a entrar.",negocio:"No encontramos tu negocio. Escribinos a soporte."};
         toast(j&&j.ok?"Listo ✓ te mandamos la prueba al WhatsApp "+(j.to||""):E[j&&j.error]||"No se pudo enviar la prueba. Probá de nuevo.");if(j&&j.ok)load()},
@@ -2333,7 +2348,7 @@ function usedFeats(){var u=[],b=B||{},w=b.web||{},T=function(n,k){u.push({n:n,k:
   if(typeof EXP!=="undefined"&&EXP.length)T("Gastos y ganancia");if(b.mods&&b.mods.insumos)T("Control de insumos","nitro");
   var e=w.estilo||"";if(EST_MIN[e]&&EST_MIN[e]!=="arranque")T("Estilo de página «"+e+"»",EST_MIN[e]);
   if((w.steps||[]).length||(w.why||[]).length)T("Secciones «Así funciona» y «Por qué elegirte»");
-  if(b.waAuto&&b.waAuto.on&&!(SUB&&SUB.waauto===true))T("Recordatorios automáticos por WhatsApp","nitro");return u}
+  return u} // los recordatorios automáticos por WhatsApp ya no cuentan aquí: desde el 8 dic vienen en todos los planes (30, 90 o 150 al mes)
 function recPlan(){var r="arranque";usedFeats().forEach(function(f){if(TIERS.indexOf(f.k)>TIERS.indexOf(r))r=f.k});return r}
 function lostIn(k){return usedFeats().filter(function(f){return TIERS.indexOf(f.k)>TIERS.indexOf(k)})}
 /* «Mi plan» (5 dic 2026): se puede ver mensual o anual (el año = C.anualMeses meses, 2 gratis). PCY = lo que se está mirando: "mes" o "anual". */
@@ -2487,7 +2502,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 
 /* ===== Buscador y atajos ===== */
 (function(){
-  var AL=window.SET_AL={px:"pixel pixel meta facebook instagram anuncios ads publicidad campañas conversiones medir eventos",nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",waa:"whatsapp recordatorios recordatorio automaticos confirmacion confirmar mensajes clientes citas faltan no llegan dia antes",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente ia chat ayudante pedir agendar dictar voz textos redactar recuerda notas",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
+  var AL=window.SET_AL={px:"pixel pixel meta facebook instagram anuncios ads publicidad campañas conversiones medir eventos",nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",waa:"whatsapp recordatorios recordatorio automaticos confirmacion confirmar mensajes clientes citas faltan no llegan dia antes minutos hora mismo dia hoy",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente ia chat ayudante pedir agendar dictar voz textos redactar recuerda notas",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
   var el=$("srch"),inp=$("srI"),list=$("srL"),items=[],cur=0,shown=[];
   function norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
   function build(){items=[];

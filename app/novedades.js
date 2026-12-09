@@ -84,7 +84,7 @@ var CITALY_NEWS={
   {d:"2026-11-18",x:"Si te faltaba un dato al crear tu cuenta, el aviso sale junto a ese dato."}
  ],
  soon:[
-  {ic:"💬",t:"Recordatorios por WhatsApp, solos",x:"Los clientes que reservan en tu página reciben el recordatorio por WhatsApp sin que movás un dedo, y confirman con un botón. En Nitro o como extra.",s:"En camino"},
+  {ic:"💬",t:"Recordatorios por WhatsApp, solos",x:"Los clientes que reservan en tu página reciben el recordatorio por WhatsApp sin que movás un dedo, y confirman con un botón. También 30 minutos, 1 hora o 2 horas antes, si querés. En todos los planes.",s:"En camino"},
   {ic:"🧱",t:"Armá tu página a tu gusto",x:"Un editor por bloques, desde el celular o la compu: mové secciones, cambiá textos y fotos y mirá cómo queda al instante. Más bloques en Turbo y Nitro.",s:"En camino"},
   {ic:"🔄",t:"Horario que rota solo",x:"¿Una semana trabajás de mañana y la otra de tarde? Lo dejás armado una vez y tu página de reservas cambia sola cada semana.",s:"En camino"},
   {ic:"✏️",t:"«Mi cita» siempre al día",x:"Si cambiás los servicios, el total o la duración de una cita, tu cliente lo ve igualito en su link.",s:"En camino"},
