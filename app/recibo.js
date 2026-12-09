@@ -29,7 +29,9 @@ function tema(v){var acc=hx(v&&v.acc)||[108,76,245],bg=hx(v&&v.bg),pm=v&&v.pm,da
 /* ---------- texto ---------- */
 function fnt(c,w,s){c.font=w+" "+s+"px "+F}
 /* Parte el texto en renglones que caben en `max` px (las palabras larguísimas se parten por letras); con más de `n`, el último lleva «…» */
-function lineas(c,t,max,n){t=String(t==null?"":t).replace(/\s+/g," ").trim();if(!t)return [];
+/* sin emojis en el lienzo (un nombre con 💈 se vería como un cuadrito en algunos teléfonos) */
+function limpia(t){try{t=String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu,"")}catch(e){}return t}
+function lineas(c,t,max,n){t=limpia(String(t==null?"":t)).replace(/\s+/g," ").trim();if(!t)return [];
   var out=[],cur="",ws=t.split(" "),fit=function(s){return c.measureText(s).width<=max};
   for(var i=0;i<ws.length;i++){var w=ws[i],tr=cur?cur+" "+w:w;if(fit(tr)){cur=tr;continue}
     if(cur){out.push(cur);cur=""}

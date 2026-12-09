@@ -109,6 +109,9 @@ with Banco() as b:
     b.ok("Imagen con nombres larguísimos: ningún texto se sale de la tarjeta", not fuera, fuera[:3])
     b.ok("Imagen: el nombre del negocio se corta en 2 renglones con «…» y el total sale entero", any(x["t"].endswith("…") for x in r["L"]) and any(x["t"] == "₡12 599 999" for x in r["L"]), [x["t"] for x in r["L"]][:6])
     b.ok("Imagen: sin emojis (se dibujan con líneas)", not [x for x in r["L"] if re.search(r"[\U0001F300-\U0001FAFF☀-➿]", x["t"])], [x["t"] for x in r["L"]])
+    r2 = p.evaluate(MIDE, p.evaluate("()=>Object.assign(reciboVista(JOBS.find(x=>x._id==='R1')),{neg:'💈 Barbería El Legado ✂️',cli:'Ana ⭐ Pérez',items:[{n:'Corte 🔥',p:'₡8 000'}]})"))
+    b.ok("Imagen: los emojis que traiga un nombre no se dibujan (en algunos teléfonos salen como cuadritos)", not [x for x in r2["L"] if re.search(r"[\U0001F300-\U0001FAFF☀-➿]", x["t"])]
+         and any(x["t"] == "Barbería El Legado" for x in r2["L"]) and any(x["t"] == "Corte" for x in r2["L"]), [x["t"] for x in r2["L"]])
     claro = p.evaluate(MIDE, p.evaluate("()=>reciboVista(JOBS.find(x=>x._id==='R2'))"))
     b.ok("Imagen con descuento y domicilio: Subtotal, Descuento y Domicilio", all(any(x["t"] == k for x in claro["L"]) for k in ("Subtotal", "Descuento", "Domicilio")), [x["t"] for x in claro["L"]])
     b.ok("Marca clara: fondo claro", min(claro["px"]) > 200, claro["px"])

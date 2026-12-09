@@ -1081,6 +1081,8 @@ function savePays(j,pays,st){var u={pays:pays};if(st)u.st=st;j.pays=pays;if(st)j
    Nada de esto agrega claves a la cita: usa pays (como siempre) y rv (la misma marca de «Pedir reseña»). */
 function rubO(){var r=window.NUM&&NUM.rub?NUM.rub():null;return r||{w:["cita","citas"],at:["atendida","atendidas"],cli:["cliente","clientes"],per:["persona","personas"]}}
 function rubN(k,n){var r=rubO()[k]||[];return r[n===1?0:1]||""}
+/* numeros.js (RUB) llega después que el guion: si la tarjeta de hoy ya se dibujó con «Te deben», se vuelve a dibujar con la palabra del rubro («pacientes») */
+function rubListo(){if(B&&$("hDebe"))renderHero()}
 function payCR(){if(intl())return false;var w=String(B&&B.wa||"").replace(/\D/g,"");return !w||w.length===8||(w.length===11&&w.indexOf("506")===0)}
 function sinpeOf(){if(!B||!payCR())return null;var s=B.sinpe,d=B.dep,o=function(x){return {tel:telN(x.tel),name:String(x.name||"").trim().slice(0,40)}};
   if(s&&typeof s==="object"&&"tel" in s)return telN(s.tel).length===8?o(s):null;
@@ -1097,6 +1099,8 @@ function cobroMsg(d){var n=first(d.cli),j=d.jobs.length===1?d.jobs[0]:null,t="¡
   return t+"\n"+payHow()+"\n\n¡Muchas gracias! 🙌"}
 /* SINPE de los mensajes: una fila corta («¿A qué número te hacen el SINPE?» / «SINPE en el mensaje: …») que se abre en un formulario */
 function sinpeBox(){if(!payCR())return "";var s=sinpeOf();
+  /* el equipo lo ve pero no lo cambia: el número al que le pagan al negocio lo decide el dueño */
+  if(ROL==="equipo")return s?'<div class="snp" id="snp"><span class="mute small">📲 SINPE en el mensaje: <b>'+esc(telF(s.tel))+'</b>'+(s.name?" · "+esc(s.name):"")+'</span></div>':"";
   return '<div class="snp" id="snp"><span class="mute small">'+(s?'📲 SINPE en el mensaje: <b>'+esc(telF(s.tel))+'</b>'+(s.name?" · "+esc(s.name):""):'📲 ¿A qué número te hacen el SINPE? (opcional)')+'</span><button class="link" id="snE">'+(s?"Cambiar":"Agregar")+'</button></div>'}
 function sinpeBind(redraw){var e=$("snE");if(!e)return;e.onclick=function(){var s=sinpeOf(),bx=$("snp");if(!bx)return;
   bx.className="snf";bx.innerHTML='<label for="snT">¿A qué número te hacen el SINPE?</label><input id="snT" type="tel" inputmode="tel" maxlength="15" placeholder="8888 8888" value="'+esc(s?telF(s.tel):"")+'">'
@@ -2724,6 +2728,6 @@ function favSheet(){sheet('<div id="fvW"><h2>⭐ Mis atajos</h2><p class="mute s
 if($("favEd"))$("favEd").onclick=favSheet;
 if(typeof B!=="undefined"&&B)renderFavs();
 </script>
-<script src="temas.js?v=2"></script><script src="premium.js?v=4"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=2"></script>
+<script src="temas.js?v=2"></script><script src="premium.js?v=4"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=2" onload="window.rubListo&&rubListo()"></script>
 </body>
 </html>

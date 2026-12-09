@@ -8,7 +8,8 @@
   cliente, sin confirm() antes; al tocarlo queda anotado que le debe (pays: []) y desaparece «Quedó debiendo todo».
   Sin teléfono: «Copiar el mensaje de cobro» (copia el texto y también anota la deuda).
 - SINPE en la hoja: «¿A qué número te hacen el SINPE?» (opcional) se guarda en biz.sinpe y NUNCA en pub/; con 3 dígitos no
-  guarda; el enlace de WhatsApp pasa a llevar el número. Fuera de Costa Rica no se pregunta.
+  guarda; el enlace de WhatsApp pasa a llevar el número. Fuera de Costa Rica no se pregunta. Alguien del EQUIPO lo ve pero no
+  lo puede cambiar (el número al que le pagan al negocio lo decide el dueño).
 - La app no escribe claves nuevas en la cita (solo pays) y nunca wa*.
 """
 import json, os, re, sys
@@ -127,3 +128,20 @@ with Banco() as b:
     h = p.evaluate("()=>document.getElementById('pyW').getAttribute('href')")
     b.ok("Panamá: no pregunta SINPE y el cobro va neutro", p.evaluate("()=>!document.getElementById('snp')") and "SINPE" not in wa_texto(h) and "transferencia o en efectivo" in wa_texto(h), wa_texto(h))
     b.ok("Panamá: sin errores", not p.errs and not html_mal(p), p.errs[:2])
+
+    p.context.close()
+
+    # ---------- alguien del equipo: ve el SINPE, no lo cambia ----------
+    for nombre, extra in (("con SINPE guardado", dict(sinpe={"tel": "84561230", "name": "Andrés Mora"})), ("sin SINPE", {})):
+        d, u = negocio_cobros("barberia", **extra)
+        d["own/ayuda@correo-falso.cr"] = {"biz": "U1", "rol": "equipo", "name": "Barbería El Legado"}
+        d.update(cita("E1", "Ana", "88881111", HOY, [("Corte", 8000)], pays=[]))
+        p = abrir_app(b, d, {"uid": "U2", "email": "ayuda@correo-falso.cr"}, "turbo", antes=VIGIA_COBROS)
+        p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='E1'))"); p.wait_for_timeout(300)
+        st = p.evaluate("()=>({rol:ROL,box:!!document.getElementById('snp'),btn:!!document.getElementById('snE'),txt:(document.getElementById('snp')||{}).innerText||'',wa:!!document.getElementById('pyW')})")
+        if extra:
+            b.ok("[equipo · %s] ve «SINPE en el mensaje» sin botón para cambiarlo, y sí puede mandar el cobro" % nombre, st["rol"] == "equipo" and st["box"] and not st["btn"] and "8456 1230" in st["txt"] and st["wa"], st)
+        else:
+            b.ok("[equipo · %s] no le pregunta el SINPE, y sí puede mandar el cobro" % nombre, st["rol"] == "equipo" and not st["box"] and st["wa"], st)
+        b.ok("[equipo · %s] sin errores" % nombre, not p.errs, p.errs[:2])
+        p.context.close()

@@ -101,6 +101,13 @@ with Banco() as b:
     t = p.evaluate("()=>(document.getElementById('hDebe')||{}).textContent||''")
     b.ok("Salud: «Te deben ₡60 000 · 2 pacientes»", "2 pacientes" in t and num(t.split("·")[0]) == 60000, t)
     p.context.close()
+    # numeros.js (donde está la palabra del rubro) llega tarde: la tarjeta se vuelve a dibujar con «pacientes»
+    from ayuda import VIGIA
+    d["subs/U1"] = {"status": "active", "tier": "turbo", "until": {"__ts": 4102444800000}}
+    p = b.abrir("/app/", d, u, espera=3500, antes=VIGIA + VIGIA_COBROS, lento={"**/numeros.js*": 1500})
+    t = p.evaluate("()=>(document.getElementById('hDebe')||{}).textContent||''")
+    b.ok("Salud con numeros.js lento: igual dice «2 pacientes»", "2 pacientes" in t, t)
+    p.context.close()
 
     # ---------- cierre por persona ----------
     def cierre_datos(quien=True, asignadas=True):
