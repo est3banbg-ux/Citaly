@@ -1204,6 +1204,61 @@ async function waPrueba(req, env) {
   if (!r.ok) { await waSoltar(env, tk, ap); return jr(req, { error: "wa" }, 502); }
   return jr(req, { ok: true, to: to.slice(-4) });
 }
+/* POST /wa/admin → resumen de los WhatsApp automáticos para el admin (Plata → WhatsApp, admin/nuevo/whatsapp.js). SOLO LEE:
+   - las cuentas de wa/ (mensajes del plan por negocio y mes, cuentas del día de la plataforma, respuestas de texto del mes);
+   - los últimos envíos, sacados de los candados de cada mensaje (c_ confirmación, r_ día antes, a_ mismo día, p_ muestra): negocio, tipo y hora, nunca el número del cliente;
+   - si el token de Meta tiene permiso de administración, lo que Meta cobró de verdad (pricing_analytics de la cuenta de WhatsApp Business).
+   ids = negocios que pide el admin (los que ya tiene cargados). Solo el admin (ADMIN_EMAIL o, si no está la variable, ADMIN_MAIL) con correo verificado. */
+const WA_WABA = "1144057598446256"; // cuenta de WhatsApp Business de Citaly (se ve en WhatsApp Manager; no es secreta). Se puede cambiar con la variable WA_WABA
+const WA_LOCKS = { c: "conf", r: "rem", a: "pre", p: "muestra" };
+async function waAdmin(req, env) {
+  let b; try { b = await req.json(); } catch (e) { return jr(req, { error: "datos" }, 400); }
+  const u = await fbUser(clip(b.idToken, 4000), env); if (!u) return jr(req, { error: "sesion" }, 401);
+  const adm = String(env.ADMIN_EMAIL || ADMIN_MAIL || "").trim().toLowerCase();
+  if (!adm || !u.emailVerified || String(u.email || "").toLowerCase() !== adm) return jr(req, { error: "admin" }, 403);
+  const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => String(x)).filter((x) => /^[\w-]{1,60}$/.test(x)))].slice(0, 600);
+  const tk = await token(env), now = Date.now(), H = { authorization: "Bearer " + tk, "content-type": "application/json" };
+  const meses = []; let [y, m] = waYm(now).split("-").map(Number);
+  for (let i = 0; i < 6; i++) { meses.push(`${y}-${String(m).padStart(2, "0")}`); if (!--m) { m = 12; y--; } }
+  const dias = []; for (let i = 0; i < 31; i++) dias.push(crDay(now - i * 864e5));
+  const names = [];
+  ids.forEach((id) => { meses.forEach((mm) => names.push(`${id}_${mm}`)); names.push(`${id}_prueba`); });
+  dias.forEach((d) => ["_dia_", "_diac_", "_diap_", "_mdia_", "_rdia_"].forEach((p) => names.push(p + d)));
+  meses.forEach((mm) => names.push("_resp_" + mm));
+  const n = {};
+  try {
+    for (let i = 0; i < names.length; i += 300) {
+      const r = await fetch(`${fs(env)}:batchGet`, { method: "POST", headers: H, body: JSON.stringify({ documents: names.slice(i, i + 300).map((x) => waDoc(env, x)) }) });
+      if (!r.ok) return jr(req, { error: "firestore" }, 502);
+      for (const x of await r.json()) { if (x && x.found) { const v = +(((x.found.fields || {}).n || {}).integerValue || 0); if (v > 0) n[x.found.name.split("/").pop()] = v; } }
+    }
+  } catch (e) { return jr(req, { error: "firestore" }, 502); } // sin datos a medias
+  // Últimos envíos: los documentos de wa/ más recientes (cuentas y candados se mezclan; se quedan solo los candados de mensajes)
+  const ult = [], set = new Set(ids);
+  try {
+    const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "wa" }], select: { fields: [{ fieldPath: "at" }] }, orderBy: [{ field: { fieldPath: "at" }, direction: "DESCENDING" }], limit: 400 } }) });
+    if (q.ok) for (const x of await q.json()) {
+      if (!x || !x.document || ult.length >= 80) continue;
+      const id = x.document.name.split("/").pop(), k = WA_LOCKS[id[0]], at = +dec(x.document.fields || {}).at || 0;
+      if (!k || id[1] !== "_" || !at) continue;
+      const seg = id.slice(2).split("_"); let bid = "";
+      for (let j = 1; j <= seg.length; j++) { const c = seg.slice(0, j).join("_"); if (set.has(c)) { bid = c; break; } } // el id del negocio puede traer «_»: se busca el que el admin conoce
+      if (bid) ult.push({ k, bid, at });
+    }
+  } catch (e) {}
+  // Lo que cobró Meta (si el token tiene el permiso whatsapp_business_management): 3 meses, por categoría
+  let meta = null;
+  if (env.WA_TOKEN) {
+    try {
+      const waba = String(env.WA_WABA || WA_WABA).replace(/\D/g, ""), ini = (mm) => Math.floor(Date.UTC(+mm.slice(0, 4), +mm.slice(5, 7) - 1, 1, 6) / 1e3); // 00:00 de Costa Rica
+      const url = `https://graph.facebook.com/${env.WA_API || "v25.0"}/${waba}?fields=pricing_analytics.start(${ini(meses[2])}).end(${Math.floor(now / 1e3)}).granularity(MONTHLY).metric_types(["COST","VOLUME"]).dimensions(["PRICING_CATEGORY"])`;
+      const r = await fetch(url, { headers: { authorization: "Bearer " + env.WA_TOKEN } }), j = await r.json().catch(() => ({}));
+      if (r.ok && j.pricing_analytics) meta = { p: (j.pricing_analytics.data || []).reduce((a, d) => a.concat((d && d.data_points) || []), []).map((p) => ({ s: +p.start || 0, e: +p.end || 0, cat: String(p.pricing_category || ""), vol: +p.volume || 0, cost: +p.cost || 0 })) };
+      else meta = { error: String(((j.error || {}).message) || r.status).slice(0, 160) };
+    } catch (e) { meta = { error: "No se pudo consultar a Meta" }; }
+  }
+  return jr(req, { ok: true, at: now, meses, dias, n, ult, meta, tc: TC, live: waLive(env), solo: waSoloIds(env).length });
+}
 /* /wa/meta → lo que Meta nos manda. GET = verificación al configurar; POST = lo que los clientes le contestan al número de avisos y los mensajes que no se pudieron entregar.
    Como a ese número no lo lee nadie, la respuesta se le pasa al dueño (aviso al celular y correo) y al cliente se le contesta sola una vez. */
 function waVerify(req, env) {
@@ -1408,6 +1463,7 @@ export default {
     if (path === "/enlace") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? enlace(req, env) : new Response("ok");
     if (path === "/wa/uso") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? waUso(req, env) : new Response("ok");
     if (path === "/wa/prueba") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? waPrueba(req, env) : new Response("ok");
+    if (path === "/wa/admin") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? waAdmin(req, env) : new Response("ok");
     if (path === "/wa/meta") return req.method === "GET" ? waVerify(req, env) : req.method === "POST" ? waMeta(req, env) : new Response("ok");
     if (path === "/ia") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? ia(req, env) : new Response("ok");
     if (req.method !== "POST") return new Response("ok");
