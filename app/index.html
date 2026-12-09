@@ -1169,7 +1169,7 @@ function pagoToast(j,back){var e=$("toast"),id=String(j._id||j.id||"");if(!(+j.t
     if(!j.tel){reciboSheet(j,back||null);return}
     rcbRv(j);
     /* si ya salió «¿Le pides la reseña?» de ESTA cita y el recibo lleva el link de reseñas, esa hoja sobra */
-    if(B.rev)setTimeout(function(){var g=$("rvGo");if(g&&g.getAttribute("data-j")===id)closeSheet()},400)};
+    if(B.rev&&j.st==="Lista")setTimeout(function(){var g=$("rvGo");if(g&&g.getAttribute("data-j")===id)closeSheet()},400)};
   toast.t=setTimeout(function(){e.classList.remove("on","act")},6000)}
 /* «Ya no la voy a cobrar»: hoja de la app (sin confirm()) que deja claro que no cuenta como plata cobrada. volver = a dónde regresar
    (Cancelar y después de guardar): «Te deben», el cierre o la hoja de pagos de la cita. */
@@ -1205,10 +1205,11 @@ function reciboTxt(j){var R=reciboDe(j),n=first(j.cli),t="🧾 *Recibo · "+R.ne
   if(R.desglose)t+="Subtotal: "+crc(R.sub)+"\n"+(R.disc?"Descuento: −"+crc(R.disc)+"\n":"")+(R.fee?"Domicilio: "+crc(R.fee)+"\n":"");
   t+="*Total: "+crc(R.tot)+"*\n"+R.pagos.map(function(p){return "Pagado"+payCon(p.k)+": "+crc(p.a)+"\n"}).join("")+(R.ok?"✅ Pagado completo\n":"");
   t+="\n¡Muchas gracias por tu confianza"+(n?", "+n:"")+"! 🙌";
-  if(B.rev)t+="\n\n⭐ Si te gustó, ¿nos dejas una reseña en Google? Nos ayuda muchísimo:\n"+B.rev;
+  /* la reseña solo con el servicio ya hecho: el recibo de un adelanto completo (cita todavía no atendida) no la pide */
+  if(B.rev&&j.st==="Lista")t+="\n\n⭐ Si te gustó, ¿nos dejas una reseña en Google? Nos ayuda muchísimo:\n"+B.rev;
   return t}
 /* el recibo lleva el link de reseñas: ya no hace falta la hoja «¿Le pides la reseña?» (misma marca rv que usa askRev) */
-function rcbRv(j){if(!B.rev||!j||j.rv)return;var id=j._id||j.id;if(!id)return;j.rv=1;var o=JOBS.find(function(x){return x._id===id});if(o)o.rv=1;db.doc("biz/"+BID+"/jobs/"+id).update({rv:1}).catch(function(){})}
+function rcbRv(j){if(!B.rev||!j||j.rv||j.st!=="Lista")return;var id=j._id||j.id;if(!id)return;j.rv=1;var o=JOBS.find(function(x){return x._id===id});if(o)o.rv=1;db.doc("biz/"+BID+"/jobs/"+id).update({rv:1}).catch(function(){})}
 /* lo que dibuja app/recibo.js: textos ya listos (montos con crc) y los colores de la marca del negocio (web.pal o el color) */
 function reciboVista(j){var R=reciboDe(j,true),W=B.web||{},p=W.pal&&typeof W.pal==="object"?W.pal:{},hx=function(x){return /^#[0-9a-f]{6}$/i.test(String(x||""))?String(x):""},w=String(B.wa||"").replace(/\D/g,"");
   return {neg:R.neg,logo:typeof B.logo==="string"?B.logo:"",acc:hx(p.a)||hx(B.color)||C.colors[0],bg:hx(p.bg),pm:p.pm==="dark"||p.pm==="light"?p.pm:"",

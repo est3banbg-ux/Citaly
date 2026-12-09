@@ -75,6 +75,7 @@ with Banco() as b:
     d, u = negocio_cobros("barberia", rev=REV, noAskFijo=True)
     d.update(cita("B1", "Luis Mora", "87772222", HOY, [("Corte", 8000)], st="Confirmada", time="11:00"))
     d.update(cita("B2", "Marta Solís", "86663333", HOY, [("Corte", 8000)], st="Confirmada", time="12:00"))
+    d.update(cita("B3", "Adelanto Completo", "85554444", dia(2), [("Corte", 8000)], st="Confirmada", time="09:00"))
     p = abrir_app(b, d, u, "turbo", antes=VIGIA_COBROS)
     marcar_lista(p, "B1", "Luis Mora")
     pagar(p, 8000)
@@ -95,6 +96,13 @@ with Banco() as b:
     p.evaluate("()=>document.querySelector('#toast .ub').click()")
     b.ok("[reseñas] mandar el recibo desde el aviso cierra «¿Le pides la reseña?» (el recibo ya lleva el link) y marca rv",
          esperar(p, "()=>!document.getElementById('sh').classList.contains('on')", 2000) and p.evaluate("()=>window.__DB['biz/U1/jobs/B2'].rv") == 1)
+    # adelanto completo de una cita que todavía no se atendió: el recibo no pide reseña ni marca rv (si no, después no se pediría)
+    p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='B3'))"); p.wait_for_timeout(300)
+    pagar(p, 8000)
+    a = aviso(p)
+    b.ok("[reseñas] adelanto completo (cita sin atender): aviso con recibo, pero sin la reseña", a["on"] and a["tag"] == "A" and "Recibo" in unquote(a["href"]) and REV not in unquote(a["href"]), unquote(a["href"])[-160:])
+    p.evaluate("()=>document.querySelector('#toast .ub').click()"); p.wait_for_timeout(300)
+    b.ok("[reseñas] …y no marca rv (cuando la atienda, sí se le pide la reseña)", "rv" not in p.evaluate("()=>window.__DB['biz/U1/jobs/B3']") and p.evaluate("()=>window.__DB['biz/U1/jobs/B3'].st") == "Confirmada")
     b.ok("B: sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
     p.context.close()
 
