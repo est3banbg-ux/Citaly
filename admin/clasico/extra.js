@@ -176,7 +176,7 @@ $("list").addEventListener("click",function(e){var x=e.target.closest("[data-x]"
   if(k==="note"){var v=prompt("Nota privada sobre "+(b.name||"este negocio")+" (solo la ves vos)",a.note||"");if(v!=null)saveAdm(id,{note:v.trim().slice(0,300)});return}
   if(k==="tag"){var t=prompt("Etiquetas separadas por coma (ej: lavacar, vip, moroso)",(a.tags||[]).join(", "));if(t==null)return;
     saveAdm(id,{tags:t.split(",").map(function(z){return z.trim().toLowerCase().slice(0,20)}).filter(Boolean).slice(0,8)});return}
-  /* Extra de recordatorios automáticos por WhatsApp (₡2.900/mes, 150 mensajes). Nitro y la prueba ya lo traen. */
+  /* Extra de recordatorios automáticos por WhatsApp (₡2.900/mes): suma 150 mensajes al mes a cualquier plan (desde el 8 dic todos traen: Arranque 30, Turbo 90, Nitro 150). */
   if(k==="waa"&&s){var on=s.waauto===true;if(!confirm((on?"¿Quitarle":"¿Activarle")+" a "+(b.name||"este negocio")+" el extra de recordatorios automáticos por WhatsApp?"+(on?"":"\n\nSon 150 mensajes más al mes, sumados a los de su plan. El dueño lo enciende después en Ajustes → Recordatorios automáticos.")))return;
     db.doc("subs/"+id).set({waauto:!on},{merge:true}).then(function(){toast(on?"Extra quitado":"Extra activado ✓")},function(er){toast(er.message)});return}
   if(k==="pf"&&s){var TK=["arranque","turbo","nitro"],cur=Math.max(0,TK.indexOf(s.tier||"arranque"))+1,

@@ -55,6 +55,7 @@ async function falso(url, init = {}) {
   LOG.push({ m, url, body });
   if (META.max && LOG.length > META.max) throw new Error("Too many subrequests."); // como el límite de Cloudflare
   if (META.romper && META.romper(url, m, body)) throw new Error("falla de red provocada");
+  if (META.estado) { const st = META.estado(url, m, body); if (st) return J({ error: { code: st, status: "UNAVAILABLE" } }, st); } // Firestore responde un error (429, 503…)
   if (META.lat) await new Promise((r) => setTimeout(r, 5 + Math.random() * META.lat));
   if (url.startsWith("https://oauth2.googleapis.com/token")) return J({ access_token: "tk" });
   if (url.includes("/jwk/securetoken@system.gserviceaccount.com")) return J({ keys: [JWK] });
@@ -185,7 +186,11 @@ for (const [que, extraCita, extraBiz, sub] of [
 ]) { AHORA = a("14:30"); base(30, extraCita, extraBiz, sub); await c10(); igual(META.wa.length, 0, que + ": no manda"); }
 AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque", waauto: true }); await c10(); igual(META.wa.length, 1, "plan Arranque CON el extra de WhatsApp: sí manda");
 AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque" }); await c10(); igual(META.wa.length, 1, "plan Arranque sin el extra (30 al mes desde el 8 dic): sí manda");
-AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque" }); put("wa/b1_2026-12", { n: 30 }); await c10(); ok(META.wa.length === 0 && J_("b1", "j1").waE === "tope", "Arranque con sus 30 del mes usados: no manda y queda «tope»");
+AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque" }); put("wa/b1_2026-12", { n: 30 }); put("pub/car-keyss", { name: "Car Keyss Detailing", biz: "b1", waC: true }); await c10();
+ok(META.wa.length === 0 && J_("b1", "j1").waE === "tope", "Arranque con sus 30 del mes usados: no manda y queda «tope»");
+ok(doc("biz/b1").waTope === "2026-12|30" && doc("pub/car-keyss").waC === false && doc("pub/car-keyss").name === "Car Keyss Detailing", "y deja de prometerlos: biz.waTope = «2026-12|30» y la página de reservas ya no dice «te debería llegar un WhatsApp» (pub.waC = false, sin tocar lo demás)");
+igual(doc("biz/b1").waPreN, a("17:30"), "un negocio sin mensajes no se vuelve a mirar en 3 horas (no le quita el turno a los demás)");
+AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque" }); put("wa/b1_2026-12", { n: 30 }); await c10(); ok(!doc("pub/car-keyss") && doc("biz/b1").waTope === "2026-12|30", "si el negocio no tiene página publicada, no la crea");
 AHORA = a("14:30"); base(30, { waA: "no", waAt: a("08:00"), waAd: HOY + " 11:00" }); await c10(); igual(META.wa.length, 1, "si el «No puedo ir» era para otra hora (la movieron), sí le llega el de la hora nueva");
 AHORA = a("14:30"); base(30, { waA: "si", waAt: a("08:00"), waAd: HOY + " 15:00" }); await c10(); igual(META.wa.length, 1, "si ya tocó «Confirmo», igual le llega el de 30 minutos antes (es para que no llegue tarde)");
 AHORA = a("14:30"); base(30, { tel: "65123456", time: "16:00" }, { country: "PA" }); await c10(); igual(META.wa.length, 1, "negocio de Panamá (cita a las 4:00 de allá = 3:00 de aquí) (una sola hora todo el año): sí manda");
@@ -226,7 +231,10 @@ ok(META.wa.length === 0 && doc("biz/b1").waPreN === a("14:05"), "reservó a la 1
 AHORA = a("14:10"); await c10(); igual(META.wa.length, 1, "a las 2:10 sí sale (faltan 20 minutos)");
 AHORA = a("14:00"); base(30, { time: "14:30", at: a("13:25"), waC: a("13:25") }); await c10();
 ok(META.wa.length === 0 && doc("biz/b1").waPreN === a("14:30"), "si la hora se cumple con menos de 10 minutos para la cita, no la espera");
-AHORA = a("09:00"); base(30, {}, {}, { status: "suspended" }); await c10(); igual(doc("biz/b1").waPreN, a("12:00"), "plan pausado: no lee citas y vuelve a mirar en 3 horas (no escribe cada 30 min)");
+AHORA = a("09:00"); base(30, {}, {}, { status: "suspended" }); LOG = []; await c10(); ok(doc("biz/b1").waPreN === a("10:00") && jobsLeidos() === 0, "plan pausado: no lee citas y vuelve a mirar en 1 hora (no escribe cada 30 min)");
+AHORA = a("14:30"); base(); META.estado = (url, m) => (m === "GET" && url.includes("/subs/b1") ? 503 : 0); LOG = []; await c10();
+ok(META.wa.length === 0 && jobsLeidos() === 0 && doc("biz/b1").waPreN === AHORA, "si Firestore falla al leer la mensualidad (503): no lo toma como «sin plan» y lo vuelve a mirar en el próximo disparo");
+META.estado = null; AHORA = a("14:40"); await c10(); igual(META.wa.length, 1, "y en el siguiente sale");
 AHORA = a("14:30"); limpio(); negocio("b1", { waAuto: { on: true, antes: 30 } }); for (let i = 0; i < 6; i++) cita("b1", "j" + i, { date: HOY, time: "15:00", at: cr("2026-12-02T08:00:00"), tel: "8888000" + i });
 LOG = []; const ll = await c10();
 ok(META.wa.length === 6 && ll <= 34, `6 citas a la misma hora salen en un solo disparo sin pasarse del límite de Cloudflare (${ll} llamadas)`);

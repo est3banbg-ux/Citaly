@@ -98,6 +98,20 @@ with Banco() as b:
         b.ok(f"[{plan}] sin errores de JS ni HTML roto", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]])
         p.context.close()
 
+    # Se acabaron los mensajes del mes (biz.waTope, lo anota el Worker): no se promete ningún WhatsApp automático (revisión de Opus, 9 dic)
+    d, u = datos(waAuto={"on": True, "conf": True, "rem": True}, waLive=True)
+    p = abrir_app(b, d, u, "arranque")
+    MES = p.evaluate("()=>ymd(new Date()).slice(0,7)")
+    J = "{date:addD(ymd(new Date()),3),time:'10:00',web:true,cli:'Ana',items:['Lavado'],total:8000,st:'Confirmada'}"
+    b.ok("[tope] con mensajes: publica waC y la confirmación avisa del recordatorio", p.evaluate("()=>waPub(B)&&/El día antes te llega/.test(msgFor('conf',%s))" % J))
+    p.evaluate("m=>{B.waTope=m+'|30'}", MES)
+    b.ok("[tope] sin mensajes este mes: ya no publica waC ni promete el recordatorio", p.evaluate("()=>waTopeOn(B)&&!waPub(B)&&!/El día antes te llega/.test(msgFor('conf',%s))" % J))
+    p.evaluate("()=>{B.waTope='2020-01|30'}")
+    b.ok("[tope] el de un mes pasado no cuenta: vuelve a prometer", p.evaluate("()=>!waTopeOn(B)&&waPub(B)"))
+    p.evaluate("m=>{B.waTope=m+'|30';SUB=Object.assign({},SUB,{waauto:true})}", MES)
+    b.ok("[tope] si le activaron el extra (30 → 180), vuelve a prometer aunque el tope sea de este mes", p.evaluate("()=>waMax(waPlan())===180&&!waTopeOn(B)&&waPub(B)"))
+    p.context.close()
+
     # Arranque en la app de Play Store: sin precio ni «Pedir el extra»
     d, u = datos()
     p = abrir_app(b, d, u, "arranque", antes=ESPIA + "try{localStorage.setItem('citaly_play','1')}catch(e){};")

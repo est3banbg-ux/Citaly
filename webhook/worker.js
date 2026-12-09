@@ -990,12 +990,17 @@ async function waApi(env, msg, what) {
     return { ok: false };
   } catch (e) { console.log("wa red", what, String(e)); return { ok: false }; }
 }
-/* Avisa una sola vez que se acabaron los mensajes del plan */
-async function waFull(env, tk, bid, id, pl) {
+/* Avisa una sola vez que se acabaron los mensajes del plan. Además deja de prometerlos (revisión de Opus, 9 dic): biz.waTope = "AAAA-MM|max" (o "prueba|max")
+   para que la app no le escriba al cliente «te llega un recordatorio por WhatsApp», y pub.waC = false para que la página de reservas no diga «te debería
+   llegar un WhatsApp». El mes siguiente (o si sube el cupo con el extra) la app lo vuelve a publicar sola al abrirse (waPub). Ninguna de las dos escrituras crea el documento. */
+async function waFull(env, tk, bid, id, pl, slug) {
   const d = await get(env, tk, "wa/" + id);
   if (d && d.full) return;
-  await patch(env, tk, "wa/" + id, { full: V(Date.now()) });
-  await sendPush(env, bid, "📲 Se acabaron tus recordatorios automáticos", pl.plan === "prueba" ? `Ya usaste los ${pl.max} mensajes de tu prueba. Con el plan Nitro tenés ${WA_LIM.nitro} al mes.` : `Ya usaste los ${pl.max} mensajes de este mes. El día 1 vuelven a empezar; mientras tanto podés recordar con un toque desde cada cita.`, "/app/");
+  const now = Date.now();
+  await patch(env, tk, "wa/" + id, { full: V(now) });
+  await sendPush(env, bid, "📲 Se acabaron tus recordatorios automáticos", pl.plan === "prueba" ? `Ya usaste los ${pl.max} mensajes de tu prueba. Con un plan tenés de ${WA_LIM.arranque} a ${WA_LIM.nitro} al mes.` : `Ya usaste los ${pl.max} mensajes de este mes. El día 1 vuelven a empezar; mientras tanto podés recordar con un toque desde cada cita. Si necesitás más, pedí el extra (${WA_LIM.extra} más al mes).`, "/app/");
+  try { await patch(env, tk, "biz/" + bid, { waTope: V(`${pl.plan === "prueba" ? "prueba" : waYm(now)}|${pl.max}`) }, true); } catch (e) {}
+  if (/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(slug || ""))) { try { await patch(env, tk, "pub/" + slug, { waC: V(false) }, true); } catch (e) {} }
 }
 /* Freno de gasto de la plataforma: le avisa al admin por correo, una vez al día */
 async function waAlerta(env, tk, now, why) {
@@ -1040,7 +1045,7 @@ async function waJob(env, tk, o) {
   if (st !== "ok") {
     if (!st) return "";
     await fail(st === "tope" ? "tope" : "freno");
-    if (st === "tope") { try { await waFull(env, tk, bid, ap.ids[0], pl); } catch (e) {} }
+    if (st === "tope") { try { await waFull(env, tk, bid, ap.ids[0], pl, b.slug); } catch (e) {} }
     else if (st === "dia" || st === "pdia" || st === "cdia") { try { await waAlerta(env, tk, now, st); } catch (e) {} }
     return st;
   }
@@ -1128,9 +1133,11 @@ async function waAntes(env, max) {
     const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, min = waAntesMin(w);
     if (w.on !== true || !min || !waPrePais(b.country) || !enHora(b.country) || +b.waPreN > now || !waLiveBiz(env, bid)) continue;
     try {
-      const pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now); sub++;
-      let next = now + (pl.max ? WA_PRE_FRESCO : 3 * 3600e3), alto = false; // sin plan (vencido, pausado, demo) se vuelve a mirar en 3 horas: no escribe biz cada 30 min
-      if (pl.max) {
+      // subs con fetch directo: un 429/503 pasajero NO es «sin plan» (se vuelve a intentar en el próximo disparo); 404 = sin mensualidad
+      const rs = await fetch(`${fs(env)}/subs/${bid}`, { headers: H }); sub++;
+      const leido = rs.ok || rs.status === 404, pl = waPlan(rs.ok ? dec(((await rs.json().catch(() => ({}))) || {}).fields || {}) : null, now);
+      let next = !leido ? now : now + (pl.max ? WA_PRE_FRESCO : 3600e3), alto = false; // sin plan (vencido, pausado, demo) se vuelve a mirar en 1 hora: no escribe biz cada 30 min y, si paga, no se pierde mucho
+      if (leido && pl.max) {
         const hoy = waLoc(now, b.country).toISOString().slice(0, 10);
         const r = await fetch(`${fs(env)}/biz/${bid}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["cli", "tel", "date", "time", "st", "tk", "web", "at", "waC", "waR", "waP", "waPd", "waPt", "waPn", "waE", "waA", "waAd"]), from: [{ collectionId: "jobs" }], where: { fieldFilter: { field: { fieldPath: "date" }, op: "EQUAL", value: { stringValue: hoy } } }, limit: 200 } }) }); sub++;
         if (!r.ok) { next = now; } // se intenta en el próximo disparo
@@ -1153,7 +1160,7 @@ async function waAntes(env, max) {
             if (res === "ok") sub += 4;
             else if (res === "tel") sub += 1;
             else if (res === "ok0" || res === "num") sub += 3;
-            else if (res === "tope") { sub += 16; break; }
+            else if (res === "tope") { sub += 16; next = Math.max(next, now + 3 * 3600e3); break; } // sin mensajes en el mes: no se vuelve a mirar en 3 horas (si no, se comería el turno de los demás cada media hora)
             else if (res === "neg" || res === "pdia") { sub += 6; break; }
             else if (res === "dia") { sub += 6; alto = true; break; }
             else { sub += 4; next = now; } // error pasajero o lo está mandando otra corrida: se mira en el próximo disparo
