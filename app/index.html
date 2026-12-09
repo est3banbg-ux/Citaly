@@ -1163,7 +1163,7 @@ function paySheet(j,justDone,back){var P=Array.isArray(j.pays)?j.pays.slice():(j
    «Deshacer» (undoToast). Con teléfono, el botón ES el enlace a WhatsApp con el recibo (un toque, nada entre el toque y el href) y marca
    rv si lleva la reseña; sin teléfono abre la hoja del recibo (copiar el texto o la imagen). Quien no manda recibos no toca nada más. */
 function pagoToast(j,back){var e=$("toast"),id=String(j._id||j.id||"");if(!(+j.total>0)){toast("¡Pagado completo! 💸");return}
-  e.innerHTML=esc("¡Pagado completo! 💸")+(j.tel?' <a class="ub" id="tRc" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,reciboTxt(j)))+'">🧾 Enviar recibo</a>':' <button class="ub" id="tRc">🧾 Enviar recibo</button>');
+  e.innerHTML='<span class="tm">'+esc("¡Pagado completo! 💸")+'</span>'+(j.tel?' <a class="ub" id="tRc" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,reciboTxt(j)))+'">🧾 Enviar recibo</a>':' <button class="ub" id="tRc">🧾 Enviar recibo</button>');
   e.classList.add("on","act");clearTimeout(toast.t);
   e.querySelector(".ub").onclick=function(){e.classList.remove("on","act");clearTimeout(toast.t);
     if(!j.tel){reciboSheet(j,back||null);return}
@@ -1183,8 +1183,10 @@ function ncSheet(j,volver){var pg=paidOf(j),f=Math.max(0,(+j.total||0)-pg),bk=fu
       $("ncOk").onclick=function(){var bt=this;if(bt.disabled)return;bt.disabled=true;ncSet(j,1).then(function(){toast("Listo: ya no sale en «Te deben»");bk()},function(e){bt.disabled=false;$("ncE").textContent=errEs(e)})}})}
 /* Guarda la marca con update (no crea una cita borrada) y la copia en la cita de la hoja y en JOBS. Una cita «Lista» sin pagos anotados
    cuenta como pagada completa: si se marca, se anota pays: [] para que lo que no se cobró tampoco cuente como cobrado. */
-function ncSet(j,on){var id=j._id||j.id,u=on?{nc:1,ncAt:Date.now()}:{nc:0,ncAt:Date.now()};if(on&&!Array.isArray(j.pays))u.pays=[];
-  return db.doc("biz/"+BID+"/jobs/"+id).update(u).then(function(){[j,JOBS.find(function(x){return x._id===id})].forEach(function(o){if(o)Object.assign(o,u)})})}
+function ncSet(j,on){var id=j._id||j.id,o=JOBS.find(function(x){return x._id===id}),u=on?{nc:1,ncAt:Date.now()}:{nc:0,ncAt:Date.now()};
+  /* pays: [] solo si NI la copia de la hoja NI la de JOBS (la que llega de Firestore) tienen pagos: nunca se pisa un pago anotado */
+  if(on&&!Array.isArray(j.pays)&&!(o&&Array.isArray(o.pays)))u.pays=[];
+  return db.doc("biz/"+BID+"/jobs/"+id).update(u).then(function(){[j,JOBS.find(function(x){return x._id===id})].forEach(function(x){if(x)Object.assign(x,u)})})}
 /* ---------- Recibo ---------- */
 function payNm(m){return m==="SINPE"?"SINPE Móvil":String(m||"")}
 /* «Pagado con SINPE Móvil / en efectivo / con tarjeta / por transferencia» */

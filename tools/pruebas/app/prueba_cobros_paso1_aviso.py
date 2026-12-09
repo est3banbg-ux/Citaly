@@ -51,6 +51,7 @@ with Banco() as b:
     a = aviso(p)
     b.ok("Abono parcial: la hoja sigue abierta con lo que falta y el aviso no trae «Enviar recibo»", a["hoja"] and p.evaluate("()=>!!document.getElementById('pyG')") and "Abono guardado" in a["txt"] and not a["tag"], a)
     n0 = len(b.escrituras(p, "biz/U1/jobs/A1"))
+    p.set_viewport_size({"width": 360, "height": 780})  # el celular más angosto que se usa
     pagar(p, 7000)
     a = aviso(p)
     b.ok("Pago completo: la hoja de cobro se cierra sola", not a["hoja"], a)
@@ -59,6 +60,8 @@ with Banco() as b:
     b.ok("«Enviar recibo» (con teléfono) ES un enlace <a> a WhatsApp del cliente con el recibo", a["tag"] == "A" and "phone=50688881111" in a["href"] and a["tgt"] == "_blank"
          and "*Recibo · Barbería El Legado*" in t and re.search(r"\*Total: ₡12\D000\*", t) and "✅ Pagado completo" in t and "reseña" not in t, (a["tag"], t))
     b.ok("El botón del aviso se puede tocar (nada lo tapa)", encima(p))
+    caja = p.evaluate("()=>{var r=document.getElementById('toast').getBoundingClientRect();return {l:r.left,r:r.right,h:r.height,w:innerWidth}}")
+    b.ok("A 360 px el aviso va en un renglón y cabe en la pantalla", caja["l"] >= 0 and caja["r"] <= caja["w"] and caja["h"] < 70, caja)
     p.wait_for_timeout(6200)
     a = aviso(p)
     w = [x for x in b.escrituras(p, "biz/U1/jobs/A1")][n0:]

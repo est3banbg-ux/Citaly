@@ -421,8 +421,9 @@ function fillBars(c,done){var per=[],tt=0;for(var d=1;d<=c.last;d++)per.push(0);
   $("bars").innerHTML=per.map(function(v,i){return '<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%" title="'+(i+1)+': '+crc(v)+'"></i>'}).join("");$("barsF").textContent=crc(tt);
   $("bars").setAttribute("aria-label","Ingresos por día de "+c.mes+": "+crc(tt)+" en total")}
 /* se agrupa por el servicio, sin la etiqueta de a quién se le hizo («Baño · Rocky», «Lavado · Carro 2»): «Lavado · SUV · Carro 2» cuenta como «Lavado · SUV» si ese servicio existe */
-function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=lns(j),cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0; /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
-  L.forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=cz?Math.max(0,tot(j)-Math.max(0,n0(j.fee))):(+l.p||0)})});
+function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=lns(j),cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0, /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
+    fx=n0(j.total)>0?Math.min(1,tot(j)/n0(j.total)):1; /* «Ya no la voy a cobrar»: cada servicio cuenta en proporción a lo que sí pagó (si no, 1) */
+  L.forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=cz?Math.max(0,tot(j)-Math.max(0,n0(j.fee))):(+l.p||0)*fx})});
   var tk=Object.keys(T).sort(function(a,b){return T[b].v-T[a].v}).slice(0,6);
   $("top").innerHTML=tk.length?tk.map(function(k){return '<div class="li"><span>'+esc(k)+' <span class="mute small">×'+T[k].n+'</span></span><b>'+crc(T[k].v)+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Marcá '+w(2)+' como '+at(2)+' para ver tus servicios estrella.</p>';
   $("topF").textContent=tk.length?tk[0]:""}
