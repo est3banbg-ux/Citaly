@@ -110,8 +110,9 @@ def detailing():
     return datos
 
 
-def abrir(b, datos, ancho=390, alto=844):
-    p = abrir_app(b, datos, {"uid": "U1", "email": "dueno@prueba.test"}, plan=None, ancho=ancho, espera=2600, antes=RELOJ)
+def abrir(b, datos, ancho=390, alto=844, tema=None):
+    antes = RELOJ + ("try{localStorage.setItem('citaly_ap',JSON.stringify({pack:%r}))}catch(e){};" % tema if tema else "")
+    p = abrir_app(b, datos, {"uid": "U1", "email": "dueno@prueba.test"}, plan=None, ancho=ancho, espera=2600, antes=antes)
     p.set_viewport_size({"width": ancho, "height": alto})
     p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click();try{closeSheet(true)}catch(e){}}")
     p.wait_for_timeout(300)
@@ -238,6 +239,19 @@ def main():
         pantalla(p, R("09-compu-detailing-hoja-te-deben.png"), 1280, 860, completa=False)
         p.context.close()
         burbuja(b, msg2, "Carlos Méndez", "Sin SINPE guardado: texto neutro", R("02b-mensaje-de-cobro-sin-sinpe.png"))
+
+        print("temas premium (Laca y Perla)")
+        for tema, n in (("laca", "10"), ("perla", "11")):
+            p = abrir(b, barberia(), tema=tema)
+            p.evaluate("()=>{go('agenda');window.scrollTo(0,0)}")
+            pantalla(p, R("%s-%s-agenda-te-deben.png" % (n, tema)), 390, 844, completa=False)
+            p.evaluate("()=>document.getElementById('hDebe').click()")
+            hoja(p, R("%s-%s-hoja-te-deben.png" % (n, tema)))
+            p.evaluate("()=>closeSheet(true)")
+            p.set_viewport_size({"width": 390, "height": 844})
+            p.evaluate("()=>{var j=Object.assign({},JOBS.find(x=>x._id==='B6'),{st:'Lista'});delete j.pays;paySheet(j,true)}")
+            hoja(p, R("%s-%s-como-te-pago.png" % (n, tema)))
+            p.context.close()
     print("listo:", SALIDA)
 
 
