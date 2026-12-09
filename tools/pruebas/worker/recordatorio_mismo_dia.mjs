@@ -175,10 +175,20 @@ for (const [que, extraCita, extraBiz, sub] of [
   ["le llegó el recordatorio del día antes hace 30 minutos", { waR: a("14:00") }, {}, {}],
   ["la cita es de mañana", { date: "2026-12-04" }, {}, {}],
   ["recordatorios apagados (on: false)", {}, { waAuto: { on: false, antes: 30 } }, {}],
-  ["plan Arranque sin el extra de WhatsApp", {}, {}, { tier: "arranque" }],
+  ["cuenta demo", {}, {}, { demo: true }],
+  ["ya tocó «No puedo ir» en el recordatorio de ayer, para esta misma hora", { waA: "no", waAt: a("08:00"), waAd: HOY + " 15:00" }, {}, {}],
+  ["negocio de Chile (horario de verano: la hora podría salir corrida)", { tel: "912345678" }, { country: "CL" }, {}],
+  ["negocio de México (varias zonas horarias)", { tel: "5512345678" }, { country: "MX" }, {}],
+  ["negocio de España", { tel: "612345678" }, { country: "ES" }, {}],
+  ["negocio de EE. UU.", { tel: "3055551234" }, { country: "US" }, {}],
   ["mensualidad vencida", {}, {}, { until: new Date(a("08:00")) }],
 ]) { AHORA = a("14:30"); base(30, extraCita, extraBiz, sub); await c10(); igual(META.wa.length, 0, que + ": no manda"); }
 AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque", waauto: true }); await c10(); igual(META.wa.length, 1, "plan Arranque CON el extra de WhatsApp: sí manda");
+AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque" }); await c10(); igual(META.wa.length, 1, "plan Arranque sin el extra (30 al mes desde el 8 dic): sí manda");
+AHORA = a("14:30"); base(30, {}, {}, { tier: "arranque" }); put("wa/b1_2026-12", { n: 30 }); await c10(); ok(META.wa.length === 0 && J_("b1", "j1").waE === "tope", "Arranque con sus 30 del mes usados: no manda y queda «tope»");
+AHORA = a("14:30"); base(30, { waA: "no", waAt: a("08:00"), waAd: HOY + " 11:00" }); await c10(); igual(META.wa.length, 1, "si el «No puedo ir» era para otra hora (la movieron), sí le llega el de la hora nueva");
+AHORA = a("14:30"); base(30, { waA: "si", waAt: a("08:00"), waAd: HOY + " 15:00" }); await c10(); igual(META.wa.length, 1, "si ya tocó «Confirmo», igual le llega el de 30 minutos antes (es para que no llegue tarde)");
+AHORA = a("14:30"); base(30, { tel: "65123456", time: "16:00" }, { country: "PA" }); await c10(); igual(META.wa.length, 1, "negocio de Panamá (cita a las 4:00 de allá = 3:00 de aquí) (una sola hora todo el año): sí manda");
 AHORA = a("14:30"); base(30, {}, {}, PRUEBA); await c10(); igual([META.wa.length, usados("b1", true)], [1, 1], "prueba gratis: sí manda y cuenta en los mensajes de la prueba");
 AHORA = a("14:30"); base(); await c10({ ...ENVC, WA_SOLO: "otro" });
 ok(META.wa.length === 0 && !doc("biz/b1").waPreN, "con WA_SOLO sin este negocio: nada, ni deja marcas");
@@ -211,6 +221,12 @@ AHORA = a("09:30"); await c10(); igual(jobsLeidos(), 1, "a las 9:30 sí (por si 
 AHORA = a("14:00"); base(); await c10(); igual(doc("biz/b1").waPreN, a("14:25"), "a las 2:00 deja para volver justo cuando toca avisar (2:25)");
 AHORA = a("14:10"); await c10(); igual([jobsLeidos(), META.wa.length], [0, 0], "a las 2:10 no lee nada");
 AHORA = a("14:30"); await c10(); igual(META.wa.length, 1, "y a las 2:30 manda");
+AHORA = a("14:00"); base(30, { time: "14:30", at: a("13:05"), waC: a("13:05") }); await c10();
+ok(META.wa.length === 0 && doc("biz/b1").waPreN === a("14:05"), "reservó a la 1:05 y la cita es a las 2:30: a las 2:00 no manda y deja para volver a las 2:05, cuando se cumple la hora");
+AHORA = a("14:10"); await c10(); igual(META.wa.length, 1, "a las 2:10 sí sale (faltan 20 minutos)");
+AHORA = a("14:00"); base(30, { time: "14:30", at: a("13:25"), waC: a("13:25") }); await c10();
+ok(META.wa.length === 0 && doc("biz/b1").waPreN === a("14:30"), "si la hora se cumple con menos de 10 minutos para la cita, no la espera");
+AHORA = a("09:00"); base(30, {}, {}, { status: "suspended" }); await c10(); igual(doc("biz/b1").waPreN, a("12:00"), "plan pausado: no lee citas y vuelve a mirar en 3 horas (no escribe cada 30 min)");
 AHORA = a("14:30"); limpio(); negocio("b1", { waAuto: { on: true, antes: 30 } }); for (let i = 0; i < 6; i++) cita("b1", "j" + i, { date: HOY, time: "15:00", at: cr("2026-12-02T08:00:00"), tel: "8888000" + i });
 LOG = []; const ll = await c10();
 ok(META.wa.length === 6 && ll <= 34, `6 citas a la misma hora salen en un solo disparo sin pasarse del límite de Cloudflare (${ll} llamadas)`);

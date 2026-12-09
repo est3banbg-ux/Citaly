@@ -177,7 +177,7 @@ $("list").addEventListener("click",function(e){var x=e.target.closest("[data-x]"
   if(k==="tag"){var t=prompt("Etiquetas separadas por coma (ej: lavacar, vip, moroso)",(a.tags||[]).join(", "));if(t==null)return;
     saveAdm(id,{tags:t.split(",").map(function(z){return z.trim().toLowerCase().slice(0,20)}).filter(Boolean).slice(0,8)});return}
   /* Extra de recordatorios automáticos por WhatsApp (₡2.900/mes, 150 mensajes). Nitro y la prueba ya lo traen. */
-  if(k==="waa"&&s){var on=s.waauto===true;if(!confirm((on?"¿Quitarle":"¿Activarle")+" a "+(b.name||"este negocio")+" el extra de recordatorios automáticos por WhatsApp?"+(on?"":"\n\nSon 150 mensajes al mes. El dueño lo enciende después en Ajustes → Recordatorios automáticos.")))return;
+  if(k==="waa"&&s){var on=s.waauto===true;if(!confirm((on?"¿Quitarle":"¿Activarle")+" a "+(b.name||"este negocio")+" el extra de recordatorios automáticos por WhatsApp?"+(on?"":"\n\nSon 150 mensajes más al mes, sumados a los de su plan. El dueño lo enciende después en Ajustes → Recordatorios automáticos.")))return;
     db.doc("subs/"+id).set({waauto:!on},{merge:true}).then(function(){toast(on?"Extra quitado":"Extra activado ✓")},function(er){toast(er.message)});return}
   if(k==="pf"&&s){var TK=["arranque","turbo","nitro"],cur=Math.max(0,TK.indexOf(s.tier||"arranque"))+1,
       q=prompt("Plan de "+(b.name||"")+"\n"+TK.map(function(z,i){return (i+1)+" = "+C.plans[z].n}).join("\n")+"\n(Cancelar = no cambiar)",cur);if(q==null)return;

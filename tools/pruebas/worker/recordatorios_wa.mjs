@@ -159,8 +159,6 @@ const caso = async (que, armar, espera = 0, prueba = false) => { limpio(); armar
 await caso("negocio con la función apagada", () => { negocio("b1", { waAuto: { on: false } }); cita("b1", "j1"); });
 await caso("negocio que nunca la encendió (sin waAuto)", () => { negocio("b1", { waAuto: null }); cita("b1", "j1"); });
 await caso("apagó solo la confirmación", () => { negocio("b1", { waAuto: { on: true, conf: false } }); cita("b1", "j1"); });
-await caso("plan Arranque sin el extra", () => { negocio("b1", {}, { tier: "arranque" }); cita("b1", "j1"); });
-await caso("plan Turbo sin el extra", () => { negocio("b1", {}, { tier: "turbo" }); cita("b1", "j1"); });
 await caso("plan suspendido", () => { negocio("b1", {}, { status: "suspended" }); cita("b1", "j1"); });
 await caso("plan vencido", () => { negocio("b1", {}, { until: new Date(AHORA - 864e5) }); cita("b1", "j1"); });
 await caso("cita sin link «Mi cita» (sin tk)", () => { negocio("b1"); cita("b1", "j1", { tk: null }); });
@@ -169,6 +167,8 @@ await caso("cita con la hora mal escrita", () => { negocio("b1"); cita("b1", "j1
 await caso("cita con fecha imposible (mes 13)", () => { negocio("b1"); cita("b1", "j1", { date: "2026-13-04" }); });
 titulo("Quién SÍ la recibe");
 await caso("Arranque CON el extra (subs.waauto)", () => { negocio("b1", {}, { tier: "arranque", waauto: true }); cita("b1", "j1"); }, 1);
+await caso("Arranque sin el extra (30 al mes desde el 8 dic)", () => { negocio("b1", {}, { tier: "arranque" }); cita("b1", "j1"); }, 1);
+await caso("Turbo sin el extra (90 al mes)", () => { negocio("b1", {}, { tier: "turbo" }); cita("b1", "j1"); }, 1);
 await caso("prueba gratis", () => { negocio("b1", {}, PRUEBA); cita("b1", "j1"); }, 1, true);
 await caso("cuenta vieja sin tier y sin mensualidad (se trata como Nitro, igual que la app)", () => { negocio("b1", {}, { plan: "setup", tier: null }); cita("b1", "j1"); }, 1);
 
@@ -342,7 +342,7 @@ AHORA = cr("2026-12-03T10:00:00"); limpio(); negocio("b1"); cita("b1", "j1", { a
 ok((await cron()) <= 2 && META.wa.length === 0 && !doc("biz/b1").waDay, "a las 10 a. m. de Costa Rica no manda nada (solo mira si hay negocios de otro país en su hora)");
 AHORA = cr("2026-12-03T21:30:00"); igual([await cron(), META.wa.length], [0, 0], "a las 9:30 p. m. tampoco");
 AHORA = cr("2026-12-03T17:00:00");
-for (const [que, extra, sub] of [["recordatorio apagado (rem: false)", { waAuto: { on: true, rem: false } }, {}], ["función apagada", { waAuto: { on: false } }, {}], ["plan Turbo sin extra", {}, { tier: "turbo" }], ["plan vencido", {}, { until: new Date(AHORA - 1) }]]) {
+for (const [que, extra, sub] of [["recordatorio apagado (rem: false)", { waAuto: { on: true, rem: false } }, {}], ["función apagada", { waAuto: { on: false } }, {}], ["cuenta demo", {}, { demo: true }], ["plan vencido", {}, { until: new Date(AHORA - 1) }]]) {
   limpio(); negocio("b1", extra, sub); cita("b1", "j1", { at: 1, waC: 1 }); await cron(); igual(META.wa.length, 0, que + ": no manda");
 }
 limpio(); negocio("b1"); cita("b1", "j1", { at: 1, waC: 1 });
@@ -464,7 +464,13 @@ let tok = await idToken("b1", "dueno@prueba.com");
 igual(await (await post("/wa/uso", { idToken: tok })).json(), { ok: true, live: true, plan: "nitro", max: 150, n: 37, on: true }, "Nitro encendido con 37 usados");
 igual(await (await post("/wa/uso", { idToken: tok }, { ...ENV0, WA_PHONE_ID: "" })).json(), { ok: true, live: false, plan: "nitro", max: 150, n: 37, on: true }, "sin WhatsApp conectado dice live: false");
 limpio(); negocio("b1", { waAuto: null }, { tier: "arranque" });
-igual(await (await post("/wa/uso", { idToken: tok })).json(), { ok: true, live: true, plan: "", max: 0, n: 0, on: false }, "Arranque sin extra: plan vacío");
+igual(await (await post("/wa/uso", { idToken: tok })).json(), { ok: true, live: true, plan: "arranque", max: 30, n: 0, on: false }, "Arranque sin extra: 30 al mes");
+limpio(); negocio("b1", {}, { tier: "turbo" }); igual((await (await post("/wa/uso", { idToken: tok })).json()).max, 90, "Turbo: 90 al mes");
+limpio(); negocio("b1", {}, { tier: "arranque", waauto: true }); igual(await (await post("/wa/uso", { idToken: tok })).json(), { ok: true, live: true, plan: "extra", max: 180, n: 0, on: true }, "Arranque con el extra: 30 + 150");
+limpio(); negocio("b1", {}, { tier: "turbo", waauto: true }); igual((await (await post("/wa/uso", { idToken: tok })).json()).max, 240, "Turbo con el extra: 90 + 150");
+limpio(); negocio("b1", {}, { waauto: true }); igual((await (await post("/wa/uso", { idToken: tok })).json()).max, 300, "Nitro con el extra: 150 + 150");
+limpio(); negocio("b1", {}, { status: "suspended" }); igual(await (await post("/wa/uso", { idToken: tok })).json(), { ok: true, live: true, plan: "", max: 0, n: 0, on: true }, "plan pausado: sin mensajes");
+limpio(); negocio("b1", {}, PRUEBA); igual((await (await post("/wa/uso", { idToken: tok })).json()).max, 20, "prueba gratis: 20 en total");
 igual((await post("/wa/uso", { idToken: "malo.malo.malo" })).status, 401, "sesión inválida → 401");
 igual((await post("/wa/uso", { idToken: await idToken("nadie", "x@y.com") })).status, 404, "usuario sin negocio → 404");
 put("own/ayuda@prueba.com", { biz: "b1", rol: "equipo" }); negocio("b1");
@@ -482,7 +488,9 @@ igual(usados("b1"), 1, "la muestra cuenta como mensaje");
 await post("/wa/prueba", { idToken: tok }); await post("/wa/prueba", { idToken: tok });
 r = await post("/wa/prueba", { idToken: tok });
 ok(r.status === 429 && (await r.json()).error === "limite" && META.wa.length === 3 && usados("b1") === 3, "la cuarta del día se rechaza y no se cuenta");
-limpio(); negocio("b1", {}, { tier: "turbo" }); igual((await (await post("/wa/prueba", { idToken: tok })).json()).error, "plan", "plan que no lo incluye → error plan");
+limpio(); negocio("b1", {}, { until: new Date(AHORA - 1) }); igual((await (await post("/wa/prueba", { idToken: tok })).json()).error, "plan", "plan vencido → error plan");
+limpio(); negocio("b1", {}, { tier: "turbo" }); igual((await (await post("/wa/prueba", { idToken: tok })).json()).ok, true, "Turbo sin el extra ya puede mandarse una muestra");
+limpio(); negocio("b1", {}, { tier: "arranque" }); put("wa/b1_2026-12", { n: 30 }); igual((await (await post("/wa/prueba", { idToken: tok })).json()).error, "tope", "Arranque con sus 30 del mes usados → error tope");
 limpio(); negocio("b1", { wa: "" }); igual((await (await post("/wa/prueba", { idToken: tok })).json()).error, "tel", "negocio sin WhatsApp guardado → error tel");
 limpio(); negocio("b1"); put("wa/b1_2026-12", { n: 150 }); igual((await (await post("/wa/prueba", { idToken: tok })).json()).error, "tope", "sin mensajes → error tope");
 limpio(); negocio("b1"); META.falla = true; r = await (await post("/wa/prueba", { idToken: tok })).json();

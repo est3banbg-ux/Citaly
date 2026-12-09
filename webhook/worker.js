@@ -73,7 +73,7 @@ Dónde está cada cosa (la app tiene 4 pestañas abajo: Agenda, Clientes, Númer
 - Cobros y abonos: botón «💰 Cobrar» en cada cita; al marcar «Lista» pregunta cómo te pagó (SINPE, Efectivo, Tarjeta, Transferencia); se puede abonar una parte. Cierre de caja y quién te debe: en Agenda, tarjeta «Cierre del día» → «Cierre de caja» (planes Turbo y Nitro).
 - Link de reservas y página web: Ajustes arriba (Copiar/Compartir). Servicios y precios, Horario, Logo y color, Portada (frase, promo y foto de portada), Estilo de tu página, Fotos (varias a la vez y «Antes y después»), Reseñas, Preguntas frecuentes, Reglas de reserva (anticipación, días hacia adelante), Cerrar un día (en la agenda, botón de cerrar día), Servicio a domicilio con zonas, Adelanto por SINPE.
 - Avisos al celular de reservas nuevas, canceladas o cambiadas: Ajustes → Avisos de reservas → Activar (en iPhone primero agregar la app a la pantalla de inicio desde Safari).
-- Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar y recordatorio el día antes con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; plan Nitro, prueba gratis o como extra): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
+- Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar, recordatorio el día antes y, si el dueño quiere, otro el mismo día 30 minutos, 1 hora o 2 horas antes, con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; mensajes al mes: Arranque 30, Turbo 90, Nitro 150, prueba gratis 20 en total, y el extra suma 150): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
 - Google Calendar: Ajustes → Google Calendar → Conectar. Apariencia claro/oscuro: Ajustes → Apariencia.
 - Asistente con IA: el botón ✨ de arriba o «Pedile algo a tu asistente» en la Agenda. Agenda y mueve citas, busca clientes, da los números y prepara mensajes de WhatsApp; no cambia nada sin que el dueño toque Confirmar. Lo que recuerda y sus opciones: Ajustes → Asistente con IA. Equipo: Ajustes → Equipo. Clientes: pestaña Clientes (historial, para reactivar, recordatorios). Números: ingresos, gastos, metas.
 - Planes: Arranque ₡4.900, Turbo ₡9.900, Nitro ₡19.900 al mes (Arranque: ₡500 el primer mes), o al año con 2 meses gratis (₡49.000, ₡99.000 y ₡199.000); se paga con tarjeta (Polar) o SINPE en Ajustes → Mi plan.
@@ -828,7 +828,7 @@ async function baja(env, bid, tok) {
    El cliente recibe: confirmación al reservar (plantilla reserva_recibida, con el botón de link «Ver mi cita») y recordatorio el día
    antes (cita_recordatorio, con dos botones de respuesta: «Confirmo» y «No puedo ir»; al tocarlos se anota en la cita, se le avisa
    al dueño y al cliente se le contesta, ver waBoton). El dueño lo enciende en Ajustes (biz.waAuto.on).
-   Lo tienen: Nitro (150 al mes), la prueba gratis (20 en total) y quien tenga el extra (subs.waauto = true, 150 al mes).
+   Lo tienen todos los planes (desde el 8 dic 2026): Arranque 30 al mes, Turbo 90, Nitro 150 y la prueba gratis 20 en total; el extra (subs.waauto = true) suma 150 al mes a cualquier plan.
    Variables: WA_TOKEN (secreto) y WA_PHONE_ID. Opcionales: WA_API (versión, def. v25.0), WA_LANG (idioma de las plantillas, def. es),
    WA_VERIFY y WA_APP_SECRET (para recibir en /wa/meta lo que contestan los clientes), WA_CRON (cron aparte, ver LEEME.md),
    WA_DIA_MAX y WA_PRUEBA_DIA (frenos de gasto por día). Sin WA_TOKEN no hace nada.
@@ -836,7 +836,7 @@ async function baja(env, bid, tok) {
    UNA escritura atómica (waApartar): un candado por mensaje (no hay dobles aunque lleguen dos avisos a la vez o falle algo a medio camino)
    y todas las cuentas juntas (mes del negocio, día del negocio, día del número que recibe y día de toda la plataforma).
    Todo vive en la colección wa/, que solo escribe el Worker. */
-const WA_LIM = { nitro: 150, extra: 150, prueba: 20 };
+const WA_LIM = { arranque: 30, turbo: 90, nitro: 150, extra: 150, prueba: 20 }; // al mes por plan (8 dic 2026: todos los planes los tienen); el extra SUMA 150 a cualquier plan; la prueba gratis, 20 en total
 const WA_TPL = { conf: "reserva_recibida", rem: "cita_recordatorio" };
 const WA_BTN = { ok: "confirmo", no: "no puedo ir" }; // texto de los dos botones del recordatorio, en minúscula (por si Meta devuelve solo el texto)
 const WA_FRENO = { num: 3, neg: 50, dia: 300, pdia: 60, resp: 4, rdia: 100, conf: 0.6, mneg: 3, mdia: 20 }; // por día: a un mismo número (entre todos los negocios), por negocio, toda la plataforma y todas las pruebas gratis juntas; resp = respuestas de texto a un mismo número; rdia = respuestas de texto ya cobradas, en toda la plataforma;
@@ -853,6 +853,10 @@ const WA_PRE_RECIEN = 3600e3; // no se le manda a quien reservó (o recibió la 
 const WA_PRE_MIN = 10 * 60e3; // ni si faltan menos de 10 minutos para la cita
 const WA_PRE_ANTES = 5 * 60e3; // el disparo es cada 10 min: sale hasta 5 min antes de la hora exacta, así nunca llega tarde por más de 5
 const WA_PRE_FRESCO = 30 * 60e3; // las citas de hoy de un negocio se vuelven a leer como mucho cada 30 min (antes, si ya toca mandar uno): ahorra lecturas
+// Solo en países con UNA hora fija todo el año (sin horario de verano ni varias zonas): ahí WA_UTC es exacto. En México, Chile, EE. UU. y España la hora
+// de la cita podría calcularse con 1 a 3 horas de error y el mensaje llegaría después de la cita (revisión de Opus, 8 dic): ahí no sale (la app lo dice).
+const WA_PRE_PAIS = ["CR", "PA", "NI", "HN", "SV", "GT", "CO", "PE", "EC", "DO", "PR", "AR", "UY", "PY", "BO", "VE"];
+const waPrePais = (c) => WA_PRE_PAIS.includes(c || "CR");
 const waAntesMin = (w) => (w && typeof w.antes === "number" && WA_ANTES.includes(w.antes) ? w.antes : 0); // número, como lo guarda la app (la consulta de Firestore tampoco encuentra un texto)
 /* Hora de inicio de una cita en milisegundos (con la hora del país del negocio). 0 si la fecha o la hora no sirven. */
 function waIni(date, time, country) {
@@ -906,9 +910,8 @@ function waCuando(date, time, pre) {
 function waPlan(s, now) {
   if (!s || s.demo === true || s.status === "suspended" || !(+s.until > now)) return { plan: "", max: 0 };
   if (s.status === "trial") return { plan: "prueba", max: WA_LIM.prueba };
-  const tier = TIERS[s.tier] ? s.tier : s.plan === "mensual" ? "arranque" : "nitro";
-  if (tier === "nitro") return { plan: "nitro", max: WA_LIM.nitro };
-  return s.waauto === true ? { plan: "extra", max: WA_LIM.extra } : { plan: "", max: 0 };
+  const tier = TIERS[s.tier] ? s.tier : s.plan === "mensual" ? "arranque" : "nitro", base = WA_LIM[tier] || WA_LIM.arranque;
+  return s.waauto === true ? { plan: "extra", max: base + WA_LIM.extra } : { plan: tier, max: base }; // Arranque 30, Turbo 90, Nitro 150; con el extra, 150 más
 }
 /* Las cuentas que suma cada mensaje, con su tope y lo que se responde si se pasa. La primera es la del plan: por mes, o una sola para toda la prueba gratis.
    kind: "conf" (confirmación al reservar: la página de reservas no pide sesión, por eso tiene su propio tope dentro del de la plataforma),
@@ -1113,7 +1116,7 @@ async function waCiclo(env, max) {
 async function waAntes(env, max) {
   if (!waLive(env) || max < 8) return 0;
   const now = Date.now(), enHora = (c) => { const h = waLoc(now, c).getUTCHours(); return h >= WA_PH0 && h < WA_PH1; };
-  if (!Object.keys(WA_UTC).some(enHora)) return 0; // de noche en todos los países: ni una llamada
+  if (!WA_PRE_PAIS.some(enHora)) return 0; // de noche en todos los países: ni una llamada
   const tk = await token(env), H = { authorization: "Bearer " + tk, "content-type": "application/json" }, sel = (a) => ({ fields: a.map((f) => ({ fieldPath: f })) });
   const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waPreN"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.antes" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(WA_ANTES[0]) } } }, limit: 300 } }) });
   let sub = 2;
@@ -1123,13 +1126,13 @@ async function waAntes(env, max) {
   for (const d of negocios) {
     if (sub + 7 > max) break;
     const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, min = waAntesMin(w);
-    if (w.on !== true || !min || !enHora(b.country) || +b.waPreN > now || !waLiveBiz(env, bid)) continue;
+    if (w.on !== true || !min || !waPrePais(b.country) || !enHora(b.country) || +b.waPreN > now || !waLiveBiz(env, bid)) continue;
     try {
       const pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now); sub++;
-      let next = now + WA_PRE_FRESCO, alto = false;
+      let next = now + (pl.max ? WA_PRE_FRESCO : 3 * 3600e3), alto = false; // sin plan (vencido, pausado, demo) se vuelve a mirar en 3 horas: no escribe biz cada 30 min
       if (pl.max) {
         const hoy = waLoc(now, b.country).toISOString().slice(0, 10);
-        const r = await fetch(`${fs(env)}/biz/${bid}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["cli", "tel", "date", "time", "st", "tk", "web", "at", "waC", "waR", "waP", "waPd", "waPt", "waPn", "waE"]), from: [{ collectionId: "jobs" }], where: { fieldFilter: { field: { fieldPath: "date" }, op: "EQUAL", value: { stringValue: hoy } } }, limit: 200 } }) }); sub++;
+        const r = await fetch(`${fs(env)}/biz/${bid}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["cli", "tel", "date", "time", "st", "tk", "web", "at", "waC", "waR", "waP", "waPd", "waPt", "waPn", "waE", "waA", "waAd"]), from: [{ collectionId: "jobs" }], where: { fieldFilter: { field: { fieldPath: "date" }, op: "EQUAL", value: { stringValue: hoy } } }, limit: 200 } }) }); sub++;
         if (!r.ok) { next = now; } // se intenta en el próximo disparo
         else {
           const rows = (await r.json()).filter((x) => x.document).map((x) => ({ jid: x.document.name.split("/").pop(), j: dec(x.document.fields) })).sort((a, z) => String(a.j.time).localeCompare(String(z.j.time)));
@@ -1138,11 +1141,12 @@ async function waAntes(env, max) {
             if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
             const key = `${j.date} ${j.time}`, ini = waIni(j.date, j.time, b.country), toca = ini - min * 60e3 - WA_PRE_ANTES;
             if (!ini || j.waPd === key) continue; // ya salió para esta hora
+            if (j.waA === "no" && j.waAd === key) continue; // ya avisó con el botón que no puede llegar a esta hora: no se le recuerda (ni se gasta)
             if (j.waPt === key && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waPn >= 2)) continue; // no insistir con lo que no va a salir
             if (ini - now < WA_PRE_MIN) continue; // ya casi es la hora: no sirve
             if (now < toca) { next = Math.min(next, toca); continue; } // todavía no
             const ult = Math.max(+j.at || 0, +j.waC || 0, +j.waR || 0);
-            if (now - ult < WA_PRE_RECIEN) continue; // reservó o le escribimos hace menos de 1 hora: no hace falta (y no se le escribe dos veces seguidas)
+            if (now - ult < WA_PRE_RECIEN) { const ya = ult + WA_PRE_RECIEN; if (ini - ya >= WA_PRE_MIN) next = Math.min(next, ya); continue; } // reservó o le escribimos hace menos de 1 hora: todavía no (no se le escribe dos veces seguidas); se vuelve a mirar cuando se cumpla la hora, si aún da tiempo
             if (!enHora(b.country)) continue;
             if (sub + 5 > max) { next = now; break; }
             const res = await waJob(env, tk, { bid, jid, b, j, pl, now, kind: "pre" });
@@ -1156,7 +1160,7 @@ async function waAntes(env, max) {
           }
         }
       }
-      await patch(env, tk, "biz/" + bid, { waPreN: V(Math.max(next, now)) }); sub++;
+      await patch(env, tk, "biz/" + bid, { waPreN: V(Math.max(next, now)) }, true); sub++; // true: si borraron el negocio, no lo revive
       if (alto) break;
     } catch (e) { console.log("wa antes", bid, String(e)); break; } // casi seguro el límite de llamadas de Cloudflare: se sigue en el próximo disparo
   }
@@ -1457,7 +1461,9 @@ export default {
       let usadas = 0; // llamadas que ya gastaron los correos en esta corrida (el plan gratis de Cloudflare permite unas 50)
       if (!solo) { try { usadas = (await ciclo(env)) || 0; } catch (e) { console.log("ciclo", String(e)); usadas = 99; } }
       // El del mismo día va primero (tiene hora exacta) y solo en el disparo de cada 10 min: con el de cada hora llegaría tarde.
-      if (solo) { try { usadas += (await waAntes(env, 30)) || 0; } catch (e) { console.log("wa antes", String(e)); usadas += 30; } } // hasta 30 llamadas (unos 6 avisos); el del día antes se queda con 16 o más
+      // Hasta 30 llamadas (unos 6 avisos por disparo). Con «tope» puede llegar a unas 42 (cuenta de más a propósito); entonces waCiclo no corre en ese disparo
+      // (necesita 12) y sigue en el próximo. No subir de 30 sin revisar esa cuenta: Cloudflare gratis corta en unas 50 llamadas por corrida.
+      if (solo) { try { usadas += (await waAntes(env, 30)) || 0; } catch (e) { console.log("wa antes", String(e)); usadas += 30; } }
       if (solo || !waCronTxt(env.WA_CRON)) { try { await waCiclo(env, 46 - usadas); } catch (e) { console.log("wa ciclo", String(e)); } }
     })());
   },
