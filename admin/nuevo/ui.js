@@ -89,9 +89,10 @@ function route(){var r=parse(),tgt=r.v==="negocio"?(r.a||"nuevo"):null;
   var changed=R.v!==v||R.a!==r.a;R={v:v,a:r.a,raw:r.v};LAST=location.hash||"#hoy";
   VIEWS.forEach(function(x){$("v-"+x).hidden=x!==v});
   Array.prototype.forEach.call(document.querySelectorAll("#nav a"),function(a){if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
-  if(v==="plata"){var sb=["cobros","pronostico","vence","metricas","reporte"].indexOf(r.a)>=0?r.a:"cobros";R.a=sb;TAB={cobros:"cob",metricas:"met",reporte:"rep"}[sb]||"neg";
+  if(v==="plata"){var sb=["cobros","pronostico","whatsapp","vence","metricas","reporte"].indexOf(r.a)>=0?r.a:"cobros";R.a=sb;TAB={cobros:"cob",metricas:"met",reporte:"rep"}[sb]||"neg";
     $("t-cob").hidden=$("pPays").hidden=sb!=="cobros";$("vence").hidden=sb!=="vence";$("t-met").hidden=sb!=="metricas";$("t-rep").hidden=sb!=="reporte";
     if($("pron"))$("pron").hidden=sb!=="pronostico";   /* Plata → Pronóstico (pronostico.js) */
+    if($("waAdm"))$("waAdm").hidden=sb!=="whatsapp";   /* Plata → WhatsApp (whatsapp.js) */
     Array.prototype.forEach.call(document.querySelectorAll("#plTabs a"),function(a){a.setAttribute("aria-selected",a.dataset.s===sb)})}
   else if(v==="prospectos")TAB="pro";
   else if(v==="mas"){var ms=["respuestas","enlaces","demos"].indexOf(r.a)>=0?r.a:"";TAB=ms==="respuestas"?"resp":"neg";$("masMenu").hidden=!!ms;$("masSub").hidden=!ms;$("masResp").hidden=ms!=="respuestas";$("masEnl").hidden=ms!=="enlaces";$("masDem").hidden=ms!=="demos"}
