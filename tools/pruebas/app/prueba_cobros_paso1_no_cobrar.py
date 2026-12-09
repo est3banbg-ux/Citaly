@@ -39,6 +39,13 @@ def tocar_nc(p, nombre, k=0):
     return p.evaluate("([n,k])=>{var c=[...document.querySelectorAll('#shC .dbI')].find(x=>x.querySelector('.dbN b').textContent===n);if(!c)return false;var b=c.querySelectorAll('[data-dn]')[k];if(!b)return false;b.click();return true}", [nombre, k])
 
 
+def estrella(p, fecha, servicio):
+    """Lo que suma `servicio` en «Servicios estrella» (Números → Ganancia) del mes de `fecha`."""
+    return p.evaluate("""([f,s])=>{var d=pd(f);MON=new Date(d.getFullYear(),d.getMonth(),1);go('numeros');NUM.show('gan');
+      var r=[...document.querySelectorAll('#top .li')].map(x=>[x.querySelector('span').firstChild.textContent.trim(),x.querySelector('b').textContent]).filter(x=>x[0]===s);
+      MON=new Date();MON.setDate(1);go('agenda');return r.length?r[0][1]:''}""", [fecha, servicio])
+
+
 def mes_inc(p, fecha):
     return p.evaluate("f=>{var d=pd(f);return monthSums(d.getFullYear(),d.getMonth()).inc}", fecha)
 
@@ -70,6 +77,7 @@ with Banco() as b:
     t0 = p.evaluate("()=>(document.getElementById('hDebe')||{}).textContent||''")
     b.ok("Antes: «Te deben ₡23 500 · 3 clientes»", num(t0.split("·")[0]) == 23500 and "3 clientes" in t0, t0)
     inc0 = {f: mes_inc(p, f) for f in (dia(-6), dia(-3), HOY)}
+    top0 = num(estrella(p, dia(-6), "Corte"))
     c0 = p.evaluate("()=>{var c=cierreTxt(ymd(new Date()));return {tot:c.tot,due:c.due}}")
     b.ok("Antes: cierre de hoy cobrado ₡8 000 (Paula + abono de Kevin) y por cobrar ₡12 500", c0 == {"tot": 8000, "due": 12500}, c0)
 
@@ -114,6 +122,8 @@ with Banco() as b:
         resta[f[:7]] = resta.get(f[:7], 0) + r
     ok_m = all(mes_inc(p, f) == inc0[f] - resta.get(f[:7], 0) for f in inc0)
     b.ok("monthSums (ingresos del mes): baja exactamente lo que ya no se va a cobrar (₡6 000 + ₡5 000)", ok_m, ({f: mes_inc(p, f) for f in inc0}, inc0, resta))
+    top1 = num(estrella(p, dia(-6), "Corte"))
+    b.ok("Números → «Servicios estrella»: el corte de Fabián (₡6 000, sin pagar) ya no suma", top0 > 0 and top1 == top0 - 6000, (top0, top1))
     p.evaluate("([f])=>{SEL=f;renderAg()}", [dia(-3)]); p.wait_for_timeout(200)
     bt = p.evaluate("()=>(document.querySelector('#dayList [data-py=\"K1\"]')||{}).textContent||''")
     b.ok("Tarjeta de la cita: «Sin cobrar ₡5 000» en vez de «⏳ Debe»", bt.startswith("Sin cobrar") and num(bt) == 5000 and "Debe" not in bt, bt)
@@ -159,6 +169,12 @@ with Banco() as b:
     b.ok("…el cobrado de hoy no cambia y los ingresos del mes no suben", p.evaluate("()=>cierreTxt(ymd(new Date())).tot") == tot_hoy and mes_inc(p, HOY) == inc_hoy and not p.evaluate("()=>debts().some(x=>x.jobs.some(j=>j._id==='J1'))"), (tot_hoy, inc_hoy, mes_inc(p, HOY)))
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
 
+    # ---------- nunca pisa un pago anotado (la copia de la hoja puede venir sin pays y la de Firestore sí tenerlos) ----------
+    p.evaluate("()=>db.doc('biz/U1/jobs/X1').set({id:'X1',cli:'Xinia Rojas',tel:'87001122',items:['Corte'],lines:[{n:'Corte',p:5000}],date:ymd(new Date()),time:'15:00',dur:60,sub:5000,disc:0,fee:0,total:5000,st:'Lista',at:1,src:'app',pays:[{m:'Efectivo',a:1000,at:1}]})")
+    esperar(p, "()=>JOBS.some(x=>x._id==='X1')", 3000)
+    x1 = p.evaluate("()=>{var o=JOBS.find(x=>x._id==='X1'),c=Object.assign({},o);delete c.pays;return ncSet(c,1).then(()=>window.__DB['biz/U1/jobs/X1'])}")
+    b.ok("Marcar con una copia sin pays no borra el pago que ya estaba anotado (₡1 000)", x1.get("nc") == 1 and [y["a"] for y in x1.get("pays", [])] == [1000], x1)
+
     # ---------- cierre de caja: el botón también está y vuelve al cierre ----------
     p.evaluate("()=>cierreSheet(ymd(new Date()))"); p.wait_for_timeout(300)
     b.ok("Cierre de caja → «Te deben»: también trae «Ya no la voy a cobrar»", p.evaluate("()=>document.querySelectorAll('#shC [data-dn]').length") >= 2)
@@ -174,7 +190,8 @@ with Banco() as b:
     r1, r2 = json.loads(resultado(p, "n1") or "{}"), json.loads(resultado(p, "n2") or "{}")
     hoy_val = p.evaluate("()=>JOBS.filter(j=>j.date===ymd(new Date())&&j.st==='Lista').reduce((a,j)=>a+valOf(j),0)")
     deben = p.evaluate("()=>debts().reduce((a,x)=>a+x.due,0)")
-    b.ok("Asistente, hoy: ingresos = lo que valen las citas (José ₡0) y «te deben» sin lo marcado", r1.get("ingresos") == hoy_val and hoy_val == 5000 + 7500 + 8000 and r1.get("te_deben") == deben, (r1, hoy_val, deben))
+    # hoy: Paula ₡5 000 + Kevin ₡7 500 (otra vez a cobrar) + Ana ₡8 000 + José ₡0 + Xinia ₡1 000 (lo que pagó)
+    b.ok("Asistente, hoy: ingresos = lo que valen las citas (José ₡0, Xinia ₡1 000) y «te deben» sin lo marcado", r1.get("ingresos") == hoy_val and hoy_val == 5000 + 7500 + 8000 + 1000 and r1.get("te_deben") == deben, (r1, hoy_val, deben))
     b.ok("Asistente, mes: ingresos = monthSums (sin lo que ya no se cobra)", r2.get("ingresos") == mes_inc(p, HOY), (r2.get("ingresos"), mes_inc(p, HOY)))
 
     # ---------- claves y errores ----------
