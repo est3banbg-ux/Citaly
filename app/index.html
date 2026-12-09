@@ -1117,6 +1117,7 @@ function paySheet(j,justDone,back){var P=Array.isArray(j.pays)?j.pays.slice():(j
         +(justDone&&!P.length&&!Array.isArray(j.pays)?'<button class="btn ghost" id="pyD" style="margin-top:8px">Quedó debiendo todo</button>':"")
         /* cobro por WhatsApp: el botón ES el enlace. Sin teléfono, se copia el mensaje */
         +'<div class="or">¿Todavía no te paga?</div><div class="pyx">'+(j.tel?'<a class="btn wa" id="pyW" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,cobroMsg(dd)))+'">💬 Mandarle el cobro por WhatsApp</a>':'<button class="btn alt" id="pyCp">📋 Copiar el mensaje de cobro</button>')+'</div>'+sinpeBox()
+        +(back?'<button class="btn ghost" id="pyOk" style="margin-top:12px">Listo</button>':"")
         /* pagada completa: recibo (texto por WhatsApp en un toque, o imagen) */
         :(tot>0?'<div class="pyx">'+(j.tel?'<a class="btn wa" id="pyRW" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,reciboTxt(j)))+'">🧾 Enviar recibo por WhatsApp</a>':'<button class="btn alt" id="pyRC">📋 Copiar el recibo</button>')+'<button class="btn alt" id="pyRI">🖼️ Recibo en imagen</button></div>':"")
         +'<button class="btn'+(tot>0?" ghost":"")+'" id="pyOk" style="margin-top:'+(tot>0?8:12)+'px">Listo</button>')
@@ -1171,6 +1172,7 @@ var RCB_JS=null;
 function reciboJs(){if(window.RECIBO)return Promise.resolve(window.RECIBO);if(!RCB_JS)RCB_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="recibo.js?v=1";x.onload=function(){if(window.RECIBO)ok(window.RECIBO);else ko()};x.onerror=function(){x.remove();RCB_JS=null;ko()};document.body.appendChild(x)});return RCB_JS}
 /* La imagen se dibuja al abrir esta hoja (no antes) y el botón la comparte YA lista: iPhone solo deja compartir justo después del toque */
 function reciboSheet(j,volver,done){var file=null,url="",nm="recibo-"+(B.slug||"citaly")+"-"+j.date+".png",tk={};reciboSheet.tk=tk;
+  if(reciboSheet.url){try{URL.revokeObjectURL(reciboSheet.url)}catch(e){}reciboSheet.url=""}
   function baja(){if(!url)return;var a=document.createElement("a");a.href=url;a.download=nm;document.body.appendChild(a);a.click();a.remove();toast("Imagen guardada ✓")}
   function puede(f){try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}))}catch(e){return false}}
   sheet('<h2>🧾 Recibo</h2><p class="mute small" style="margin-top:-4px">'+esc(j.cli||"Cliente")+' · '+esc(niceDay(j.date))+'</p>'
@@ -1181,10 +1183,10 @@ function reciboSheet(j,volver,done){var file=null,url="",nm="recibo-"+(B.slug||"
     +'<p class="mute small" style="text-align:center">El recibo se hace en tu teléfono y no se guarda en ningún lado.</p><p class="err" id="rcE"></p>',function(){
     if($("rcW"))$("rcW").onclick=function(){rcbRv(j)};
     if($("rcC"))$("rcC").onclick=function(){cpTxt(reciboTxt(j),"Recibo copiado ✓");rcbRv(j)};
-    $("rcB").onclick=function(){if(url){try{URL.revokeObjectURL(url)}catch(e){}}if(volver)volver();else if(done)done();else closeSheet()};
+    $("rcB").onclick=function(){if(volver)volver();else if(done)done();else closeSheet()};
     $("rcS").onclick=function(){if(!file)return;var f=new File([file],nm,{type:"image/png"});
       if(puede(f))navigator.share({files:[f],title:"Recibo · "+(B.name||"")}).then(function(){rcbRv(j)},function(e){if(!e||e.name!=="AbortError")baja()});else baja()}});
-  reciboJs().then(function(X){return X.blob(reciboVista(j))}).then(function(b){if(reciboSheet.tk!==tk||!$("rcV"))return;file=b;url=URL.createObjectURL(b);
+  reciboJs().then(function(X){return X.blob(reciboVista(j))}).then(function(b){if(reciboSheet.tk!==tk||!$("rcV"))return;file=b;url=reciboSheet.url=URL.createObjectURL(b);
       var v=$("rcV");v.removeAttribute("aria-busy");v.innerHTML='<img id="rcI" src="'+url+'" alt="Recibo de '+esc(j.cli||"tu cliente")+'">';
       var s=$("rcS");s.disabled=false;s.textContent=puede(new File([b],nm,{type:"image/png"}))?"🖼️ Compartir imagen":"🖼️ Descargar imagen"},
     function(){if(reciboSheet.tk!==tk||!$("rcV"))return;var v=$("rcV");v.removeAttribute("aria-busy");v.innerHTML='<p class="mute small">No se pudo preparar la imagen. Revisa tu internet e intenta otra vez. El recibo en texto sí funciona.</p>'})}
