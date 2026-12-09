@@ -998,9 +998,10 @@ async function waFull(env, tk, bid, id, pl, slug) {
   if (d && d.full) return;
   const now = Date.now();
   await patch(env, tk, "wa/" + id, { full: V(now) });
-  await sendPush(env, bid, "📲 Se acabaron tus recordatorios automáticos", pl.plan === "prueba" ? `Ya usaste los ${pl.max} mensajes de tu prueba. Con un plan tenés de ${WA_LIM.arranque} a ${WA_LIM.nitro} al mes.` : `Ya usaste los ${pl.max} mensajes de este mes. El día 1 vuelven a empezar; mientras tanto podés recordar con un toque desde cada cita. Si necesitás más, pedí el extra (${WA_LIM.extra} más al mes).`, "/app/");
+  // primero dejar de prometer (si el aviso al celular falla a medias, esto ya quedó hecho: full no deja reintentarlo en el mes)
   try { await patch(env, tk, "biz/" + bid, { waTope: V(`${pl.plan === "prueba" ? "prueba" : waYm(now)}|${pl.max}`) }, true); } catch (e) {}
   if (/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(slug || ""))) { try { await patch(env, tk, "pub/" + slug, { waC: V(false) }, true); } catch (e) {} }
+  await sendPush(env, bid, "📲 Se acabaron tus recordatorios automáticos", pl.plan === "prueba" ? `Ya usaste los ${pl.max} mensajes de tu prueba. Con un plan tenés de ${WA_LIM.arranque} a ${WA_LIM.nitro} al mes.` : `Ya usaste los ${pl.max} mensajes de este mes. El día 1 vuelven a empezar; mientras tanto podés recordar con un toque desde cada cita. Si necesitás más, pedí el extra (${WA_LIM.extra} más al mes).`, "/app/");
 }
 /* Freno de gasto de la plataforma: le avisa al admin por correo, una vez al día */
 async function waAlerta(env, tk, now, why) {
@@ -1102,7 +1103,7 @@ async function waCiclo(env, max) {
         if (res === "ok") { sent++; sub += 4; }
         else if (res === "tel") sub += 1;
         else if (res === "ok0" || res === "num") sub += 3;
-        else if (res === "tope") { sub += 16; break; } // sin mensajes: no seguir hoy con este negocio (incluye el aviso a los celulares del dueño)
+        else if (res === "tope") { sub += 18; break; } // sin mensajes: no seguir hoy con este negocio (incluye el aviso a los celulares del dueño y dejar de prometer: waTope y pub.waC)
         else if (res === "neg" || res === "pdia") { sub += 6; break; }
         else if (res === "dia") { sub += 6; alto = true; break; } // freno de toda la plataforma: no sale nada más hoy
         else { sub += 4; pend = true; } // error pasajero o lo está mandando otra corrida: se revisa en la próxima
@@ -1160,7 +1161,7 @@ async function waAntes(env, max) {
             if (res === "ok") sub += 4;
             else if (res === "tel") sub += 1;
             else if (res === "ok0" || res === "num") sub += 3;
-            else if (res === "tope") { sub += 16; next = Math.max(next, now + 3 * 3600e3); break; } // sin mensajes en el mes: no se vuelve a mirar en 3 horas (si no, se comería el turno de los demás cada media hora)
+            else if (res === "tope") { sub += 18; next = Math.max(next, now + 3 * 3600e3); break; } // sin mensajes en el mes: no se vuelve a mirar en 3 horas (si no, se comería el turno de los demás cada media hora)
             else if (res === "neg" || res === "pdia") { sub += 6; break; }
             else if (res === "dia") { sub += 6; alto = true; break; }
             else { sub += 4; next = now; } // error pasajero o lo está mandando otra corrida: se mira en el próximo disparo
