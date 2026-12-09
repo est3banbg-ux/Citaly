@@ -119,11 +119,11 @@ var LEER={
   resumen_numeros:function(i){var p=String(i.periodo||"mes");if(!/^(hoy|semana|mes|mes_pasado)$/.test(p))return "error: periodo hoy, semana, mes o mes_pasado";
     var t=hoy(),n=new Date(),a,z,R;
     if(p==="mes"||p==="mes_pasado"){var y=n.getFullYear(),m=n.getMonth();if(p==="mes_pasado"){m--;if(m<0){m=11;y--}}var c=monthSums(y,m);a=c.pre+"-01";z=ymd(new Date(y,m+1,0));R=c}
-    else{a=p==="hoy"?t:monday(t);z=p==="hoy"?t:addD(a,6);var J1=JOBS.filter(function(j){return j.date>=a&&j.date<=z}),dn=J1.filter(function(j){return j.st==="Lista"}),inc=dn.reduce(function(s,j){return s+(+j.total||0)},0),
+    else{a=p==="hoy"?t:monday(t);z=p==="hoy"?t:addD(a,6);var J1=JOBS.filter(function(j){return j.date>=a&&j.date<=z}),dn=J1.filter(function(j){return j.st==="Lista"}),inc=dn.reduce(function(s,j){return s+valOf(j)},0),
       ex=EXP.filter(function(e){return String(e.date)>=a&&String(e.date)<=z}).reduce(function(s,e){return s+(+e.amt||0)},0);R={J:J1,done:dn,inc:inc,ex:ex,gan:inc-ex,cnt:dn.length}}
     var nov=R.J.filter(function(j){return j.st==="No vino"}).length,fut=R.J.filter(function(j){return j.st==="Confirmada"||j.st==="Por confirmar"}).reduce(function(s,j){return s+(+j.total||0)},0),dd={},bd="";
-    R.done.forEach(function(j){dd[j.date]=(dd[j.date]||0)+(+j.total||0)});Object.keys(dd).forEach(function(d){if(!bd||dd[d]>dd[bd])bd=d});
-    var l3=addD(t,-90),wd=[0,0,0,0,0,0,0];JOBS.forEach(function(j){if(j.st==="Lista"&&j.date>=l3)wd[pd(j.date).getDay()]+=+j.total||0});var mx=Math.max.apply(null,wd);
+    R.done.forEach(function(j){dd[j.date]=(dd[j.date]||0)+valOf(j)});Object.keys(dd).forEach(function(d){if(!bd||dd[d]>dd[bd])bd=d});
+    var l3=addD(t,-90),wd=[0,0,0,0,0,0,0];JOBS.forEach(function(j){if(j.st==="Lista"&&j.date>=l3)wd[pd(j.date).getDay()]+=valOf(j)});var mx=Math.max.apply(null,wd);
     var o={periodo:p,desde:a,hasta:z,moneda:"colones",ingresos:Math.round(R.inc),gastos:Math.round(R.ex),ganancia:Math.round(R.gan),citas_atendidas:R.cnt,no_vinieron:nov,por_cobrar_agendado:Math.round(fut),te_deben:Math.round(debts().reduce(function(s,d){return s+d.due},0))};
     if(bd)o.mejor_dia={dia:bd,ingresos:Math.round(dd[bd])};if(mx>0)o.dia_mas_fuerte_ultimos_3_meses=DN[wd.indexOf(mx)];
     S.v.push({k:"nm",t:p==="hoy"?"Hoy":p==="semana"?"Esta semana":p==="mes"?MN[n.getMonth()].replace(/^./,function(x){return x.toUpperCase()}):"Mes pasado",inc:o.ingresos,ex:o.gastos,gan:o.ganancia});

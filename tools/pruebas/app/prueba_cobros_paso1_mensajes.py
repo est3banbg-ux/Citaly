@@ -96,11 +96,12 @@ with Banco() as b:
     p.evaluate("()=>document.getElementById('snE').click()"); p.wait_for_timeout(150)
     p.evaluate("()=>document.getElementById('snX').click()"); p.wait_for_timeout(600)
     b.ok("SINPE: «Quitar del mensaje» deja {tel:''} y el cobro vuelve al texto neutro", p.evaluate("()=>window.__DB['biz/U1'].sinpe.tel") == "" and "SINPE" not in wa_texto(p.evaluate("()=>document.getElementById('pyW').getAttribute('href')")))
-    # registrar el pago completo: la hoja se queda con el recibo
+    # registrar el pago completo: la hoja se cierra sola y el aviso trae «Enviar recibo» (ajuste del 9 dic)
     p.evaluate("()=>{document.getElementById('pyA').value='12000';document.getElementById('pyG').click()}"); p.wait_for_timeout(700)
     j = p.evaluate("()=>window.__DB['biz/U1/jobs/L1']")
-    b.ok("Pago completo: se guarda y la hoja ofrece el recibo (texto e imagen) y «Listo»", [x["a"] for x in j.get("pays", [])] == [12000] and p.evaluate("()=>!!document.getElementById('pyRW')&&!!document.getElementById('pyRI')&&!!document.getElementById('pyOk')"), j.get("pays"))
-    p.evaluate("()=>document.getElementById('pyOk').click()"); p.wait_for_timeout(400)
+    av = p.evaluate("()=>{var t=document.getElementById('toast');return {on:t.classList.contains('on'),txt:t.textContent,rc:!!t.querySelector('a.ub'),py:!!document.getElementById('pyG')||!!document.getElementById('pyRW')}}")
+    b.ok("Pago completo: se guarda, la hoja de cobro se cierra sola y sale «¡Pagado completo! 💸 · 🧾 Enviar recibo»", [x["a"] for x in j.get("pays", [])] == [12000] and av["on"] and "Pagado completo" in av["txt"] and av["rc"] and not av["py"], (j.get("pays"), av))
+    p.wait_for_timeout(400)
 
     # ---------- sin teléfono: copiar ----------
     p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"L2\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}")

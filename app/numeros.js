@@ -50,7 +50,8 @@ function up(s){s=String(s||"");return s.charAt(0).toUpperCase()+s.slice(1)}
 
 /* ---------- números y fechas a prueba de datos viejos ---------- */
 function n0(x){x=+x;return isFinite(x)?x:0}
-function tot(j){return Math.max(0,n0(j&&j.total))}
+/* lo que vale la cita en plata: el total; si el dueño marcó «Ya no la voy a cobrar», solo lo que le pagaron (valOf de index.html) */
+function tot(j){return Math.max(0,n0(j&&(typeof valOf==="function"?valOf(j):j.total)))}
 function dur(j){var d=n0(j&&j.dur);return d>0?Math.min(d,1440):60}
 function okD(s){return typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)}
 function okT(s){return typeof s==="string"&&/^\d{1,2}:\d{2}$/.test(s)}
@@ -402,7 +403,7 @@ function rGan(c){function K(){return Array.prototype.slice.call(arguments)}var M
   /* por cotizar (taller, refrigeración y quien tenga servicios sin precio) */
   var cot=r.cotiza||(B.services||[]).some(function(s){return s&&s.n&&!(n0(s.p)>0)});if(cot){var pend=[],cero=[],cz=0,czv=0,a0=addD(c.t,-30);
     JOBS.forEach(function(j){if(!okD(j.date)||!active(j)||j.st==="Lista"||j.date<a0)return;if(!tot(j))pend.push(j)});
-    done.forEach(function(j){if(!tot(j))cero.push(j);else if(lns(j).some(function(l){var s=SV[svcName(l.n,SV)];return !(n0(l.p)>0)||(s&&!(n0(s.p)>0))})){cz++;czv+=tot(j)}});
+    done.forEach(function(j){if(!(n0(j.total)>0))cero.push(j);else if(lns(j).some(function(l){var s=SV[svcName(l.n,SV)];return !(n0(l.p)>0)||(s&&!(n0(s.p)>0))})){cz++;czv+=tot(j)}});
     pend.sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});NUM._cot=pend.concat(cero);
     cards.cotiza=K("cotiza","Por cotizar",pend.length?pend.length+" sin precio":"",'<div class="ng2">'+tile("Sin precio todavía",pend.length,pend.length?w(pend.length)+" por cotizar":"todo cotizado")+tile("Cotizados en "+c.mes,cz,czv?crc(czv):"")+'</div>'
       +(cero.length?tip(nw(cero.length)+" "+at(cero.length)+" quedaron en ₡0: poneles el precio para que cuenten en tus ingresos."):"")

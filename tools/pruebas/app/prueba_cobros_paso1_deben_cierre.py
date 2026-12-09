@@ -5,7 +5,7 @@
   debe; sin deudas no aparece nada (ni en el día libre).
 - Abre la hoja «Te deben»: una tarjetita por cliente (agrupado por teléfono, el que más debe primero), «💬 Cobrar» es un enlace a
   WhatsApp con el saldo; con varias citas, cada una con su «Abonar». «Abonar» abre el cobro de ESA cita y «Listo» vuelve a la lista.
-  Abonar parcial baja el saldo; pagar completo lo saca de la lista.
+  Abonar parcial baja el saldo; pagar completo lo saca de la lista y vuelve sola a «Te deben».
 - Números: «Cobrar los N pendientes» y el cuadrito «Por cobrar» abren la misma hoja (en Arranque ya no manda a un solo cobro).
 - El Cierre de caja (Turbo) sigue con su sección «⏳ Te deben» (la misma lista).
 Cierre por persona:
@@ -72,8 +72,8 @@ with Banco() as b:
     p.evaluate("()=>document.querySelector('#shC [data-dj=\"0.0\"]').click()")
     esperar(p, "()=>!!document.getElementById('pyG')", 3000)
     p.evaluate("()=>{document.getElementById('pyA').value='3000';document.getElementById('pyG').click()}"); p.wait_for_timeout(700)
-    p.evaluate("()=>document.getElementById('pyOk').click()")
-    esperar(p, "()=>!!document.querySelector('#shC .dbI')", 3000)
+    # pagada completa: la hoja se cierra sola y vuelve sola a «Te deben» (ajuste del 9 dic), sin tocar «Listo»
+    esperar(p, "()=>document.getElementById('sh').classList.contains('on')&&!!document.querySelector('#shC .dbI')", 3000)
     k2 = p.evaluate("()=>[...document.querySelectorAll('#shC .dbI')].map(c=>({n:c.querySelector('.dbN b').textContent,m:c.querySelector('.dbM').textContent,j:c.querySelectorAll('.dbJ').length}))")
     kv = [x for x in k2 if x["n"] == "Kevin Rojas"]
     b.ok("Pagar completo esa cita: Kevin queda con una sola (₡4 500, sin filas por cita) y pasa detrás de Fabián (₡6 000)", kv and num(kv[0]["m"]) == 4500 and kv[0]["j"] == 0 and k2[0]["n"] == "Fabián Castro", k2)
