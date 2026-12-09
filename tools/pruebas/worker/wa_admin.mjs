@@ -187,12 +187,14 @@ ok(!r.j.ult.some((x) => x.at === AHORA - 4 * 864e5), "un envío de hace 4 días 
 titulo("Lo que cobró Meta");
 igual(r.j.meta, { error: "(#200) Permisos insuficientes" }, "si el token no tiene permiso, lo dice (y el resto sale igual)");
 const g = META.ga[0] || {};
-ok(/^https:\/\/graph\.facebook\.com\/v25\.0\/1144057598446256\?fields=pricing_analytics\.start\(\d+\)\.end\(\d+\)\.granularity\(MONTHLY\)/.test(g.url) && g.auth === "Bearer tok-secreto" && !g.url.includes("tok-secreto"), "le pregunta a Meta por la cuenta de Citaly, con el token en el encabezado (no en el link)");
+ok(/^https:\/\/graph\.facebook\.com\/v25\.0\/1144057598446256\?fields=currency,pricing_analytics\.start\(\d+\)\.end\(\d+\)\.granularity\(MONTHLY\)/.test(g.url) && g.auth === "Bearer tok-secreto" && !g.url.includes("tok-secreto"), "le pregunta a Meta por la cuenta de Citaly, con el token en el encabezado (no en el link)");
 igual(+g.url.match(/start\((\d+)\)/)[1], Date.parse("2026-10-01T06:00:00Z") / 1000, "desde el 1 de octubre a la medianoche de Costa Rica (3 meses)");
-limpio(); META.pa = { body: { pricing_analytics: { data: [{ data_points: [{ start: 1, end: 2, pricing_category: "UTILITY", pricing_type: "REGULAR", volume: 10, cost: 0.13 }, { start: 3, end: 4, pricing_category: "SERVICE", volume: 2, cost: 0 }] }] }, id: "1144057598446256" } };
+limpio(); META.pa = { body: { pricing_analytics: { data: [{ data_points: [{ start: 1, end: 2, pricing_category: "UTILITY", pricing_type: "REGULAR", volume: 10, cost: 0.13 }, { start: 3, end: 4, pricing_category: "SERVICE", volume: 2, cost: 0 }] }] }, currency: "USD", id: "1144057598446256" } };
 r = await pedir({ idToken: await idToken("u0", "admin@prueba.com"), ids: ["b1"] }, { ...ENVA, WA_WABA: "999" });
-igual(r.j.meta, { p: [{ s: 1, e: 2, cat: "UTILITY", vol: 10, cost: 0.13 }, { s: 3, e: 4, cat: "SERVICE", vol: 2, cost: 0 }] }, "con permiso: cuánto y cuántos por categoría");
+igual(r.j.meta, { cur: "USD", p: [{ s: 1, e: 2, cat: "UTILITY", vol: 10, cost: 0.13 }, { s: 3, e: 4, cat: "SERVICE", vol: 2, cost: 0 }] }, "con permiso: cuánto, cuántos por categoría y en qué moneda");
 ok(META.ga[0].url.includes("/999?"), "la cuenta de WhatsApp Business se puede cambiar con WA_WABA");
+limpio(); META.pa = { body: { pricing_analytics: { data: [] }, currency: "<b>x</b>" } }; r = await pedir({ idToken: await idToken("u0", "admin@prueba.com"), ids: ["b1"] });
+ok(r.j.meta.cur === "", "una moneda rara de Meta no pasa (solo 3 letras mayúsculas)");
 limpio(); r = await pedir({ idToken: await idToken("u0", "admin@prueba.com"), ids: [] }, { ...ENVA, WA_TOKEN: "" });
 ok(r.j.ok === true && r.j.meta === null && META.ga.length === 0 && r.j.live === false, "sin WhatsApp conectado: no le pregunta a Meta y responde igual");
 limpio(); META.romper = (url) => url.includes(":batchGet"); r = await pedir({ idToken: await idToken("u0", "admin@prueba.com"), ids: ["b1"] });

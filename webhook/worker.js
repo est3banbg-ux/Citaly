@@ -1252,9 +1252,9 @@ async function waAdmin(req, env) {
   if (env.WA_TOKEN) {
     try {
       const waba = String(env.WA_WABA || WA_WABA).replace(/\D/g, ""), ini = (mm) => Math.floor(Date.UTC(+mm.slice(0, 4), +mm.slice(5, 7) - 1, 1, 6) / 1e3); // 00:00 de Costa Rica
-      const url = `https://graph.facebook.com/${env.WA_API || "v25.0"}/${waba}?fields=pricing_analytics.start(${ini(meses[2])}).end(${Math.floor(now / 1e3)}).granularity(MONTHLY).metric_types(["COST","VOLUME"]).dimensions(["PRICING_CATEGORY"])`;
+      const url = `https://graph.facebook.com/${env.WA_API || "v25.0"}/${waba}?fields=currency,pricing_analytics.start(${ini(meses[2])}).end(${Math.floor(now / 1e3)}).granularity(MONTHLY).metric_types(["COST","VOLUME"]).dimensions(["PRICING_CATEGORY"])`;
       const r = await fetch(url, { headers: { authorization: "Bearer " + env.WA_TOKEN } }), j = await r.json().catch(() => ({}));
-      if (r.ok && j.pricing_analytics) meta = { p: (j.pricing_analytics.data || []).reduce((a, d) => a.concat((d && d.data_points) || []), []).map((p) => ({ s: +p.start || 0, e: +p.end || 0, cat: String(p.pricing_category || ""), vol: +p.volume || 0, cost: +p.cost || 0 })) };
+      if (r.ok && j.pricing_analytics) meta = { cur: /^[A-Z]{3}$/.test(String(j.currency || "")) ? j.currency : "", p: (j.pricing_analytics.data || []).reduce((a, d) => a.concat((d && d.data_points) || []), []).map((p) => ({ s: +p.start || 0, e: +p.end || 0, cat: String(p.pricing_category || ""), vol: +p.volume || 0, cost: +p.cost || 0 })) };
       else meta = { error: String(((j.error || {}).message) || r.status).slice(0, 160) };
     } catch (e) { meta = { error: "No se pudo consultar a Meta" }; }
   }

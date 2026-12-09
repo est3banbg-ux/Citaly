@@ -13,9 +13,13 @@ var WAD=(function(){
   function tarifa(){var t=0;try{t=+localStorage.getItem(KT)}catch(e){}return t>0&&t<1?t:TARIFA0}
   function usd(x){return "US$"+(Math.round(x*100)/100).toLocaleString("es-CR",{minimumFractionDigits:2,maximumFractionDigits:2})}
   function col(x,tc){return crc(x*tc)}
+  /* Lo que cobró Meta va en la moneda de la cuenta de WhatsApp Business (Meta la manda en «cur»; sin dato = dólares, como hasta ahora) */
+  function mcur(){var c=ST.d&&ST.d.meta&&ST.d.meta.cur;return c||"USD"}
+  function mon(x){var c=mcur();return c==="USD"?usd(x):c==="CRC"?crc(x):esc(c)+" "+(Math.round(x*100)/100).toLocaleString("es-CR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+  function monCol(x,tc){var c=mcur();return c==="USD"?col(x,tc):c==="CRC"?crc(x):""}
   function num(k){return (ST.d&&ST.d.n&&+ST.d.n[k])||0}
   function pl(n,a,b){return n+" "+(n===1?a:b)}
-  function det(c,r,m,corto){return corto?c+" conf. · "+r+" rec. · "+m+" mues.":pl(c,"confirmación","confirmaciones")+" · "+pl(r,"recordatorio","recordatorios")+" · "+pl(m,"muestra","muestras")}
+  function det(c,r,m,corto){return corto?c+" conf. · "+r+" rec. · "+pl(m,"muestra","muestras"):pl(c,"confirmación","confirmaciones")+" · "+pl(r,"recordatorio","recordatorios")+" · "+pl(m,"muestra","muestras")}
   function hace(t){var m=Math.round((Date.now()-t)/60e3);return m<1?"hace un momento":m<60?"hace "+m+" min":m<1440?"hace "+Math.round(m/60)+" h":"hace "+Math.round(m/1440)+" días"}
   var MES=["ene","feb","mar","abr","may","jun","jul","ago","set","oct","nov","dic"];
   function mesTx(ym){return MES[+ym.slice(5,7)-1]+" "+ym.slice(0,4)}
@@ -37,13 +41,14 @@ var WAD=(function(){
   function load(){
     if(ST.busy)return;ST.busy=true;ST.err="";pinta();
     var ids=idsWa().slice(0,600);
-    auth.currentUser.getIdToken().then(function(tok){
+    var u=auth.currentUser;if(!u){ST.busy=false;ST.err="La sesión se cerró. Volvé a entrar al admin.";pinta();return}
+    u.getIdToken().then(function(tok){
       return fetch(C.iaUrl.replace(/\/ia$/,"/wa/admin"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken:tok,ids:ids})})
         .then(function(r){return r.json().then(function(j){return {st:r.status,j:j}},function(){return {st:r.status,j:{}}})})
     }).then(function(x){ST.busy=false;
       if(x.j&&x.j.ok){ST.d=x.j;try{localStorage.setItem(KEY,JSON.stringify(x.j))}catch(e){}}
       else ST.err=x.j&&x.j.error==="admin"?"Solo el admin puede ver esto.":x.st===401&&!(x.j&&x.j.error)?"Falta pegar el Worker nuevo en Cloudflare (todavía no conoce esta función).":"El Worker falló (error "+(x.j&&x.j.error||x.st)+"). Probá de nuevo en un rato.";
-      pinta()},function(){ST.busy=false;ST.err="Sin conexión con el Worker. Probá de nuevo.";pinta()});
+      pinta()},function(){ST.busy=false;ST.err="No se pudo hablar con el Worker. Si todavía no pegaste el Worker nuevo en Cloudflare, falta eso; si ya está, revisá la conexión y probá de nuevo.";pinta()});
   }
   /* Lo que cobró Meta, por mes (los puntos de pricing_analytics traen start y end en segundos). El mes sale del punto medio de cada dato:
      así da igual a qué hora corte Meta los meses (medianoche UTC o de Costa Rica). */
@@ -62,19 +67,19 @@ var WAD=(function(){
     var envM=mesDias.reduce(function(a,d){return a+num("_dia_"+d)+num("_mdia_"+d)},0),envH=num("_dia_"+hoy)+num("_mdia_"+hoy);
     var resp=num("_resp_"+ym),respP=Math.max(0,resp-GRATIS),estM=(envM+respP)*t,MM=metaMes(),real=MM&&MM[ym];
     /* 1) Este mes */
-    h+='<div class="a-money"><small>'+(real?"Meta te cobró este mes":"Plata gastada este mes (estimado)")+'</small><b class="big">'+(real?usd(real.cost):usd(estM))+'</b>'
-      +'<div class="a-two"><span>≈ <b>'+(real?col(real.cost,tc):col(estM,tc))+'</b></span><span>Mensajes este mes: <b>'+envM.toLocaleString("es-CR")+'</b> · hoy: <b>'+envH+'</b></span></div>'
+    h+='<div class="a-money"><small>'+(real?"Meta te cobró este mes":"Plata gastada este mes (estimado)")+'</small><b class="big">'+(real?mon(real.cost):usd(estM))+'</b>'
+      +'<div class="a-two"><span>'+(real?(monCol(real.cost,tc)&&mcur()!=="CRC"?'≈ <b>'+monCol(real.cost,tc)+'</b>':""):'≈ <b>'+col(estM,tc)+'</b>')+'</span><span>Mensajes este mes: <b>'+envM.toLocaleString("es-CR")+'</b> · hoy: <b>'+envH+'</b></span></div>'
       +(real?'<div class="a-two"><span>Estimado de Citaly: '+usd(estM)+'</span><span>Meta contó <b>'+real.vol.toLocaleString("es-CR")+'</b> mensajes</span></div>':"")
       +'<div class="a-two"><span>Respuestas de texto: <b>'+resp+'</b> de '+GRATIS+' gratis</span><span>'+(respP?'<b>'+respP+'</b> ya se cobran':"ninguna se cobra todavía")+'</span></div></div>';
     var aviso=[];if(D.live===false)aviso.push("WhatsApp no está conectado en el Worker: no sale ningún mensaje automático.");
     if(D.solo)aviso.push("Salida por etapas (WA_SOLO): solo "+D.solo+(D.solo===1?" negocio manda":" negocios mandan")+" mensajes por ahora.");
-    if(idsWa().length>600)aviso.push("Hay más de 600 negocios con WhatsApp: «Por negocio» y «Por mes» solo cuentan los primeros 600.");
+    if(idsWa().length>600)aviso.push("Hay más de 600 negocios con WhatsApp: «Por negocio», «Últimos envíos» y los meses anteriores de «Por mes» solo cuentan los primeros 600 (lo de este mes, arriba, sí cuenta todo).");
     if(aviso.length)h+='<div class="a-warnbox">'+aviso.map(esc).join("<br>")+'</div>';
     /* 2) Últimos días */
     var dd=D.dias.slice(0,14),mx=Math.max.apply(null,dd.map(function(d){return num("_dia_"+d)+num("_mdia_"+d)}).concat([1]));
     h+='<div class="a-card"><p class="a-t">Últimos 14 días</p><div class="bars">'+dd.map(function(d){var c=num("_diac_"+d),tot=num("_dia_"+d),mu=num("_mdia_"+d),all=tot+mu;
         return '<div class="br p-br"><span>'+esc(diaTx(d,hoy))+(all?'<small class="mute" style="display:block">'+det(c,Math.max(0,tot-c),mu,true)+'</small>':"")+'</span><div class="bar"><i style="width:'+Math.round(all*100/mx)+'%"></i></div><b style="text-align:right">'+all+'</b></div>'}).join("")
-      +'</div><p class="a-use">Cada barra: confirmaciones (conf.) + recordatorios del día antes y del mismo día (rec.) + muestras (mues.).</p>'
+      +'</div><p class="a-use">Cada barra: confirmaciones (conf.) + recordatorios del día antes y del mismo día (rec.) + muestras.</p>'
       +'<div class="a-ln"><b>Hoy</b><span>'+det(num("_diac_"+hoy),Math.max(0,num("_dia_"+hoy)-num("_diac_"+hoy)),num("_mdia_"+hoy))+'</span></div></div>';
     /* 3) Por mes */
     var ids=idsWa(),pr=ids.reduce(function(a,i){return a+num(i+"_prueba")},0);
@@ -82,7 +87,7 @@ var WAD=(function(){
         var pag=ids.reduce(function(a,i){return a+num(i+"_"+m)},0),r=num("_resp_"+m),rp=Math.max(0,r-GRATIS),me=MM&&MM[m],cur=ix===0;
         if(ix>2&&!pag&&!r&&!me)return "";
         var cant=cur?envM.toLocaleString("es-CR")+" mensajes":pag.toLocaleString("es-CR")+" de planes pagos";
-        return '<div class="a-ln"><b>'+esc(mesTx(m))+(cur?" (va)":"")+'</b><span>'+cant+' · '+pl(r,"respuesta","respuestas")+(rp?" ("+rp+" cobradas)":"")+' · '+(me?'Meta: <b>'+usd(me.cost)+'</b>':'aprox. '+usd(((cur?envM:pag)+rp)*t))+'</span></div>'}).join("")
+        return '<div class="a-ln"><b>'+esc(mesTx(m))+(cur?" (va)":"")+'</b><span>'+cant+' · '+pl(r,"respuesta","respuestas")+(rp?" ("+rp+" cobradas)":"")+' · '+(me?'Meta: <b>'+mon(me.cost)+'</b>':'aprox. '+usd(((cur?envM:pag)+rp)*t))+'</span></div>'}).join("")
       +'<p class="a-use">El mes en curso cuenta todos los mensajes (también los de las pruebas gratis), igual que arriba. Los meses anteriores solo cuentan los de planes pagos: las pruebas gratis llevan <b>'+pr+'</b> en total.</p></div>';
     /* 4) Por negocio este mes */
     var rows=ids.map(function(i){var p=plan(SUBS[i],now),u=p.k==="prueba"?num(i+"_prueba"):num(i+"_"+ym),b=BIZ[i]||{};return {i:i,n:b.name||i,p:p,u:u,on:!!(b.waAuto&&b.waAuto.on===true)}})
@@ -96,11 +101,11 @@ var WAD=(function(){
     var U=(D.ult||[]).slice(0,30);
     h+='<div class="a-hd"><h2>Últimos envíos</h2><span>'+U.length+'</span></div>';
     h+=U.length?'<div class="a-card">'+U.map(function(x){var b=BIZ[x.bid]||{};return '<div class="a-ln"><b>'+esc(diaTx(new Date(x.at-6*3600e3).toISOString().slice(0,10),hoy))+' · '+esc(hora(x.at))+'</b><span>'+esc(b.name||x.bid)+' · '+esc(TIPO[x.k]||x.k)+'</span></div>'}).join("")+'<p class="a-use">Sin números de clientes. Para ver más de un negocio, abrí su ficha.</p></div>'
-      :'<div class="a-ok">Todavía no ha salido ningún mensaje automático.</div>';
+      :'<div class="a-ok">No ha salido ningún mensaje automático en los últimos 3 días.</div>';
     /* 6) Cómo se calcula */
     var me=D.meta;
     h+='<div class="a-card"><p class="a-t">Cómo se calcula</p><p class="p-tx">Meta cobra por cada mensaje entregado. El estimado es <b>como mucho</b> (cuenta también los que Meta no logró entregar) y usa <b>US$'+t.toFixed(3)+'</b> por mensaje (≈ '+crc(t*tc)+'), la tarifa de utilidad de Meta para Costa Rica y el resto de Centroamérica. Las primeras '+GRATIS+' respuestas de texto del mes son gratis.</p>'
-      +'<p class="p-tx">'+(me&&me.p?'Lo que dice «Meta» sale de la facturación de Meta, en la moneda de la cuenta de WhatsApp Business (puede tardar unas horas en aparecer).':me&&me.error?'No se pudo leer lo que cobró Meta: '+esc(me.error)+'. Para verlo, el token de WhatsApp del Worker necesita el permiso <b>whatsapp_business_management</b>. Mientras tanto, lo real está en Meta → Administrador de WhatsApp → Estadísticas.':'Lo real está en Meta → Administrador de WhatsApp → Estadísticas.')+'</p>'
+      +'<p class="p-tx">'+(me&&me.p?'Lo que dice «Meta» sale de la facturación de Meta, en '+(mcur()==="USD"?"dólares":mcur()==="CRC"?"colones":esc(mcur()))+', la moneda de la cuenta de WhatsApp Business (puede tardar unas horas en aparecer).':me&&me.error?'No se pudo leer lo que cobró Meta: '+esc(me.error)+'. Para verlo, el token de WhatsApp del Worker necesita el permiso <b>whatsapp_business_management</b>. Mientras tanto, lo real está en Meta → Administrador de WhatsApp → Estadísticas.':'Lo real está en Meta → Administrador de WhatsApp → Estadísticas.')+'</p>'
       +'<div class="a-row" style="gap:8px;align-items:center"><label for="waTar">Tarifa por mensaje (US$)</label><input id="waTar" type="number" step="0.001" min="0.001" max="0.5" value="'+t+'" style="width:110px"></div>'
       +'<div class="a-bt">'+btn+'</div><p class="a-use">'+(ST.busy?"Leyendo…":"Actualizado "+hace(D.at))+'</p>'+errH+'</div>';
     pon(el,h);

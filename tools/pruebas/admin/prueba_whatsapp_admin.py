@@ -68,7 +68,7 @@ with Banco() as b:
     b.ok("respuestas de texto: 1003 de 1000 gratis → 3 ya se cobran", "1003 de 1000 gratis" in t.replace(".", "").replace("\xa0", "") and "3 ya se cobran" in t, t[:600])
     b.ok("avisa que WhatsApp está por etapas (WA_SOLO)", "Salida por etapas" in t and "solo 1 negocio manda" in t, t[:800])
     b.ok("hoy: 2 confirmaciones · 3 recordatorios · 1 muestra (en singular)", "2 confirmaciones · 3 recordatorios · 1 muestra" in t and "1 muestras" not in t, t)
-    b.ok("cada día con mensajes trae su detalle debajo (se ve en el celular, sin tener que tocar)", "2 conf. · 3 rec. · 1 mues." in t and "Tocá" not in t, t)
+    b.ok("cada día con mensajes trae su detalle debajo (se ve en el celular, sin tener que tocar)", "2 conf. · 3 rec. · 1 muestra" in t and "Tocá" not in t, t)
     b.ok("solo pide los negocios que pueden tener mensajes (los que tienen waAuto o waLive)", p.evaluate("()=>window.__WAREQ[0].ids.every(function(i){var b=BIZ[i]||{};return !!b.waAuto||b.waLive!==undefined})&&window.__WAREQ[0].ids.length<Object.keys(BIZ).length"))
     b.ok("por negocio: Arranque 12 / 30, Turbo con extra 3 / 240, prueba 7 / 20, el que llegó al tope 30 / 30", all(x in t for x in ("12 / 30", "3 / 240", "7 / 20", "30 / 30")), t)
     b.ok("el pausado sin mensajes no sale en la lista", "Spa en Pausa" not in t, t)
@@ -100,6 +100,28 @@ with Banco() as b:
     t = p.evaluate("()=>document.getElementById('waAdm').innerText")
     b.ok("con el dato de Meta, arriba sale lo que Meta cobró (suma de categorías) y abajo el estimado para comparar", "Meta te cobró este mes" in t and "US$0,22" in t.replace("\xa0", " ") and "Estimado de Citaly" in t and "Meta contó 17" in t, t[:500])
     b.ok("en «Por mes», el mes actual dice lo de Meta", "Meta: US$0,22" in t.replace("\xa0", " "), t)
+    b.ok("sin moneda de Meta se toma como dólares y lo dice", "en dólares, la moneda de la cuenta" in t, t[-900:])
+    p.context.close()
+    r = resp({"cur": "CRC", "p": [{"s": ini, "e": ini + 28 * 86400, "cat": "UTILITY", "vol": 14, "cost": 120}]})
+    p = nuevo(b, caso(), hash_="plata/whatsapp", espera=2400, antes=fetch_js(r) + "try{localStorage.removeItem('cz_adm_wa')}catch(e){}")
+    p.wait_for_timeout(600)
+    t = p.evaluate("()=>document.getElementById('waAdm').innerText")
+    b.ok("si la cuenta de Meta cobra en colones, lo muestra en colones (sin convertir ni decir US$)", "Meta te cobró este mes\n₡120" in t.replace("\xa0", " ") and "Meta: ₡120" in t.replace("\xa0", " ") and "en colones, la moneda de la cuenta" in t, t[:700])
+    p.context.close()
+
+    # ---------- Worker viejo de verdad: no contesta el permiso del navegador (CORS) y fetch falla ----------
+    p = nuevo(b, caso(), hash_="plata/whatsapp", espera=2400, antes="""(function(f){window.fetch=function(u,o){if(/\\/wa\\/admin$/.test(String(u)))return Promise.reject(new TypeError("Failed to fetch"));return f.apply(this,arguments)}})(window.fetch);try{localStorage.removeItem('cz_adm_wa')}catch(e){}""")
+    p.wait_for_timeout(600)
+    t = p.evaluate("()=>document.getElementById('waAdm').innerText")
+    b.ok("con el Worker viejo (el navegador corta la llamada), dice que puede faltar pegarlo y el botón no se queda pegado", "Si todavía no pegaste el Worker nuevo en Cloudflare" in t and "Leyendo" not in t, t)
+    p.context.close()
+    # ---------- sin sesión: el botón no se queda en «Leyendo…» ----------
+    p = nuevo(b, caso(), hash_="plata/whatsapp", espera=2400, antes=fetch_js(resp(None)) + "try{localStorage.removeItem('cz_adm_wa')}catch(e){}")
+    p.wait_for_timeout(600)
+    p.evaluate("()=>{var a=window.auth;Object.defineProperty(a,'currentUser',{get:function(){return null},configurable:true});WAD.load()}")
+    p.wait_for_timeout(300)
+    t = p.evaluate("()=>document.getElementById('waAdm').innerText")
+    b.ok("si la sesión se cerró, lo dice y el botón vuelve a quedar listo", "La sesión se cerró" in t and "Leyendo" not in t, t[:400])
     p.context.close()
 
     # ---------- Worker viejo (no conoce /wa/admin: responde texto, no JSON) ----------
