@@ -175,7 +175,7 @@ Con `WA_SOLO` = el id de tu negocio. En la app, con un negocio Nitro o en prueba
 - Limpieza: ver el paso 4 (TTL de `wa` y `waTo`, obligatorio).
 
 ### Ver cuánto se manda y cuánto cuesta (admin → Plata → WhatsApp, 9 dic 2026)
-- La pestaña llama a `POST /wa/admin` (solo el correo del admin, verificado: `ADMIN_EMAIL` o, si no está esa variable, el correo de Citaly que trae el código). **Solo lee**: las cuentas de `wa/` (mensajes del plan por negocio y mes, cuentas del día, respuestas de texto del mes), los últimos envíos (de los candados de cada mensaje; nunca números de clientes) y lo que cobró Meta.
+- La pestaña llama a `POST /wa/admin` (solo el correo del admin, verificado: `ADMIN_EMAIL` o, si no está esa variable, el correo de Citaly que trae el código). **Solo lee**: las cuentas de `wa/` (mensajes del plan por negocio y mes, cuentas del día, respuestas de texto del mes), los últimos envíos (de los candados de cada mensaje de los últimos 3 días, como mucho 400; nunca números de clientes) y lo que cobró Meta.
 - **Lo que cobró Meta** sale de `pricing_analytics` de la cuenta de WhatsApp Business de Citaly (`1144057598446256`; se cambia con la variable opcional `WA_WABA`). Para eso el token `WA_TOKEN` tiene que tener el permiso **whatsapp_business_management** (además de `whatsapp_business_messaging`). Si no lo tiene, la pestaña lo dice y muestra solo el estimado: mensajes contados por Citaly × la tarifa (US$0,013 por mensaje de utilidad para Costa Rica, se puede cambiar en la pestaña).
 
 ### Límite de Cloudflare y volumen

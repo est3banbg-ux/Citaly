@@ -67,14 +67,17 @@ with Banco() as b:
          "Plata gastada este mes (estimado)" in t and ("US$" + ("%.2f" % est).replace(".", ",")) in t.replace("\xa0", " ") and "Mensajes este mes: %d" % env_m in t and "hoy: 6" in t, [t[:500], est])
     b.ok("respuestas de texto: 1003 de 1000 gratis → 3 ya se cobran", "1003 de 1000 gratis" in t.replace(".", "").replace("\xa0", "") and "3 ya se cobran" in t, t[:600])
     b.ok("avisa que WhatsApp está por etapas (WA_SOLO)", "Salida por etapas" in t and "solo 1 negocio manda" in t, t[:800])
-    b.ok("hoy: 2 confirmaciones · 3 recordatorios · 1 muestras", "2 confirmaciones · 3 recordatorios · 1 muestras" in t, t)
+    b.ok("hoy: 2 confirmaciones · 3 recordatorios · 1 muestra (en singular)", "2 confirmaciones · 3 recordatorios · 1 muestra" in t and "1 muestras" not in t, t)
+    b.ok("cada día con mensajes trae su detalle debajo (se ve en el celular, sin tener que tocar)", "2 conf. · 3 rec. · 1 mues." in t and "Tocá" not in t, t)
+    b.ok("solo pide los negocios que pueden tener mensajes (los que tienen waAuto o waLive)", p.evaluate("()=>window.__WAREQ[0].ids.every(function(i){var b=BIZ[i]||{};return !!b.waAuto||b.waLive!==undefined})&&window.__WAREQ[0].ids.length<Object.keys(BIZ).length"))
     b.ok("por negocio: Arranque 12 / 30, Turbo con extra 3 / 240, prueba 7 / 20, el que llegó al tope 30 / 30", all(x in t for x in ("12 / 30", "3 / 240", "7 / 20", "30 / 30")), t)
     b.ok("el pausado sin mensajes no sale en la lista", "Spa en Pausa" not in t, t)
     b.ok("el que se quedó sin mensajes sale en rojo y se explica", p.evaluate("()=>[].some.call(document.querySelectorAll('#waAdm .bar i'),function(i){return /var\\(--bad\\)/.test(i.getAttribute('style'))})") and "En rojo: ya se le acabaron los mensajes del mes" in t, t)
     b.ok("últimos envíos con negocio y tipo, sin números de clientes", "Lavacar Arranque · Recordatorio del mismo día" in t and "Detailing Turbo con extra · Muestra que se mandó el dueño" in t and "8888" not in t, t)
     b.ok("el nombre con HTML se muestra como texto y no se ejecuta", "<img src=x onerror=window.__XSS=1>Peludos" in t and not p.evaluate("()=>window.__XSS"), t)
     b.ok("explica por qué no hay dato de Meta y qué permiso falta", "whatsapp_business_management" in t and "Permisos insuficientes" in t, t[-900:])
-    b.ok("el mes pasado: 25 de planes · 40 respuestas", "25 de planes · 40 respuestas" in t, t)
+    b.ok("el mes pasado: 25 de planes pagos · 40 respuestas", "25 de planes pagos · 40 respuestas" in t, t)
+    b.ok("el mes en curso de «Por mes» cuadra con lo de arriba (mismos mensajes y mismo estimado)", ("%d mensajes · 1003 respuestas (3 cobradas) · aprox. US$%s" % (env_m, ("%.2f" % est).replace(".", ","))) in t.replace("\xa0", " "), t)
     b.ok("no escribe NADA en Firestore", p.evaluate("()=>window.__WRITES.length") == 0, p.evaluate("()=>window.__WRITES.slice(0,3)"))
     b.ok("guardó la respuesta en el aparato", p.evaluate("()=>JSON.parse(localStorage.getItem('cz_adm_wa')).n['wa_arr_'+%s]" % json.dumps(YM)) == 12)
     # cambiar la tarifa
@@ -90,7 +93,8 @@ with Banco() as b:
     # ---------- con lo que cobró Meta ----------
     import calendar
     ini = calendar.timegm(time.strptime(YM + "-01 06:00", "%Y-%m-%d %H:%M"))
-    r = resp({"p": [{"s": ini, "e": ini + 86400, "cat": "UTILITY", "vol": 14, "cost": 0.18}, {"s": ini, "e": ini + 86400, "cat": "SERVICE", "vol": 3, "cost": 0.04}]})
+    ini = calendar.timegm(time.strptime(YM + "-01 00:00", "%Y-%m-%d %H:%M"))   # Meta puede cortar los meses a la medianoche UTC: igual cae en este mes
+    r = resp({"p": [{"s": ini, "e": ini + 28 * 86400, "cat": "UTILITY", "vol": 14, "cost": 0.18}, {"s": ini, "e": ini + 28 * 86400, "cat": "SERVICE", "vol": 3, "cost": 0.04}]})
     p = nuevo(b, caso(), hash_="plata/whatsapp", espera=2400, antes=fetch_js(r) + "try{localStorage.removeItem('cz_adm_wa')}catch(e){}")
     p.wait_for_timeout(600)
     t = p.evaluate("()=>document.getElementById('waAdm').innerText")
@@ -110,6 +114,11 @@ with Banco() as b:
     p.wait_for_timeout(600)
     t = p.evaluate("()=>document.getElementById('waAdm').innerText")
     b.ok("si el Worker dice que no es el admin, lo explica", "Solo el admin puede ver esto" in t, t)
+    p.context.close()
+    p = nuevo(b, caso(), hash_="plata/whatsapp", espera=2400, antes=fetch_js({"__st": 502, "__txt": True}) + "try{localStorage.removeItem('cz_adm_wa')}catch(e){}")
+    p.wait_for_timeout(600)
+    t = p.evaluate("()=>document.getElementById('waAdm').innerText")
+    b.ok("si el Worker falla de otra forma (502 en HTML), no dice que falta pegarlo", "El Worker falló (error 502)" in t and "Falta pegar" not in t, t)
     p.context.close()
 
     # ---------- las otras pestañas de Plata siguen igual ----------

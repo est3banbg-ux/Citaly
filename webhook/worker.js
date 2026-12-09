@@ -1223,7 +1223,7 @@ async function waAdmin(req, env) {
   const dias = []; for (let i = 0; i < 31; i++) dias.push(crDay(now - i * 864e5));
   const names = [];
   ids.forEach((id) => { meses.forEach((mm) => names.push(`${id}_${mm}`)); names.push(`${id}_prueba`); });
-  dias.forEach((d) => ["_dia_", "_diac_", "_diap_", "_mdia_", "_rdia_"].forEach((p) => names.push(p + d)));
+  dias.forEach((d) => ["_dia_", "_diac_", "_mdia_"].forEach((p) => names.push(p + d))); // cada documento pedido es una lectura (aunque no exista): solo lo que usa el admin
   meses.forEach((mm) => names.push("_resp_" + mm));
   const n = {};
   try {
@@ -1236,7 +1236,8 @@ async function waAdmin(req, env) {
   // Últimos envíos: los documentos de wa/ más recientes (cuentas y candados se mezclan; se quedan solo los candados de mensajes)
   const ult = [], set = new Set(ids);
   try {
-    const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "wa" }], select: { fields: [{ fieldPath: "at" }] }, orderBy: [{ field: { fieldPath: "at" }, direction: "DESCENDING" }], limit: 400 } }) });
+    // solo lo de los últimos 3 días (el filtro va sobre el mismo campo del orden: no pide índice) y como mucho 400 documentos
+    const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "wa" }], select: { fields: [{ fieldPath: "at" }] }, where: { fieldFilter: { field: { fieldPath: "at" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(now - 3 * 864e5) } } }, orderBy: [{ field: { fieldPath: "at" }, direction: "DESCENDING" }], limit: 400 } }) });
     if (q.ok) for (const x of await q.json()) {
       if (!x || !x.document || ult.length >= 80) continue;
       const id = x.document.name.split("/").pop(), k = WA_LOCKS[id[0]], at = +dec(x.document.fields || {}).at || 0;

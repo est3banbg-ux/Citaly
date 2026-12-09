@@ -172,13 +172,17 @@ r = await pedir({ idToken: await idToken("u0", "admin@prueba.com"), ids: ["b1", 
 ok(r.j.ok === true, "responde ok");
 igual(r.j.meses, ["2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07"], "los 6 meses, del actual para atrás (hora de Costa Rica)");
 igual([r.j.dias.length, r.j.dias[0], r.j.dias[30]], [31, "2026-12-09", "2026-11-09"], "los últimos 31 días, de hoy para atrás");
-igual(r.j.n, { "b1_2026-12": 12, "b1_2026-11": 30, "b2_2026-12": 3, b2_prueba: 7, "biz_x_2026-12": 2, "_dia_2026-12-09": 5, "_diac_2026-12-09": 2, "_mdia_2026-12-09": 1, "_dia_2026-12-08": 9, "_rdia_2026-11-30": 3, "_resp_2026-12": 4, "_resp_2026-11": 1200 }, "todas las cuentas pedidas que existen, y nada más");
+igual(r.j.n, { "b1_2026-12": 12, "b1_2026-11": 30, "b2_2026-12": 3, b2_prueba: 7, "biz_x_2026-12": 2, "_dia_2026-12-09": 5, "_diac_2026-12-09": 2, "_mdia_2026-12-09": 1, "_dia_2026-12-08": 9, "_resp_2026-12": 4, "_resp_2026-11": 1200 }, "todas las cuentas que usa el admin, y nada más (ni _rdia_ ni _diap_: cada documento pedido es una lectura)");
 igual(r.j.ult, [{ k: "rem", bid: "b1", at: a0() - 1000 }, { k: "muestra", bid: "b1", at: a0() - 2000 }, { k: "pre", bid: "b2", at: a0() - 3000 }, { k: "conf", bid: "biz_x", at: a0() - 4000 }, { k: "conf", bid: "b1", at: a0() - 5000 }],
   "últimos envíos del más nuevo al más viejo: tipo, negocio (también con «_» en el id) y hora; sin toques de botón, sin cuentas y sin negocios que no pidió");
 ok(!JSON.stringify(r.j).includes("88887777"), "nunca devuelve el número de un cliente");
 igual(JSON.stringify([...DB]), antes, "no escribe nada en Firestore");
 ok(typeof r.j.tc === "number" && r.j.tc > 100 && r.j.live === true && r.j.solo === 0, "trae el tipo de cambio, si WhatsApp está conectado y si está por etapas (WA_SOLO)");
 ok(META.bg === 1, "lee todas las cuentas en una sola llamada (batchGet)");
+const qy = LOG.find((x) => x.url.endsWith(":runQuery")), sq = JSON.parse(qy.body).structuredQuery;
+ok(sq.where.fieldFilter.field.fieldPath === "at" && sq.where.fieldFilter.op === "GREATER_THAN_OR_EQUAL" && +sq.where.fieldFilter.value.integerValue === AHORA - 3 * 864e5 && sq.orderBy[0].field.fieldPath === "at" && sq.limit === 400, "los últimos envíos: solo lo de los últimos 3 días, como mucho 400 (filtro y orden sobre el mismo campo: no pide índice)");
+put("wa/c_b1_viejo", { at: AHORA - 4 * 864e5 }); r = await pedir({ idToken: await idToken("u0", "admin@prueba.com"), ids: ["b1"] });
+ok(!r.j.ult.some((x) => x.at === AHORA - 4 * 864e5), "un envío de hace 4 días ya no se lee");
 
 titulo("Lo que cobró Meta");
 igual(r.j.meta, { error: "(#200) Permisos insuficientes" }, "si el token no tiene permiso, lo dice (y el resto sale igual)");

@@ -14,6 +14,8 @@ var WAD=(function(){
   function usd(x){return "US$"+(Math.round(x*100)/100).toLocaleString("es-CR",{minimumFractionDigits:2,maximumFractionDigits:2})}
   function col(x,tc){return crc(x*tc)}
   function num(k){return (ST.d&&ST.d.n&&+ST.d.n[k])||0}
+  function pl(n,a,b){return n+" "+(n===1?a:b)}
+  function det(c,r,m,corto){return corto?c+" conf. · "+r+" rec. · "+m+" mues.":pl(c,"confirmación","confirmaciones")+" · "+pl(r,"recordatorio","recordatorios")+" · "+pl(m,"muestra","muestras")}
   function hace(t){var m=Math.round((Date.now()-t)/60e3);return m<1?"hace un momento":m<60?"hace "+m+" min":m<1440?"hace "+Math.round(m/60)+" h":"hace "+Math.round(m/1440)+" días"}
   var MES=["ene","feb","mar","abr","may","jun","jul","ago","set","oct","nov","dic"];
   function mesTx(ym){return MES[+ym.slice(5,7)-1]+" "+ym.slice(0,4)}
@@ -29,20 +31,24 @@ var WAD=(function(){
     return s.waauto===true?{k:"extra",t:t,max:BASE[t]+150}:{k:t,t:t,max:BASE[t]};
   }
   function planTx(p){return p.k==="prueba"?"Prueba gratis":p.k==="extra"?(C.plans[p.t]?C.plans[p.t].n:"")+" + extra":p.k&&C.plans[p.k]?C.plans[p.k].n:"Sin plan activo"}
+  /* Solo los negocios que pueden tener mensajes (encendieron los recordatorios alguna vez o abrieron la hoja: waAuto / waLive). Cada cuenta pedida
+     es una lectura de Firestore aunque no exista, así que pedir todos los negocios gastaría de más (revisión de Opus, 9 dic). */
+  function idsWa(){return Object.keys(BIZ).filter(function(i){var b=BIZ[i]||{};return !!b.waAuto||b.waLive!==undefined})}
   function load(){
     if(ST.busy)return;ST.busy=true;ST.err="";pinta();
-    var ids=Object.keys(BIZ).slice(0,600);
+    var ids=idsWa().slice(0,600);
     auth.currentUser.getIdToken().then(function(tok){
       return fetch(C.iaUrl.replace(/\/ia$/,"/wa/admin"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken:tok,ids:ids})})
         .then(function(r){return r.json().then(function(j){return {st:r.status,j:j}},function(){return {st:r.status,j:{}}})})
     }).then(function(x){ST.busy=false;
       if(x.j&&x.j.ok){ST.d=x.j;try{localStorage.setItem(KEY,JSON.stringify(x.j))}catch(e){}}
-      else ST.err=x.j&&x.j.error==="admin"?"Solo el admin puede ver esto.":!(x.j&&x.j.error)?"Falta pegar el Worker nuevo en Cloudflare (todavía no conoce esta función).":"No se pudo leer (error "+(x.j&&x.j.error||x.st)+"). Probá de nuevo.";
+      else ST.err=x.j&&x.j.error==="admin"?"Solo el admin puede ver esto.":x.st===401&&!(x.j&&x.j.error)?"Falta pegar el Worker nuevo en Cloudflare (todavía no conoce esta función).":"El Worker falló (error "+(x.j&&x.j.error||x.st)+"). Probá de nuevo en un rato.";
       pinta()},function(){ST.busy=false;ST.err="Sin conexión con el Worker. Probá de nuevo.";pinta()});
   }
-  /* Lo que cobró Meta, por mes (los puntos de pricing_analytics traen start en segundos) */
+  /* Lo que cobró Meta, por mes (los puntos de pricing_analytics traen start y end en segundos). El mes sale del punto medio de cada dato:
+     así da igual a qué hora corte Meta los meses (medianoche UTC o de Costa Rica). */
   function metaMes(){var o={},M=ST.d&&ST.d.meta;if(!M||!M.p)return null;
-    M.p.forEach(function(p){var d=new Date((p.s||0)*1e3-6*3600e3),k=d.getUTCFullYear()+"-"+("0"+(d.getUTCMonth()+1)).slice(-2);o[k]=o[k]||{cost:0,vol:0};o[k].cost+=+p.cost||0;o[k].vol+=+p.vol||0});return o}
+    M.p.forEach(function(p){var d=new Date(((+p.s||0)+(+p.e||+p.s||0))/2*1e3-6*3600e3),k=d.getUTCFullYear()+"-"+("0"+(d.getUTCMonth()+1)).slice(-2);o[k]=o[k]||{cost:0,vol:0};o[k].cost+=+p.cost||0;o[k].vol+=+p.vol||0});return o}
   function pinta(){
     var el=$("waAdm");if(!el||el.hidden)return;
     if((typeof loaded==="function"&&!loaded())||!Object.keys(BIZ).length){pon(el,'<div class="a-skel"></div><div class="a-skel"></div>');return} // sin la lista de negocios no se pide nada: el Worker necesita saber de quiénes leer
@@ -62,26 +68,28 @@ var WAD=(function(){
       +'<div class="a-two"><span>Respuestas de texto: <b>'+resp+'</b> de '+GRATIS+' gratis</span><span>'+(respP?'<b>'+respP+'</b> ya se cobran':"ninguna se cobra todavía")+'</span></div></div>';
     var aviso=[];if(D.live===false)aviso.push("WhatsApp no está conectado en el Worker: no sale ningún mensaje automático.");
     if(D.solo)aviso.push("Salida por etapas (WA_SOLO): solo "+D.solo+(D.solo===1?" negocio manda":" negocios mandan")+" mensajes por ahora.");
+    if(idsWa().length>600)aviso.push("Hay más de 600 negocios con WhatsApp: «Por negocio» y «Por mes» solo cuentan los primeros 600.");
     if(aviso.length)h+='<div class="a-warnbox">'+aviso.map(esc).join("<br>")+'</div>';
     /* 2) Últimos días */
     var dd=D.dias.slice(0,14),mx=Math.max.apply(null,dd.map(function(d){return num("_dia_"+d)+num("_mdia_"+d)}).concat([1]));
     h+='<div class="a-card"><p class="a-t">Últimos 14 días</p><div class="bars">'+dd.map(function(d){var c=num("_diac_"+d),tot=num("_dia_"+d),mu=num("_mdia_"+d),all=tot+mu;
-        return '<div class="br p-br" title="'+esc(c+" confirmaciones · "+Math.max(0,tot-c)+" recordatorios · "+mu+" muestras")+'"><span>'+esc(diaTx(d,hoy))+'</span><div class="bar"><i style="width:'+Math.round(all*100/mx)+'%"></i></div><b style="text-align:right">'+all+'</b></div>'}).join("")
-      +'</div><p class="a-use">Cada barra: confirmaciones + recordatorios (del día antes y del mismo día) + muestras. Tocá o pasá encima para ver el detalle.</p>'
-      +'<div class="a-ln"><b>Hoy</b><span>'+num("_diac_"+hoy)+' confirmaciones · '+Math.max(0,num("_dia_"+hoy)-num("_diac_"+hoy))+' recordatorios · '+num("_mdia_"+hoy)+' muestras</span></div></div>';
+        return '<div class="br p-br"><span>'+esc(diaTx(d,hoy))+(all?'<small class="mute" style="display:block">'+det(c,Math.max(0,tot-c),mu,true)+'</small>':"")+'</span><div class="bar"><i style="width:'+Math.round(all*100/mx)+'%"></i></div><b style="text-align:right">'+all+'</b></div>'}).join("")
+      +'</div><p class="a-use">Cada barra: confirmaciones (conf.) + recordatorios del día antes y del mismo día (rec.) + muestras (mues.).</p>'
+      +'<div class="a-ln"><b>Hoy</b><span>'+det(num("_diac_"+hoy),Math.max(0,num("_dia_"+hoy)-num("_diac_"+hoy)),num("_mdia_"+hoy))+'</span></div></div>';
     /* 3) Por mes */
-    var ids=Object.keys(BIZ),pr=ids.reduce(function(a,i){return a+num(i+"_prueba")},0);
+    var ids=idsWa(),pr=ids.reduce(function(a,i){return a+num(i+"_prueba")},0);
     h+='<div class="a-card"><p class="a-t">Por mes</p>'+D.meses.map(function(m,ix){
-        var pag=ids.reduce(function(a,i){return a+num(i+"_"+m)},0),r=num("_resp_"+m),rp=Math.max(0,r-GRATIS),me=MM&&MM[m];
-        if(ix>2&&!pag&&!r)return "";
-        return '<div class="a-ln"><b>'+esc(mesTx(m))+(ix===0?" (va)":"")+'</b><span>'+pag.toLocaleString("es-CR")+' de planes · '+r+' respuestas'+(rp?" ("+rp+" cobradas)":"")+' · '+(me?'Meta: <b>'+usd(me.cost)+'</b>':'aprox. '+usd((pag+rp)*t))+'</span></div>'}).join("")
-      +'<p class="a-use">«De planes» = lo que suman los negocios con plan pago (las muestras cuentan). Las pruebas gratis llevan <b>'+pr+'</b> en total.</p></div>';
+        var pag=ids.reduce(function(a,i){return a+num(i+"_"+m)},0),r=num("_resp_"+m),rp=Math.max(0,r-GRATIS),me=MM&&MM[m],cur=ix===0;
+        if(ix>2&&!pag&&!r&&!me)return "";
+        var cant=cur?envM.toLocaleString("es-CR")+" mensajes":pag.toLocaleString("es-CR")+" de planes pagos";
+        return '<div class="a-ln"><b>'+esc(mesTx(m))+(cur?" (va)":"")+'</b><span>'+cant+' · '+pl(r,"respuesta","respuestas")+(rp?" ("+rp+" cobradas)":"")+' · '+(me?'Meta: <b>'+usd(me.cost)+'</b>':'aprox. '+usd(((cur?envM:pag)+rp)*t))+'</span></div>'}).join("")
+      +'<p class="a-use">El mes en curso cuenta todos los mensajes (también los de las pruebas gratis), igual que arriba. Los meses anteriores solo cuentan los de planes pagos: las pruebas gratis llevan <b>'+pr+'</b> en total.</p></div>';
     /* 4) Por negocio este mes */
     var rows=ids.map(function(i){var p=plan(SUBS[i],now),u=p.k==="prueba"?num(i+"_prueba"):num(i+"_"+ym),b=BIZ[i]||{};return {i:i,n:b.name||i,p:p,u:u,on:!!(b.waAuto&&b.waAuto.on===true)}})
       .filter(function(r){return r.u>0||(r.on&&r.p.max)}).sort(function(a,z){return z.u-a.u||(a.n>z.n?1:-1)});
     h+='<div class="a-hd"><h2>Por negocio este mes</h2><span>'+rows.length+'</span></div>';
-    h+=rows.length?'<div class="a-card"><div class="bars">'+rows.slice(0,60).map(function(r){var pc=r.p.max?Math.min(100,Math.round(r.u*100/r.p.max)):100;
-        return '<div class="br p-br"><span style="min-width:0;overflow-wrap:anywhere"><a href="#negocio/'+esc(r.i)+'">'+esc(r.n)+'</a><small class="mute" style="display:block">'+esc(planTx(r.p))+(r.on?"":" · apagado")+'</small></span><div class="bar"><i style="width:'+pc+'%'+(pc>=100?";background:var(--bad)":"")+'"></i></div><b style="text-align:right">'+r.u+(r.p.max?" / "+r.p.max:"")+'</b></div>'}).join("")
+    h+=rows.length?'<div class="a-card"><div class="bars">'+rows.slice(0,60).map(function(r){var pc=r.p.max?Math.min(100,Math.round(r.u*100/r.p.max)):100,col=!r.p.max?";background:var(--humo)":pc>=100?";background:var(--bad)":"";
+        return '<div class="br p-br"><span style="min-width:0;overflow-wrap:anywhere"><a href="#negocio/'+esc(r.i)+'">'+esc(r.n)+'</a><small class="mute" style="display:block">'+esc(planTx(r.p))+(r.on?"":" · apagado")+'</small></span><div class="bar"><i style="width:'+pc+'%'+col+'"></i></div><b style="text-align:right">'+r.u+(r.p.max?" / "+r.p.max:"")+'</b></div>'}).join("")
       +'</div><p class="a-use">'+(rows.some(function(r){return r.p.max&&r.u>=r.p.max})?"En rojo: ya se le acabaron los mensajes del mes. ":"")+'Prueba gratis: 20 en total. Arranque 30, Turbo 90 y Nitro 150 al mes; el extra suma 150.</p></div>'
       :'<div class="a-ok">Ningún negocio ha mandado mensajes este mes ni tiene los recordatorios encendidos.</div>';
     /* 5) Últimos envíos */
@@ -91,8 +99,8 @@ var WAD=(function(){
       :'<div class="a-ok">Todavía no ha salido ningún mensaje automático.</div>';
     /* 6) Cómo se calcula */
     var me=D.meta;
-    h+='<div class="a-card"><p class="a-t">Cómo se calcula</p><p class="p-tx">Meta cobra por cada mensaje entregado. El estimado usa <b>US$'+t.toFixed(3)+'</b> por mensaje (≈ '+crc(t*tc)+'), la tarifa de utilidad de Meta para Costa Rica y el resto de Centroamérica. Las primeras '+GRATIS+' respuestas de texto del mes son gratis.</p>'
-      +'<p class="p-tx">'+(me&&me.p?'Lo que dice «Meta» sale de la facturación de Meta (puede tardar unas horas en aparecer).':me&&me.error?'No se pudo leer lo que cobró Meta: '+esc(me.error)+'. Para verlo, el token de WhatsApp del Worker necesita el permiso <b>whatsapp_business_management</b>. Mientras tanto, lo real está en Meta → Administrador de WhatsApp → Estadísticas.':'Lo real está en Meta → Administrador de WhatsApp → Estadísticas.')+'</p>'
+    h+='<div class="a-card"><p class="a-t">Cómo se calcula</p><p class="p-tx">Meta cobra por cada mensaje entregado. El estimado es <b>como mucho</b> (cuenta también los que Meta no logró entregar) y usa <b>US$'+t.toFixed(3)+'</b> por mensaje (≈ '+crc(t*tc)+'), la tarifa de utilidad de Meta para Costa Rica y el resto de Centroamérica. Las primeras '+GRATIS+' respuestas de texto del mes son gratis.</p>'
+      +'<p class="p-tx">'+(me&&me.p?'Lo que dice «Meta» sale de la facturación de Meta, en la moneda de la cuenta de WhatsApp Business (puede tardar unas horas en aparecer).':me&&me.error?'No se pudo leer lo que cobró Meta: '+esc(me.error)+'. Para verlo, el token de WhatsApp del Worker necesita el permiso <b>whatsapp_business_management</b>. Mientras tanto, lo real está en Meta → Administrador de WhatsApp → Estadísticas.':'Lo real está en Meta → Administrador de WhatsApp → Estadísticas.')+'</p>'
       +'<div class="a-row" style="gap:8px;align-items:center"><label for="waTar">Tarifa por mensaje (US$)</label><input id="waTar" type="number" step="0.001" min="0.001" max="0.5" value="'+t+'" style="width:110px"></div>'
       +'<div class="a-bt">'+btn+'</div><p class="a-use">'+(ST.busy?"Leyendo…":"Actualizado "+hace(D.at))+'</p>'+errH+'</div>';
     pon(el,h);
