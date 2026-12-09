@@ -806,6 +806,49 @@ html.glass .nmi{background:color-mix(in srgb,var(--card) 80%,transparent);-webki
   :root .ncd .ncf{display:none}
 }
 
+/* =====================================================================
+   Cobros, paso 1 (9 dic 2026): cobro por WhatsApp, recibo, «Te deben» y cierre por persona (index.html, app/recibo.js).
+   Solo formas: los colores salen de las variables del tema (también en Laca y Perla).
+   ===================================================================== */
+/* grupo de botones de la hoja de cobro y del recibo: uno debajo del otro, parejos */
+:root .pyx{display:grid;gap:8px;margin-top:12px}
+:root .pyx .btn{width:100%;margin:0}
+/* SINPE de los mensajes: una fila corta que se abre en un formulario */
+:root .snp{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:4px 4px 4px 14px;border-radius:14px;min-height:48px}
+.snp{background:var(--ios-fill)}
+:root .snp>span{min-width:0;overflow-wrap:anywhere;line-height:1.3}
+:root .snp .link{flex:none;padding:0 10px}
+:root .snf{margin-top:10px;padding:4px 14px 14px;border-radius:16px}
+.snf{background:var(--ios-fill)}
+:root .snb{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+/* vista previa del recibo en imagen */
+:root .rcbV{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:220px;padding:10px;border-radius:20px;margin:6px 0 2px}
+.rcbV{background:var(--ios-fill)}
+:root .rcbV .spin{margin:0;width:28px;height:28px}
+:root .rcbV img{display:block;width:100%;max-width:420px;max-height:58vh;object-fit:contain;border-radius:14px}
+/* «Te deben»: una tarjetita por cliente (nombre largo en varios renglones, el monto nunca se corta) */
+:root .dbL{display:grid;gap:10px;margin:10px 0 4px}
+:root .dbI{padding:12px 14px;border-radius:18px}
+.dbI{background:var(--ios-fill)}
+:root .dbH{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+:root .dbN{display:flex;flex-direction:column;min-width:0;gap:2px}
+:root .dbN b{font-size:17px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+:root .dbM{flex:none;font-size:17px;font-weight:700;white-space:nowrap}
+.dbM{color:var(--bad)}
+:root .dbJ{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;margin-top:6px}
+.dbJ{border-top:1px solid var(--ios-sep)}
+:root .dbJ>span:first-child{min-width:0;overflow-wrap:anywhere}
+:root .dbJr{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
+:root .dbA{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+:root .dbA .btn{width:100%;margin:0;white-space:nowrap}
+/* Cierre de caja → Por persona */
+:root .cpH{margin:16px 0 8px}
+:root .cpL .li>span{min-width:0;overflow-wrap:anywhere}
+:root .cpL .li>b{flex:none;white-space:nowrap}
+/* Números → Cobros: el cuadrito «Por cobrar» también abre «Te deben» */
+:root .ntl.ntap{cursor:pointer}
+:root .ntl.ntap:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
 /* === rendimiento === (29 nov 2026)
    Medido en celular emulado y en los videos del dueño: lo que hacía esperar eran las animaciones, no el código.
    Mismo movimiento tipo iPhone, más corto. Solo se cambian DURACIONES y RETRASOS (y dos blur): los fundidos de

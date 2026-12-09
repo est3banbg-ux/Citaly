@@ -384,7 +384,7 @@ function rGan(c){function K(){return Array.prototype.slice.call(arguments)}var M
   var D=debts(),dn=0,dv=0;D.forEach(function(x){dn+=x.jobs.length;dv+=x.due});var disc=0,base=0,by=Object.create(null),pt=0;done.forEach(function(j){disc+=Math.max(0,n0(j.disc));base+=tot(j)+Math.max(0,n0(j.disc))});
   JOBS.forEach(function(j){if(!okD(j.date)||(!active(j)&&!Array.isArray(j.pays)))return;paysOf(j).forEach(function(p){var d=payDay(p,j);if(String(d).slice(0,7)!==c.pre)return;var a=Math.max(0,n0(p.a));if(!a)return;var m=p.m||"Sin anotar";by[m]=(by[m]||0)+a;pt+=a})});
   var bk=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
-  if(dn||disc||bk.length)cards.cobros=K("cobros","Cobros",dv?crc(dv)+" por cobrar":"",'<div class="ng2">'+tile("Por cobrar",crc(dv),dn?nw(dn)+" "+at(dn):"nadie te debe")+tile("Descuentos que diste",crc(disc),base?P(pc(disc,base))+" de lo vendido":"")+'</div>'
+  if(dn||disc||bk.length)cards.cobros=K("cobros","Cobros",dv?crc(dv)+" por cobrar":"",'<div class="ng2">'+(dn?tile("Por cobrar",crc(dv),nw(dn)+" "+at(dn)).replace('<div class="ntl"','<div class="ntl ntap" role="button" tabindex="0" data-act="hoy-cobrar" aria-label="Ver quién te debe"'):tile("Por cobrar",crc(dv),"nadie te debe"))+tile("Descuentos que diste",crc(disc),base?P(pc(disc,base))+" de lo vendido":"")+'</div>'
     +(bk.length&&!(bk.length===1&&bk[0]==="Sin anotar")?'<p class="nsub">Cómo te pagan en '+c.mes+':</p><div class="nlst">'+bk.map(function(m){return row(esc(m),P(pc(by[m],pt)),"",pc(by[m],pt),m==="Sin anotar"?"sf":"")}).join("")+'</div>':"")+(dn?'<div class="nbtn">'+btn("hoy-cobrar","Cobrar "+(dn===1?gx("la","el")+" pendiente":gx("las ","los ")+dn+" pendientes"))+'</div>':""));
   /* por persona («Elegir con quién» con citas asignadas) */
   if(team()){var PR=C.prosAll(B),by2={},un=0;M.forEach(function(j){var k=wkOf(j);if(k<0){if(active(j))un++;return}var o=by2[k]||(by2[k]={inc:0,n:0,a:0});if(active(j))o.a++;if(j.st==="Lista"){o.inc+=tot(j);o.n++}});
@@ -457,7 +457,7 @@ function act(a,el){var c=ctx();
   if(a==="meta"){var ed=$("gEd");ed.hidden=!ed.hidden;Array.prototype.forEach.call(document.querySelectorAll('[data-act="meta"]'),function(x){x.setAttribute("aria-expanded",!ed.hidden)});if(!ed.hidden)$("goalIn").focus();return}
   if(a==="metaok"){saveGoal(+el.getAttribute("data-v"));return}
   if(a==="metano"){saveGoal(0);return}
-  if(a==="hoy-cobrar"){var D=debts();if(!D.length){toast("Nadie te debe 🙌");return}if(can("cierre"))cierreSheet(c.t);else paySheet(D[0].jobs[0]);return}
+  if(a==="hoy-cobrar"){if(!debts().length){toast("Nadie te debe 🙌");return}debeSheet();return}  /* «Te deben» (todos los planes, 9 dic) */
   if(a==="hoy-toca"||a==="cartera"){carteraSheet();return}
   if(a==="hoy-vacio"||a==="share"){share();return}
   if(a==="hoy-marcar"){var L=[];for(var d=addD(c.t,-14);d<c.t;d=addD(d,1))onDay(d).forEach(function(j){if(j.st==="Confirmada"||j.st==="Por confirmar")L.push(j)});if(L.length)goJob(L[0]._id);return}
@@ -477,7 +477,7 @@ function setup(){var v=$("v-numeros");if(!v||v.__num)return;v.__num=1;
     if(t.closest("#gSv")){saveGoal($("goalIn").value);return}
     if(t.closest("#nMas")){NUM.open.cifras=$("nMas").getAttribute("aria-expanded")!=="true";render();return}
     var a=t.closest("[data-act]");if(a)act(a.getAttribute("data-act"),a)});
-  v.addEventListener("keydown",function(e){if(e.target&&e.target.id==="goalIn"&&e.key==="Enter"){saveGoal(e.target.value);return}var tb=e.target.closest&&e.target.closest('[role="tab"]');if(!tb)return;var i=TABS.indexOf(tb.getAttribute("data-t")),n=-1;
+  v.addEventListener("keydown",function(e){if(e.target&&e.target.id==="goalIn"&&e.key==="Enter"){saveGoal(e.target.value);return}if(e.target&&e.target.classList&&e.target.classList.contains("ntap")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();act(e.target.getAttribute("data-act"),e.target);return}var tb=e.target.closest&&e.target.closest('[role="tab"]');if(!tb)return;var i=TABS.indexOf(tb.getAttribute("data-t")),n=-1;
     if(e.key==="ArrowRight")n=(i+1)%5;else if(e.key==="ArrowLeft")n=(i+4)%5;else if(e.key==="Home")n=0;else if(e.key==="End")n=4;if(n<0)return;e.preventDefault();show(TABS[n]);$("nt-"+TABS[n]).focus()});
   if(MQ){var f=function(){if(VIEW==="numeros")render()};if(MQ.addEventListener)MQ.addEventListener("change",f);else if(MQ.addListener)MQ.addListener(f)}}
 setup();

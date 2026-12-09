@@ -443,7 +443,7 @@ fbq('init','1670659898178288');fbq('track','PageView');
 <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1670659898178288&ev=PageView&noscript=1"/></noscript>
 <!-- End Meta Pixel -->
 <link rel="stylesheet" href="premium.css?v=2">
-<link rel="stylesheet" href="ios.css?v=5">
+<link rel="stylesheet" href="ios.css?v=6">
 </head>
 <body>
 
@@ -1068,35 +1068,169 @@ function payDay(p,j){return p.at?ymd(new Date(p.at)):j.date}
 function dayPays(d){var out=[];JOBS.forEach(function(j){if(!active(j)&&!Array.isArray(j.pays))return;paysOf(j).forEach(function(p){if(payDay(p,j)===d)out.push({m:p.m||"",a:+p.a||0,j:j})})});return out}
 function debts(){var m={};JOBS.forEach(function(j){var d=dueOf(j);if(!d)return;var k=telN(j.tel||"")||j.cli;m[k]=m[k]||{cli:j.cli,tel:j.tel,due:0,jobs:[]};m[k].due+=d;m[k].jobs.push(j)});return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.due-a.due})}
 function savePays(j,pays,st){var u={pays:pays};if(st)u.st=st;j.pays=pays;if(st)j.st=st;return db.doc("biz/"+BID+"/jobs/"+j._id).set(u,{merge:true})}
-function paySheet(j,justDone){var P=Array.isArray(j.pays)?j.pays.slice():(j.st==="Lista"&&!justDone?[{m:"",a:+j.total||0,at:j.at||0}]:[]),met=(B.lastPay||"SINPE");
-  function draw(){var paid=P.reduce(function(a,p){return a+(+p.a||0)},0),tot=+j.total||0,due=Math.max(0,tot-paid);
+/* ---------- Cobros, paso 1 (9 dic 2026): cobro por WhatsApp, recibo, «Te deben» y cierre por persona ----------
+   - biz.sinpe = {tel, name}: el SINPE que sale en los mensajes de cobro. PRIVADO: pubOf() no lo publica (ni el admin). Se pide una
+     sola vez, opcional, en la hoja de cobro y en «Te deben» (sinpeBox). Sin guardar nada se usa el del adelanto (biz.dep). Solo en
+     negocios de Costa Rica (payCR). Si el dueño lo quita queda {tel:""} y ya no se usa el del adelanto.
+   - Los botones que abren WhatsApp SON el enlace (<a href>), sin confirm() ni esperas antes (ver «Rechazar», 30 nov).
+   - Recibo: reciboDe(j, img) = los datos (los mismos para el texto y la imagen), reciboTxt(j) por WhatsApp y reciboSheet(j) con la
+     imagen hecha EN EL TELÉFONO por app/recibo.js, que se baja solo al pedirla (regla 18). No se guarda en ningún lado ni va a pub/.
+     Tipo «salud»: la imagen no lleva el nombre del servicio (solo «Servicio»).
+   - «Te deben» (debeSheet) para todos los planes: acceso en la tarjeta de hoy (#hDebe) y en Números. El Cierre de caja usa la misma lista.
+   - Cierre por persona: cierreTxt(d).per, solo con «Elegir con quién» y citas asignadas ese día. Sin eso, el cierre queda como antes.
+   Nada de esto agrega claves a la cita: usa pays (como siempre) y rv (la misma marca de «Pedir reseña»). */
+function rubO(){var r=window.NUM&&NUM.rub?NUM.rub():null;return r||{w:["cita","citas"],at:["atendida","atendidas"],cli:["cliente","clientes"],per:["persona","personas"]}}
+function rubN(k,n){var r=rubO()[k]||[];return r[n===1?0:1]||""}
+function payCR(){if(intl())return false;var w=String(B&&B.wa||"").replace(/\D/g,"");return !w||w.length===8||(w.length===11&&w.indexOf("506")===0)}
+function sinpeOf(){if(!B||!payCR())return null;var s=B.sinpe,d=B.dep,o=function(x){return {tel:telN(x.tel),name:String(x.name||"").trim().slice(0,40)}};
+  if(s&&typeof s==="object"&&"tel" in s)return telN(s.tel).length===8?o(s):null;
+  return d&&typeof d==="object"&&telN(d.tel).length===8?o(d):null}
+function payHow(){var s=sinpeOf();return s?"Puedes pagar por SINPE Móvil al "+s.tel+(s.name?" ("+s.name+")":"")+". Cuando lo envíes, me mandas el comprobante por aquí, por favor.":"Puedes pagarme por transferencia o en efectivo, como te quede mejor."}
+function diaDe(s){return s===ymd(new Date())?"de hoy":"del "+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
+function fechaL(s){var d=pd(s);return DN[d.getDay()].replace(/^./,function(c){return c.toUpperCase()})+" "+d.getDate()+" de "+MN[d.getMonth()]+" de "+d.getFullYear()}
+function cpTxt(t,ok){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast(ok||"Copiado ✓")},function(){prompt("Copia el mensaje:",t)})}
+/* d = {cli, tel, due, jobs[, paid]}: una fila de debts(), o la cita de la hoja de cobro con lo pagado hasta ahora */
+function cobroMsg(d){var n=first(d.cli),j=d.jobs.length===1?d.jobs[0]:null,t="¡Hola"+(n?" "+n:"")+"! 👋 Te escribo de "+B.name+".\n\n";
+  if(j){var it=(j.items||[]).join(" + "),pg=d.paid!=null?d.paid:paidOf(j);
+    t+="Te paso el detalle de tu servicio "+diaDe(j.date)+":\n"+(it?it+"\n":"")+(pg>0?"Total: "+crc(j.total)+"\nYa pagaste: "+crc(pg)+"\n*Falta: "+crc(d.due)+"*\n":"*Total a pagar: "+crc(d.due)+"*\n")}
+  else t+="Te recuerdo que quedó pendiente un saldo de *"+crc(d.due)+"* de "+d.jobs.length+" servicios.\n";
+  return t+"\n"+payHow()+"\n\n¡Muchas gracias! 🙌"}
+/* SINPE de los mensajes: una fila corta («¿A qué número te hacen el SINPE?» / «SINPE en el mensaje: …») que se abre en un formulario */
+function sinpeBox(){if(!payCR())return "";var s=sinpeOf();
+  return '<div class="snp" id="snp"><span class="mute small">'+(s?'📲 SINPE en el mensaje: <b>'+esc(telF(s.tel))+'</b>'+(s.name?" · "+esc(s.name):""):'📲 ¿A qué número te hacen el SINPE? (opcional)')+'</span><button class="link" id="snE">'+(s?"Cambiar":"Agregar")+'</button></div>'}
+function sinpeBind(redraw){var e=$("snE");if(!e)return;e.onclick=function(){var s=sinpeOf(),bx=$("snp");if(!bx)return;
+  bx.className="snf";bx.innerHTML='<label for="snT">¿A qué número te hacen el SINPE?</label><input id="snT" type="tel" inputmode="tel" maxlength="15" placeholder="8888 8888" value="'+esc(s?telF(s.tel):"")+'">'
+    +'<label for="snN">A nombre de (opcional)</label><input id="snN" maxlength="40" value="'+esc(s?s.name:"")+'"><p class="err" id="snR"></p>'
+    +'<div class="snb"><button class="btn sm" id="snS">Guardar</button>'+(s?'<button class="btn sm alt" id="snX">Quitar del mensaje</button>':"")+'</div>';
+  function put(o,msg){var b=$("snS");if(b)b.disabled=true;B.sinpe=o;db.doc("biz/"+BID).set({sinpe:o},{merge:true}).then(function(){toast(msg);redraw()},function(er){if(b)b.disabled=false;if($("snR"))$("snR").textContent=errEs(er)})}
+  $("snS").onclick=function(){var t=telDigits($("snT").value);if(t.length!==8){$("snR").textContent="Escribe un número de 8 dígitos.";return}put({tel:t,name:$("snN").value.trim().slice(0,40)},"SINPE guardado ✓")};
+  if($("snX"))$("snX").onclick=function(){put({tel:"",name:""},"Listo: los mensajes ya no llevan SINPE")};
+  setTimeout(function(){var i=$("snT");if(i)i.focus()},60)}}
+function paySheet(j,justDone,back){var P=Array.isArray(j.pays)?j.pays.slice():(j.st==="Lista"&&!justDone?[{m:"",a:+j.total||0,at:j.at||0}]:[]),met=(B.lastPay||"SINPE");
+  /* back: a dónde volver al tocar «Listo» (p. ej. «Te deben») */
+  function fin(){closeSheet();if(back)setTimeout(back,250)}
+  function draw(){var paid=P.reduce(function(a,p){return a+(+p.a||0)},0),tot=+j.total||0,due=Math.max(0,tot-paid),dd={cli:j.cli,tel:j.tel,due:due,jobs:[j],paid:paid};
     sheet('<h2>💰 '+(justDone?"¿Cómo te pagó?":"Pagos de la cita")+'</h2><p class="mute small" style="margin-top:-4px">'+esc(j.cli||"Cliente")+' · '+esc(niceDay(j.date))+'</p>'
       +'<div class="card dsum" style="box-shadow:none"><div class="li"><span>Total</span><b>'+crc(tot)+'</b></div><div class="li"><span>Pagado</span><b style="color:var(--ok)">'+crc(paid)+'</b></div><div class="li"><span><b>'+(due?"Le falta pagar":"¡Pagado completo!")+'</b></span><b style="color:'+(due?"var(--bad)":"var(--ok)")+'">'+crc(due)+'</b></div></div>'
       +(P.length?P.map(function(p,i){return '<div class="li"><span>'+(PIC[p.m||""]||"")+' '+esc(p.m||"Pago")+(p.at?' <span class="mute small">'+esc(niceDay(ymd(new Date(p.at))))+'</span>':"")+'</span><span><b>'+crc(p.a)+'</b> <button class="ib" data-rp="'+i+'" aria-label="Quitar pago">✕</button></span></div>'}).join(""):"")
       +(due?'<label>¿Cuánto te pagó?</label><input id="pyA" type="number" inputmode="numeric" min="0" step="500" value="'+due+'"><label>¿Cómo?</label><div class="chips" id="pyM">'+PMET.map(function(m){return '<button class="chip" data-m="'+m+'" aria-pressed="'+(m===met)+'">'+PIC[m]+' '+m+'</button>'}).join("")+'</div><button class="btn" id="pyG" style="margin-top:12px">Registrar pago</button>'
-        +(justDone&&!P.length?'<button class="btn ghost" id="pyD" style="margin-top:8px">Quedó debiendo todo</button>':""):'<button class="btn" id="pyOk" style="margin-top:12px">Listo</button>')
+        +(justDone&&!P.length&&!Array.isArray(j.pays)?'<button class="btn ghost" id="pyD" style="margin-top:8px">Quedó debiendo todo</button>':"")
+        /* cobro por WhatsApp: el botón ES el enlace. Sin teléfono, se copia el mensaje */
+        +'<div class="or">¿Todavía no te paga?</div><div class="pyx">'+(j.tel?'<a class="btn wa" id="pyW" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,cobroMsg(dd)))+'">💬 Mandarle el cobro por WhatsApp</a>':'<button class="btn alt" id="pyCp">📋 Copiar el mensaje de cobro</button>')+'</div>'+sinpeBox()
+        /* pagada completa: recibo (texto por WhatsApp en un toque, o imagen) */
+        :(tot>0?'<div class="pyx">'+(j.tel?'<a class="btn wa" id="pyRW" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,reciboTxt(j)))+'">🧾 Enviar recibo por WhatsApp</a>':'<button class="btn alt" id="pyRC">📋 Copiar el recibo</button>')+'<button class="btn alt" id="pyRI">🖼️ Recibo en imagen</button></div>':"")
+        +'<button class="btn'+(tot>0?" ghost":"")+'" id="pyOk" style="margin-top:'+(tot>0?8:12)+'px">Listo</button>')
       +'<p class="err" id="pyE"></p>',function(){
       if($("pyM"))$("pyM").onclick=function(e){var b=e.target.closest("[data-m]");if(!b)return;met=b.dataset.m;Array.prototype.forEach.call($("pyM").children,function(x){x.setAttribute("aria-pressed",x===b)})};
       $("shC").querySelectorAll("[data-rp]").forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rp,1);savePays(j,P).then(draw)}});
       if($("pyG"))$("pyG").onclick=function(){var bt=this;if(bt.disabled)return;var a=Math.round(+$("pyA").value||0);if(a<=0){$("pyE").textContent="Escribe cuánto te pagó.";return}bt.disabled=true;
         P=P.filter(function(p){return !p.leg});P.push({m:met,a:a,at:Date.now()});if(met!==B.lastPay){B.lastPay=met;db.doc("biz/"+BID).set({lastPay:met},{merge:true}).catch(function(){})}
-        savePays(j,P).then(function(){var d=Math.max(0,(+j.total||0)-P.reduce(function(x,p){return x+(+p.a||0)},0));toast(d?"Abono guardado ✓ falta "+crc(d):"¡Pagado completo! 💸");if(d)draw();else closeSheet()},function(e){bt.disabled=false;$("pyE").textContent=errEs(e)})};
+        /* pagada completa: la hoja se queda abierta con el recibo (antes se cerraba sola) */
+        savePays(j,P).then(function(){var d=Math.max(0,(+j.total||0)-P.reduce(function(x,p){return x+(+p.a||0)},0));toast(d?"Abono guardado ✓ falta "+crc(d):"¡Pagado completo! 💸");draw()},function(e){bt.disabled=false;$("pyE").textContent=errEs(e)})};
       if($("pyD"))$("pyD").onclick=function(){savePays(j,[]).then(function(){closeSheet();toast("Anotado: te debe "+crc(j.total))})};
-      if($("pyOk"))$("pyOk").onclick=closeSheet})}
+      /* mandar el cobro = queda anotado que le debe (una cita «Lista» sin pagos anotados cuenta como pagada) */
+      function debe(){if(Array.isArray(j.pays)||j.st!=="Lista")return;savePays(j,P.slice()).then(function(){setTimeout(function(){if($("pyW")||$("pyCp"))draw()},300)},function(){})}
+      if($("pyW"))$("pyW").onclick=debe;
+      if($("pyCp"))$("pyCp").onclick=function(){cpTxt(cobroMsg(dd),"Mensaje copiado ✓ pégalo en WhatsApp");debe()};
+      if($("pyRW"))$("pyRW").onclick=function(){rcbRv(j)};
+      if($("pyRC"))$("pyRC").onclick=function(){cpTxt(reciboTxt(j),"Recibo copiado ✓");rcbRv(j)};
+      if($("pyRI"))$("pyRI").onclick=function(){reciboSheet(j,draw,fin)};
+      sinpeBind(draw);
+      if($("pyOk"))$("pyOk").onclick=fin})}
   draw()}
-function cobroMsg(d){return "¡Hola "+first(d.cli)+"! 👋 Te escribo de "+B.name+".\nTe recuerdo que quedó pendiente un saldo de "+crc(d.due)+" de tu servicio"+(d.jobs.length===1?" del "+niceDay(d.jobs[0].date).toLowerCase():"")+".\n\nPuedes pagar por SINPE Móvil"+(B.dep&&B.dep.tel?" al "+B.dep.tel:"")+". ¡Muchas gracias! 🙌"}
+/* ---------- Recibo ---------- */
+function payNm(m){return m==="SINPE"?"SINPE Móvil":String(m||"")}
+/* «Pagado con SINPE Móvil / en efectivo / con tarjeta / por transferencia» */
+function payCon(m){return {SINPE:" con SINPE Móvil",Efectivo:" en efectivo",Tarjeta:" con tarjeta",Transferencia:" por transferencia"}[m]||(m?" con "+m:"")}
+/* img = para la imagen: en «salud» no va el nombre del servicio. Los montos por servicio solo salen si cuadran con el subtotal. */
+function reciboDe(j,img){var tot=Math.max(0,Math.round(+j.total||0)),by={},ord=[];
+  paysOf(j).forEach(function(p){var a=Math.round(+p.a||0);if(a<=0)return;var m=String(p.m||"");if(!(m in by)){by[m]=0;ord.push(m)}by[m]+=a});
+  var paid=ord.reduce(function(a,m){return a+by[m]},0),L=(Array.isArray(j.lines)&&j.lines.length?j.lines:(j.items||[]).map(function(n){return {n:n}})).map(function(l){return {n:String(l&&l.n||"").trim(),p:l&&l.p!=null&&l.p!==""?+l.p:NaN}}).filter(function(l){return l.n});
+  var sub=j.sub!=null&&j.sub!==""&&isFinite(+j.sub)?Math.round(+j.sub):tot,disc=Math.max(0,Math.round(+j.disc||0)),fee=Math.max(0,Math.round(+j.fee||0)),cuadra=sub-disc+fee===tot,
+    suma=L.reduce(function(a,l){return a+l.p},0),conP=L.length>0&&isFinite(suma)&&Math.round(suma)===sub&&cuadra,
+    it=img&&B.type==="salud"?(L.length?[{n:L.length>1?"Servicios":"Servicio",p:cuadra?sub:null}]:[]):L.map(function(l){return {n:l.n,p:conP?Math.round(l.p):null}});
+  return {neg:String(B.name||""),fecha:fechaL(j.date),cli:String(j.cli||"").trim(),items:it,sub:sub,disc:disc,fee:fee,desglose:cuadra&&(disc>0||fee>0),tot:tot,
+    pagos:ord.map(function(m){return {m:payNm(m),k:m,a:by[m]}}),paid:paid,ok:tot>0&&paid>=tot}}
+function reciboTxt(j){var R=reciboDe(j),n=first(j.cli),t="🧾 *Recibo · "+R.neg+"*\n"+R.fecha+"\n"+(R.cli?"Cliente: "+R.cli+"\n":"")+"\n";
+  R.items.forEach(function(i){t+=i.n+(i.p!=null?": "+crc(i.p):"")+"\n"});
+  if(R.desglose)t+="Subtotal: "+crc(R.sub)+"\n"+(R.disc?"Descuento: −"+crc(R.disc)+"\n":"")+(R.fee?"Domicilio: "+crc(R.fee)+"\n":"");
+  t+="*Total: "+crc(R.tot)+"*\n"+R.pagos.map(function(p){return "Pagado"+payCon(p.k)+": "+crc(p.a)+"\n"}).join("")+(R.ok?"✅ Pagado completo\n":"");
+  t+="\n¡Muchas gracias por tu confianza"+(n?", "+n:"")+"! 🙌";
+  if(B.rev)t+="\n\n⭐ Si te gustó, ¿nos dejas una reseña en Google? Nos ayuda muchísimo:\n"+B.rev;
+  return t}
+/* el recibo lleva el link de reseñas: ya no hace falta la hoja «¿Le pides la reseña?» (misma marca rv que usa askRev) */
+function rcbRv(j){if(!B.rev||!j||j.rv)return;var id=j._id||j.id;if(!id)return;j.rv=1;var o=JOBS.find(function(x){return x._id===id});if(o)o.rv=1;db.doc("biz/"+BID+"/jobs/"+id).update({rv:1}).catch(function(){})}
+/* lo que dibuja app/recibo.js: textos ya listos (montos con crc) y los colores de la marca del negocio (web.pal o el color) */
+function reciboVista(j){var R=reciboDe(j,true),W=B.web||{},p=W.pal&&typeof W.pal==="object"?W.pal:{},hx=function(x){return /^#[0-9a-f]{6}$/i.test(String(x||""))?String(x):""},w=String(B.wa||"").replace(/\D/g,"");
+  return {neg:R.neg,logo:typeof B.logo==="string"?B.logo:"",acc:hx(p.a)||hx(B.color)||C.colors[0],bg:hx(p.bg),pm:p.pm==="dark"||p.pm==="light"?p.pm:"",
+    titulo:"Recibo de pago",fecha:R.fecha,cli:R.cli,items:R.items.map(function(i){return {n:i.n,p:i.p!=null?crc(i.p):""}}).slice(0,12),mas:Math.max(0,R.items.length-12),
+    extra:R.desglose?[["Subtotal",crc(R.sub)]].concat(R.disc?[["Descuento","−"+crc(R.disc)]]:[]).concat(R.fee?[["Domicilio",crc(R.fee)]]:[]):[],
+    tot:crc(R.tot),pagos:R.pagos.map(function(x){return [x.m||"Pagado",crc(x.a)]}),ok:R.ok,gracias:"¡Gracias por tu confianza!",
+    contacto:[w?"WhatsApp "+(telN(w).length===8?telF(w):"+"+w):"",B.home?"":String(B.addr||"").trim()].filter(Boolean).join(" · "),pie:"Hecho con Citaly"}}
+var RCB_JS=null;
+function reciboJs(){if(window.RECIBO)return Promise.resolve(window.RECIBO);if(!RCB_JS)RCB_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="recibo.js?v=1";x.onload=function(){if(window.RECIBO)ok(window.RECIBO);else ko()};x.onerror=function(){x.remove();RCB_JS=null;ko()};document.body.appendChild(x)});return RCB_JS}
+/* La imagen se dibuja al abrir esta hoja (no antes) y el botón la comparte YA lista: iPhone solo deja compartir justo después del toque */
+function reciboSheet(j,volver,done){var file=null,url="",nm="recibo-"+(B.slug||"citaly")+"-"+j.date+".png",tk={};reciboSheet.tk=tk;
+  function baja(){if(!url)return;var a=document.createElement("a");a.href=url;a.download=nm;document.body.appendChild(a);a.click();a.remove();toast("Imagen guardada ✓")}
+  function puede(f){try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}))}catch(e){return false}}
+  sheet('<h2>🧾 Recibo</h2><p class="mute small" style="margin-top:-4px">'+esc(j.cli||"Cliente")+' · '+esc(niceDay(j.date))+'</p>'
+    +'<div class="rcbV" id="rcV" aria-busy="true"><span class="spin"></span><span class="mute small">Preparando la imagen…</span></div>'
+    +'<div class="pyx"><button class="btn" id="rcS" disabled>🖼️ Compartir imagen</button>'
+    +(j.tel?'<a class="btn wa" id="rcW" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,reciboTxt(j)))+'">💬 Enviar recibo en texto</a>':'<button class="btn alt" id="rcC">📋 Copiar el recibo en texto</button>')
+    +(volver?'<button class="btn ghost" id="rcB">Volver</button>':'<button class="btn ghost" id="rcB">Listo</button>')+'</div>'
+    +'<p class="mute small" style="text-align:center">El recibo se hace en tu teléfono y no se guarda en ningún lado.</p><p class="err" id="rcE"></p>',function(){
+    if($("rcW"))$("rcW").onclick=function(){rcbRv(j)};
+    if($("rcC"))$("rcC").onclick=function(){cpTxt(reciboTxt(j),"Recibo copiado ✓");rcbRv(j)};
+    $("rcB").onclick=function(){if(url){try{URL.revokeObjectURL(url)}catch(e){}}if(volver)volver();else if(done)done();else closeSheet()};
+    $("rcS").onclick=function(){if(!file)return;var f=new File([file],nm,{type:"image/png"});
+      if(puede(f))navigator.share({files:[f],title:"Recibo · "+(B.name||"")}).then(function(){rcbRv(j)},function(e){if(!e||e.name!=="AbortError")baja()});else baja()}});
+  reciboJs().then(function(X){return X.blob(reciboVista(j))}).then(function(b){if(reciboSheet.tk!==tk||!$("rcV"))return;file=b;url=URL.createObjectURL(b);
+      var v=$("rcV");v.removeAttribute("aria-busy");v.innerHTML='<img id="rcI" src="'+url+'" alt="Recibo de '+esc(j.cli||"tu cliente")+'">';
+      var s=$("rcS");s.disabled=false;s.textContent=puede(new File([b],nm,{type:"image/png"}))?"🖼️ Compartir imagen":"🖼️ Descargar imagen"},
+    function(){if(reciboSheet.tk!==tk||!$("rcV"))return;var v=$("rcV");v.removeAttribute("aria-busy");v.innerHTML='<p class="mute small">No se pudo preparar la imagen. Revisa tu internet e intenta otra vez. El recibo en texto sí funciona.</p>'})}
+/* ---------- Te deben ---------- */
+/* fecha corta para las filas de «Te deben»: «Hoy», «Ayer», «Dom 6 dic» */
+function diaC(s){var t=ymd(new Date());return s===t?"Hoy":s===addD(t,-1)?"Ayer":DS[pd(s).getDay()]+" "+pd(s).getDate()+" "+MN[pd(s).getMonth()].slice(0,3)}
+function debeOrd(D){return D.map(function(x){return {x:x,J:x.jobs.slice().sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""))})}})}
+function debeHtml(D,max){if(!D.length)return '<p class="mute small">Nadie te debe. 🙌</p>';max=max||60;
+  return debeOrd(D).slice(0,max).map(function(o,i){var x=o.x,J=o.J,n=J.length;
+    return '<div class="dbI"><div class="dbH"><span class="dbN"><b>'+esc(x.cli||"Cliente")+'</b><span class="mute small">'+n+' '+esc(rubN("w",n))+' · '+(n>1?"desde ":"")+esc(n>1?diaC(J[0].date).replace(/^(Hoy|Ayer)$/,function(x){return x.toLowerCase()}):niceDay(J[0].date))+'</span></span><b class="dbM">'+crc(x.due)+'</b></div>'
+      +(n>1?J.map(function(j,k){return '<div class="dbJ"><span class="mute small">'+esc(diaC(j.date))+((j.items||[]).length?" · "+esc(j.items.join(" + ")):"")+'</span><span class="dbJr"><b>'+crc(dueOf(j))+'</b><button class="link" data-dj="'+i+'.'+k+'">Abonar</button></span></div>'}).join(""):"")
+      +'<div class="dbA">'+(x.tel?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waUrl(x.tel,cobroMsg(x)))+'">💬 Cobrar</a>':'<button class="btn sm alt" data-dc="'+i+'">📋 Copiar cobro</button>')+(n>1?"":'<button class="btn sm alt" data-dj="'+i+'.0">Abonar</button>')+'</div></div>'}).join("")
+    +(D.length>max?'<p class="mute small">Y '+(D.length-max)+' más.</p>':"")}
+function debeBind(D,back){var O=debeOrd(D);
+  $("shC").querySelectorAll("[data-dj]").forEach(function(b){b.onclick=function(){var p=b.dataset.dj.split("."),o=O[+p[0]],j=o&&o.J[+p[1]];if(!j)return;closeSheet();setTimeout(function(){paySheet(j,false,back)},250)}});
+  $("shC").querySelectorAll("[data-dc]").forEach(function(b){b.onclick=function(){var o=O[+b.dataset.dc];if(o)cpTxt(cobroMsg(o.x),"Mensaje copiado ✓ pégalo en WhatsApp")}})}
+function debeTot(D){return D.reduce(function(a,x){return a+x.due},0)}
+function debeSheet(){var D=debts(),n=D.length;
+  sheet('<h2>⏳ Te deben</h2><p class="mute small" style="margin-top:-4px">'+(n?crc(debeTot(D))+" entre "+n+" "+esc(rubN("cli",n)):"Nadie te debe. 🙌")+'</p>'
+    +(n?'<div class="dbL">'+debeHtml(D)+'</div>'+sinpeBox()+'<p class="mute small">Cuando te pague, toca «Abonar»: queda en la cita y sale de esta lista.</p>':""),
+    function(){debeBind(D,debeSheet);sinpeBind(debeSheet)})}
+/* acceso en la tarjeta de hoy: solo si alguien debe */
+function debeNote(){var D=debts();if(!D.length)return "";return '<button class="hnote" id="hDebe">⏳ Te deben '+crc(debeTot(D))+' · '+D.length+' '+esc(rubN("cli",D.length))+'</button>'}
+/* ---------- Cierre de caja ---------- */
 function cierreTxt(d){var P=dayPays(d),by={};P.forEach(function(p){by[p.m]=(by[p.m]||0)+p.a});var tot=P.reduce(function(a,p){return a+p.a},0),ex=EXP.filter(function(e){return e.date===d}).reduce(function(a,e){return a+(+e.amt||0)},0),L=dayJobs(d);
-  return {by:by,tot:tot,ex:ex,n:L.filter(function(j){return j.st==="Lista"}).length,nv:L.filter(function(j){return j.st==="No vino"}).length,due:L.reduce(function(a,j){return a+dueOf(j)},0),P:P}}
-function cierreSheet(d){if(!can("cierre")){upsell("cierre");return}var c=cierreTxt(d),D=debts(),totDebt=D.reduce(function(a,x){return a+x.due},0);
-  var txt="🧾 Cierre de caja · "+B.name+"\n"+niceDay(d)+"\n\n"+Object.keys(c.by).map(function(m){return (PIC[m]||"")+" "+(m||"Sin método")+": "+crc(c.by[m])}).join("\n")+"\n\n💰 Cobrado: "+crc(c.tot)+(c.ex?"\n🧾 Gastos: "+crc(c.ex):"")+"\n✅ Ganancia: "+crc(c.tot-c.ex)+"\n\n🚗 Atendidos: "+c.n+(c.nv?" · No vinieron: "+c.nv:"")+(c.due?"\n⏳ Quedó por cobrar: "+crc(c.due):"");
+  return {by:by,tot:tot,ex:ex,n:L.filter(function(j){return j.st==="Lista"}).length,nv:L.filter(function(j){return j.st==="No vino"}).length,due:L.reduce(function(a,j){return a+dueOf(j)},0),P:P,per:cierrePer(P,L)}}
+/* Por persona («Elegir con quién»): lo cobrado ese día por las citas de cada quien (también abonos de citas de otros días) y
+   cuántas atendió. null si no se usa o si ese día no hay nada asignado: así el cierre queda como antes. */
+function cierrePer(P,L){if(!prosOn().length)return null;var by={},un={a:0,c:0},hay=false,o=function(k){return k<0?un:(by[k]=by[k]||{a:0,c:0})};
+  P.forEach(function(p){var k=wkOf(p.j);o(k).a+=p.a;if(k>=0)hay=true});
+  L.forEach(function(j){if(j.st!=="Lista")return;var k=wkOf(j);o(k).c++;if(k>=0)hay=true});
+  if(!hay)return null;
+  var R=C.prosAll(B).filter(function(p){return by[p.k]}).map(function(p){return {n:p.n,a:by[p.k].a,c:by[p.k].c}}).sort(function(a,b){return b.a-a.a||b.c-a.c});
+  if(un.a||un.c)R.push({n:"Sin asignar",a:un.a,c:un.c,sa:1});return R}
+function cierreSheet(d){if(!can("cierre")){upsell("cierre");return}var c=cierreTxt(d),D=debts(),totDebt=debeTot(D),car=!!(C.types[B.type]||{}).car;
+  var txt="🧾 Cierre de caja · "+B.name+"\n"+niceDay(d)+"\n\n"+Object.keys(c.by).map(function(m){return (PIC[m]||"")+" "+(m||"Sin método")+": "+crc(c.by[m])}).join("\n")+"\n\n💰 Cobrado: "+crc(c.tot)+(c.ex?"\n🧾 Gastos: "+crc(c.ex):"")+"\n✅ Ganancia: "+crc(c.tot-c.ex)+"\n\n"+(car?"🚗":"👥")+" Atendidos: "+c.n+(c.nv?" · No vinieron: "+c.nv:"")+(c.due?"\n⏳ Quedó por cobrar: "+crc(c.due):"")
+    +(c.per?"\n\n👤 Por "+rubN("per",1)+"\n"+c.per.map(function(p){return "• "+p.n+": "+crc(p.a)+" · "+p.c+" "+rubN("w",p.c)+" "+rubN("at",p.c)}).join("\n"):"");
   sheet('<h2>🧾 Cierre de caja</h2><p class="mute small" style="margin-top:-4px">'+esc(niceDay(d))+'</p>'
     +'<div class="card dsum" style="box-shadow:none">'+(Object.keys(c.by).length?Object.keys(c.by).map(function(m){return '<div class="li"><span>'+(PIC[m]||"")+' '+esc(m||"Sin método")+'</span><b>'+crc(c.by[m])+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Todavía no hay pagos registrados este día.</p>')
     +'<div class="li"><span><b>Cobrado</b></span><b>'+crc(c.tot)+'</b></div>'+(c.ex?'<div class="li"><span>Gastos</span><b>− '+crc(c.ex)+'</b></div>':"")+'<div class="li"><span><b>Ganancia del día</b></span><b style="color:var(--ok)">'+crc(c.tot-c.ex)+'</b></div></div>'
     +'<div class="row" style="margin:10px 0"><div class="card" style="box-shadow:none;text-align:center;flex:1"><b style="font-size:22px">'+c.n+'</b><div class="mute small">atendidos</div></div><div class="card" style="box-shadow:none;text-align:center;flex:1"><b style="font-size:22px">'+c.nv+'</b><div class="mute small">no vinieron</div></div><div class="card" style="box-shadow:none;text-align:center;flex:1"><b style="font-size:22px">'+crc(c.due)+'</b><div class="mute small">por cobrar</div></div></div>'
+    +(c.per?'<h3 class="cpH">👤 Por '+esc(rubN("per",1))+'</h3><div class="card dsum cpL" style="box-shadow:none">'+c.per.map(function(p){return '<div class="li"><span>'+(p.sa?'<span class="mute">Sin asignar</span>':'<b>'+esc(p.n)+'</b>')+'<br><span class="mute small">'+p.c+' '+esc(rubN("w",p.c)+" "+rubN("at",p.c))+'</span></span><b>'+crc(p.a)+'</b></div>'}).join("")+'</div>':"")
     +'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waUrl("",txt))+'">Compartir el cierre por WhatsApp</a>'
     +'<h3 style="margin-top:18px">⏳ Te deben '+(totDebt?'<span class="pill bad">'+crc(totDebt)+'</span>':"")+'</h3>'
-    +(D.length?D.slice(0,30).map(function(x,i){return '<div class="li"><span><b>'+esc(x.cli||"Cliente")+'</b><br><span class="mute small">'+x.jobs.length+' cita'+(x.jobs.length>1?"s":"")+' · desde '+esc(niceDay(x.jobs[x.jobs.length-1].date))+'</span></span><span style="text-align:right"><b>'+crc(x.due)+'</b><br>'+(x.tel?'<a class="link small" target="_blank" rel="noopener" href="'+esc(waUrl(x.tel,cobroMsg(x)))+'">💬 Cobrar</a> · ':"")+'<button class="link small" data-dj="'+i+'">Abonar</button></span></div>'}).join(""):'<p class="mute small">Nadie te debe. 🙌</p>'),
-    function(){$("shC").querySelectorAll("[data-dj]").forEach(function(b){b.onclick=function(){var x=D[+b.dataset.dj];closeSheet();setTimeout(function(){paySheet(x.jobs[0])},250)}})})}
+    +(D.length?'<div class="dbL">'+debeHtml(D,30)+'</div>':debeHtml(D,30)),
+    function(){debeBind(D,function(){cierreSheet(d)})})}
 function renderDaySum(){var L=dayJobs(SEL).filter(active),E=EXP.filter(function(e){return e.date===SEL}),el=$("dsum");var c=cierreTxt(SEL);if(!L.length&&!E.length&&!c.P.length){el.innerHTML="";return}
   var por=L.filter(function(j){return j.st!=="Lista"}).reduce(function(a,j){return a+Math.max(0,(+j.total||0)-paidOf(j))},0)+c.due;
   el.innerHTML='<div class="card dsum"><h2>Cierre del día</h2>'+Object.keys(c.by).map(function(m){return '<div class="li"><span>'+(PIC[m]||"")+' '+esc(m||"Cobrado")+'</span><b>'+crc(c.by[m])+'</b></div>'}).join("")
@@ -1237,7 +1371,7 @@ function bindJob(){if($("jV"))$("jV").onchange=function(){J.vi=+this.value;$("jS
   if($("jRej"))$("jRej").onclick=function(){rejSheet(J.j)};
   Array.prototype.forEach.call(document.querySelectorAll("#shC [data-wa]"),function(a){var k=a.dataset.wa,j=J.j;a.href=waUrl(j.tel,msgFor(k,j));
     a.onclick=function(){if(k==="rev"&&!j.rv&&j._id){j.rv=1;db.doc("biz/"+BID+"/jobs/"+j._id).update({rv:1}).catch(function(){})}if(k==="conf")confJob(j)}})}
-function askRev(j){if(!B.rev||!j||!j.tel||j.rv)return;var id=j.id||j._id;
+function askRev(j){if(!B.rev||!j||!j.tel||j.rv)return;var id=j.id||j._id;if(JOBS.some(function(x){return x._id===id&&x.rv}))return;/* ya le mandó el recibo con el link de reseñas */
   sheet('<div style="text-align:center"><div style="font-size:44px">⭐</div><h2>¿Le pides la reseña a '+esc(first(j.cli))+'?</h2><p class="mute">Es el mejor momento: acaba de ver el resultado. Cada reseña te sube en Google Maps.</p></div><a class="btn wa" id="rvGo" target="_blank" rel="noopener" href="'+esc(waUrl(j.tel,msgFor("rev",j)))+'">Pedir reseña por WhatsApp</a><button class="btn alt" id="rvNo">Ahora no</button>',
     function(){$("rvGo").onclick=function(){if(id)db.doc("biz/"+BID+"/jobs/"+id).update({rv:1}).catch(function(){});setTimeout(closeSheet,400)};$("rvNo").onclick=function(){closeSheet()}})}
 function first(n){return String(n||"").trim().split(/\s+/)[0]||""}
@@ -1357,18 +1491,19 @@ function renderHero(){var t=ymd(new Date()),n=new Date(),nowM=n.getHours()*60+n.
      +'<div class="hfs">Buen momento para escribirle a clientes que hace rato no vienen.</div>'
      +'<div class="hfst"><span><b>'+tm1+'</b> mañana</span><span><b>'+wk+'</b> en los próximos 7 días</span></div>'
      +'<div class="hfa"><button type="button" class="hfp" id="hfNew">＋ Nueva cita</button><button type="button" class="hfg" id="hfCli">💬 Clientes</button><button type="button" class="hfg" id="hfLink">🔗 Mi link</button></div>'
-     +(due?'<button class="hnote" id="hNotes">📌 '+due+(due===1?" recordatorio pendiente":" recordatorios pendientes")+'</button>':'')+'</div>';
+     +(due?'<button class="hnote" id="hNotes">📌 '+due+(due===1?" recordatorio pendiente":" recordatorios pendientes")+'</button>':'')+debeNote()+'</div>';
     $("hfNew").onclick=function(){$("fab").click()};$("hfCli").onclick=function(){go("clientes")};$("hfLink").onclick=function(){share()};
     if($("hNotes"))$("hNotes").onclick=function(){go("clientes")};
+    if($("hDebe"))$("hDebe").onclick=debeSheet;
     return}
   var hb0=$("hb"),hw0=hb0&&hb0.style.width||"";/* la barra arranca donde estaba (no vuelve a crecer desde 0 en cada dibujo) */
   $("hero").innerHTML='<div class="hero fade"><div class="hg">'+DN[n.getDay()].replace(/^./,function(c){return c.toUpperCase()})+" "+n.getDate()+" de "+MN[n.getMonth()]+'</div><div class="hn">'+line+'</div><div class="hc">'+big+'</div>'+(sub?'<div class="hs">'+sub+'</div>':'')
    +(nx&&locOf(nx)?mapThumb(locOf(nx),true):'')
    +(T.length?'<div class="hbar"><i id="hb"'+(hw0?' style="width:'+hw0+'"':'')+'></i></div><div class="hs">'+done+' de '+T.length+' atendidas · '+crc(money)+'</div>':'')
-   +(due?'<button class="hnote" id="hNotes">📌 '+due+(due===1?" recordatorio pendiente":" recordatorios pendientes")+'</button>':'')
+   +(due?'<button class="hnote" id="hNotes">📌 '+due+(due===1?" recordatorio pendiente":" recordatorios pendientes")+'</button>':'')+debeNote()
    +((nx&&(locOf(nx)||(B.home&&nx.tel)))||ru?'<div class="hrow">'+(nx&&locOf(nx)?'<a target="_blank" rel="noopener" href="'+esc(gmaps(locOf(nx)))+'">📍 Cómo llegar</a>':'')+(B.home&&nx&&nx.tel?'<a target="_blank" rel="noopener" href="'+esc(waUrl(nx.tel,msgFor("go",nx)))+'">🚗 Voy en camino</a>':'')+(B.home&&nx&&nx.tel&&!locOf(nx)?'<a target="_blank" rel="noopener" href="'+esc(waUrl(nx.tel,msgFor("loc",nx)))+'">📍 Pedir ubicación</a>':'')+(ru?'<a target="_blank" rel="noopener" href="'+esc(ru)+'">🗺️ Ruta del día</a>':'')+(ru2&&nStops>=3?'<a target="_blank" rel="noopener" href="'+esc(ru2)+'">⚡ Ruta más corta</a>':'')+'</div>':'')+'</div>';
   var hb=$("hb");if(hb)requestAnimationFrame(function(){requestAnimationFrame(function(){hb.style.width=(T.length?done/T.length*100:0)+"%"})});
-  if($("hNotes"))$("hNotes").onclick=function(){go("clientes")}}
+  if($("hNotes"))$("hNotes").onclick=function(){go("clientes")};if($("hDebe"))$("hDebe").onclick=debeSheet}
 function shareDay(){var L=dayJobs(SEL).filter(active);if(!L.length){toast("No hay citas este día");return}
   var t="📅 "+B.name+" · "+niceDay(SEL)+"\n\n"+L.map(function(j){return "• "+fh(j.time)+" · "+j.cli+((j.items||[]).length?" · "+j.items.join(" + "):"")+(j.tel?" · "+j.tel:"")+(locOf(j)?"\n   📍 "+gmaps(locOf(j)):"")}).join("\n");
   if(navigator.share)navigator.share({text:t}).catch(function(){});else window.open("https://api.whatsapp.com/send?text="+encodeURIComponent(t),"_blank")}
@@ -2587,6 +2722,6 @@ function favSheet(){sheet('<div id="fvW"><h2>⭐ Mis atajos</h2><p class="mute s
 if($("favEd"))$("favEd").onclick=favSheet;
 if(typeof B!=="undefined"&&B)renderFavs();
 </script>
-<script src="temas.js?v=2"></script><script src="premium.js?v=3"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=1"></script>
+<script src="temas.js?v=2"></script><script src="premium.js?v=4"></script><script src="apariencia.js?v=4"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=2"></script>
 </body>
 </html>
