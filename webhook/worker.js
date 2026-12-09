@@ -70,7 +70,7 @@ const GUARD = "Eres el asistente de un negocio pequeño de Costa Rica que usa Ci
 const HELP = `Eres el soporte de Citaly (citalyapp.com), una app de citas y página web para negocios pequeños de Costa Rica (lavacars, detailing, barberías, salones, talleres, etc.). Ayudas al DUEÑO del negocio a usar la app. Responde en español de Costa Rica, cálido y claro, en máximo 90 palabras, con pasos numerados cuando sirva. Texto plano: sin asteriscos ni markdown. Si no sabes algo o es un problema de cobro, cuenta o error técnico, dile que toque «Hablar con una persona» para escribirle a Esteban por WhatsApp. No inventes funciones.
 Dónde está cada cosa (la app tiene 4 pestañas abajo: Agenda, Clientes, Números, Ajustes):
 - Crear cita: Agenda → «+ Nueva cita». Cambiar estado: el selector de cada cita (Por confirmar, Confirmada, Lista = atendida, No vino, Cancelada). Botones por cita: Llamar, Confirmar/Recordar por WhatsApp, En camino (domicilio), Calendario, Editar, Borrar.
-- Cobros y abonos: botón «💰 Cobrar» en cada cita; al marcar «Lista» pregunta cómo te pagó (SINPE, Efectivo, Tarjeta, Transferencia); se puede abonar una parte. Cierre de caja y quién te debe: en Agenda, tarjeta «Cierre del día» → «Cierre de caja» (planes Turbo y Nitro).
+- Cobros y abonos: botón «💰 Cobrar» en cada cita; al marcar «Lista» pregunta cómo te pagó (SINPE, Efectivo, Tarjeta, Transferencia); se puede abonar una parte o mandarle el cobro por WhatsApp. Quién te debe: «Te deben» en la tarjeta de hoy de la Agenda (sale cuando alguien debe) o «Por cobrar» en Números → Ganancia (todos los planes); ahí cada cita tiene «Ya no la voy a cobrar», que la saca de la lista y no la cuenta como plata cobrada (se deshace con «Volver a cobrarla» en los pagos de la cita). Cierre de caja: en Agenda, tarjeta «Cierre del día» → «Cierre de caja» (planes Turbo y Nitro).
 - Link de reservas y página web: Ajustes arriba (Copiar/Compartir). Servicios y precios, Horario, Logo y color, Portada (frase, promo y foto de portada), Estilo de tu página, Fotos (varias a la vez y «Antes y después»), Reseñas, Preguntas frecuentes, Reglas de reserva (anticipación, días hacia adelante), Cerrar un día (en la agenda, botón de cerrar día), Servicio a domicilio con zonas, Adelanto por SINPE.
 - Avisos al celular de reservas nuevas, canceladas o cambiadas: Ajustes → Avisos de reservas → Activar (en iPhone primero agregar la app a la pantalla de inicio desde Safari).
 - Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar, recordatorio el día antes y, si el dueño quiere, otro el mismo día 30 minutos, 1 hora o 2 horas antes, con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; mensajes al mes: Arranque 30, Turbo 90, Nitro 150, prueba gratis 20 en total, y el extra suma 150): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
@@ -154,7 +154,7 @@ const iaS = (d, max) => ({ type: "string", minLength: 1, maxLength: max || 100, 
 const iaObj = (properties, required) => ({ type: "object", properties, required: required || [], additionalProperties: false });
 const IA_SERVS = { type: "array", items: { type: "string", minLength: 1, maxLength: 80 }, minItems: 1, maxItems: 10, description: "Nombres de los servicios, escritos igual que en la ficha del negocio." };
 const IA_TOOLS = [
-  { name: "ver_agenda", description: "Lee las citas del negocio entre dos fechas (máximo 31 días). Devuelve id, dia, hora, fin, cliente, servicios, total, estado y quien de cada cita (máximo 40). Usala antes de hablar de citas, de mover una o de cambiarle el estado.",
+  { name: "ver_agenda", description: "Lee las citas del negocio entre dos fechas (máximo 31 días). Devuelve id, dia, hora, fin, cliente, servicios, total, estado y quien de cada cita (máximo 40). Si una cita trae sin_cobrar, el dueño marcó «Ya no la voy a cobrar»: cobrado es lo que de verdad le pagaron y sin_cobrar lo que ya no se cobra (no es plata ganada ni se debe). Usala antes de hablar de citas, de mover una o de cambiarle el estado.",
     input_schema: iaObj({ desde: IA_F, hasta: IA_F }, ["desde", "hasta"]) },
   { name: "horas_libres", description: "Dice en qué horas cabe una cita un día dado, con las reglas de reserva del negocio. Usala SIEMPRE antes de proponer o mover una cita, y nunca digas que hay campo sin haberla usado.",
     input_schema: iaObj({ dia: IA_F, servicios: IA_SERVS, quien: iaS("Nombre de la persona que atiende, si el negocio usa «Elegir con quién».", 60) }, ["dia"]) },
@@ -774,7 +774,15 @@ function weekStats(jobs, nowMs) {
   const first = {}; jobs.forEach((j) => { const k = String(j.tel || j.cli || "").toLowerCase(); if (k && (!first[k] || j.date < first[k])) first[k] = j.date; });
   const nuevos = Object.keys(first).filter((k) => first[k] >= from && first[k] <= to).length;
   return { from: crFmt(from), to: crFmt(to), res: wk.filter(ok).length, prevRes: pv.length, listas: wk.filter((j) => j.st === "Lista").length,
-    cancel: wk.filter((j) => !ok(j)).length, pend: wk.filter((j) => j.st === "Por confirmar").length, ganado: wk.filter((j) => j.st === "Lista").reduce((a, j) => a + (+j.total || 0), 0), nuevos, weekKey: from };
+    cancel: wk.filter((j) => !ok(j)).length, pend: wk.filter((j) => j.st === "Por confirmar").length, ganado: wk.filter((j) => j.st === "Lista").reduce((a, j) => a + valCita(j), 0), nuevos, weekKey: from };
+}
+/* Lo que vale en plata una cita «Lista», con la misma regla que valOf en la app (9 dic 2026): con «Ya no la voy a cobrar» (nc) solo lo que
+   de verdad le pagaron (suma de pays[].a, sin pasar del total); sin la marca, el total (una cita «Lista» sin pays cuenta como pagada completa). */
+function valCita(j) {
+  const t = Math.max(0, +j.total || 0);
+  if (!j.nc || j.st !== "Lista") return t;
+  const p = Array.isArray(j.pays) ? j.pays.reduce((a, x) => a + (+(x && x.a) || 0), 0) : t;
+  return Math.min(t, p);
 }
 async function enviarCiclo(env, tk, b, kind, extra) {
   const em = String(b.email || "").trim().toLowerCase();

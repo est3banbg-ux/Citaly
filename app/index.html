@@ -284,7 +284,7 @@ nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--
 .opl{display:grid;gap:8px;margin-top:12px}.opl button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .opl button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.opl .oi{font-size:22px;line-height:1;flex:none}.opl .om{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.opl .om span{font-size:13px;color:var(--mute)}.opl .ok{opacity:0;font-weight:800;color:var(--acc)}.opl button[aria-pressed=true] .ok{opacity:1}
 .job .jwho.no{color:var(--warn)}.zcat{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px}.zcat summary{font-weight:700;cursor:pointer}.zch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.zbulk{display:flex;gap:6px;align-items:center;margin-top:12px;flex-wrap:wrap}
-.toast.act{pointer-events:auto}.toast .ub{background:none;border:0;color:var(--acc2);font:800 14px Figtree,sans-serif;margin-left:8px;cursor:pointer;padding:4px}
+.toast.on.act{pointer-events:auto}.toast .ub{background:none;border:0;color:var(--acc2);font:800 14px Figtree,sans-serif;margin-left:8px;cursor:pointer;padding:4px}
 .cvBig{aspect-ratio:16/8;border-radius:16px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--mute)}.cvBig img{width:100%;height:100%;object-fit:cover}
 .cvL{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.cvL button{flex:none;width:84px;height:56px;border-radius:12px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--soft);cursor:pointer;font-size:12px;color:var(--mute);line-height:1.1}
 .cvL .cvU{line-height:1.2;font-weight:700}.cvL button img{width:100%;height:100%;object-fit:cover;display:block}.cvL button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
@@ -438,7 +438,8 @@ html.thx *,html.thx *:before,html.thx *:after{transition:background-color .4s,bo
 <!-- Meta Pixel -->
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','1670659898178288');fbq('track','PageView');
+/* autoConfig apagado (como en /r/): sin eso Meta manda solos los clics en botones, y los enlaces de WhatsApp de la app llevan teléfono, nombre y montos del cliente */
+fbq('set','autoConfig',false,'1670659898178288');fbq('init','1670659898178288');fbq('track','PageView');
 </script>
 <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1670659898178288&ev=PageView&noscript=1"/></noscript>
 <!-- End Meta Pixel -->
@@ -714,11 +715,13 @@ function waUrl(t,msg){var mob=/Android|iPhone|iPad|iPod/i.test(navigator.userAge
 function niceDay(s){var t=ymd(new Date());return (s===t?"Hoy, ":s===addD(t,1)?"Mañana, ":s===addD(t,-1)?"Ayer, ":"")+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return (h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":"")||"0 min"}
 function slugify(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40).replace(/-+$/,"")}
-function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on")},2400)}
+/* textContent borra el botón del aviso anterior («Deshacer», «🧾 Enviar recibo») y se quita act: si no, ese aviso quedaba invisible pero
+   tocable encima del saludo y la lupa (revisión del 9 dic). La hoja de estilo además solo deja tocar el aviso mientras se ve (.on.act). */
+function toast(t){var e=$("toast");e.textContent=t;e.classList.remove("act");e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on","act")},2400)}
 function show(id){Array.prototype.forEach.call(document.querySelectorAll(".screen"),function(s){s.classList.toggle("on",s.id===id)});window.scrollTo(0,0)}
 function link(){return C.site+"/"+(B&&B.slug||"")+"/reservar"}
 function webLink(){return C.site+"/"+(B&&B.slug||"")}
-var ERR={"citaly/sin-agenda":"Sin conexión: no pudimos revisar la agenda. Revisá tu internet e intentá de nuevo.","auth/account-exists-with-different-credential":"Ese correo ya tiene cuenta con otra forma de entrar (por ejemplo Google o contraseña). Entra con esa.","auth/popup-closed-by-user":"","auth/cancelled-popup-request":"","auth/user-cancelled":"","auth/operation-not-allowed":"Esta forma de entrar todavía no está activada. Usa Google o tu correo.","auth/invalid-action-code":"Ese link ya se usó o venció. Pide uno nuevo.","auth/missing-or-invalid-nonce":"Intenta otra vez.","auth/invalid-email":"Ese correo no es válido.","auth/user-not-found":"No hay una cuenta con ese correo.","auth/wrong-password":"La contraseña no es correcta.","auth/invalid-credential":"El correo o la contraseña no son correctos.","auth/email-already-in-use":"Ya existe una cuenta con ese correo. Tocá «Iniciar sesión».","auth/weak-password":"La contraseña necesita al menos 6 caracteres.","auth/too-many-requests":"Demasiados intentos. Espera un momento.","auth/popup-closed-by-user":"","auth/cancelled-popup-request":"","auth/network-request-failed":"Sin conexión. Revisa tu internet.","auth/unauthorized-domain":"Este sitio todavía no está autorizado en Firebase.","permission-denied":"No tienes permiso para hacer eso.","unavailable":"Sin conexión. Revisa tu internet."};
+var ERR={"citaly/sin-agenda":"Sin conexión: no pudimos revisar la agenda. Revisá tu internet e intentá de nuevo.","citaly/cita-borrada":"Esta cita ya no existe: la borraron desde otro teléfono.","auth/account-exists-with-different-credential":"Ese correo ya tiene cuenta con otra forma de entrar (por ejemplo Google o contraseña). Entra con esa.","auth/popup-closed-by-user":"","auth/cancelled-popup-request":"","auth/user-cancelled":"","auth/operation-not-allowed":"Esta forma de entrar todavía no está activada. Usa Google o tu correo.","auth/invalid-action-code":"Ese link ya se usó o venció. Pide uno nuevo.","auth/missing-or-invalid-nonce":"Intenta otra vez.","auth/invalid-email":"Ese correo no es válido.","auth/user-not-found":"No hay una cuenta con ese correo.","auth/wrong-password":"La contraseña no es correcta.","auth/invalid-credential":"El correo o la contraseña no son correctos.","auth/email-already-in-use":"Ya existe una cuenta con ese correo. Tocá «Iniciar sesión».","auth/weak-password":"La contraseña necesita al menos 6 caracteres.","auth/too-many-requests":"Demasiados intentos. Espera un momento.","auth/popup-closed-by-user":"","auth/cancelled-popup-request":"","auth/network-request-failed":"Sin conexión. Revisa tu internet.","auth/unauthorized-domain":"Este sitio todavía no está autorizado en Firebase.","permission-denied":"No tienes permiso para hacer eso.","unavailable":"Sin conexión. Revisa tu internet."};
 function errEs(e){var c=e&&e.code||"";return ERR[c]!=null?ERR[c]:"Algo salió mal. Intenta otra vez."}
 
 /* ---------- FIREBASE ---------- */
@@ -1015,7 +1018,7 @@ function renderAg(){iaCard();renderHero();renderMonthGrid();renderDaySum();rende
   if(!L.length){$("dayList").innerHTML='<div class="empty fade"><div>'+(hrs&&hrs.on?"☀️":"😴")+'</div>'+(hrs&&hrs.on?"No hay citas este día.<br>Toca <b>+ Nueva cita</b> o comparte tu link.":"Este día está cerrado según tu horario.")+'</div>';return}
   var inc=L.filter(active).reduce(function(a,j){return a+paidOf(j)},0),exp=L.filter(active).reduce(function(a,j){return a+valOf(j)},0);
   $("dayList").innerHTML=L.map(function(j){var end=hm(tm(j.time)+(+j.dur||60)),act=active(j),o=['Por confirmar','Confirmada','Lista','No vino','Cancelada'].filter(function(x){return x!=="Por confirmar"||j.st==="Por confirmar"});
-    return '<div class="jc fade st-'+esc(j.st)+'"><div class="job st-'+esc(j.st)+'" data-id="'+esc(j._id)+'"><div class="t">'+fh(j.time)+'<small>'+fh(end)+'</small></div><div class="m"><b>'+esc(j.cli||"Sin nombre")+'</b><span>'+esc((j.items||[]).join(" + ")||"—")+'</span>'+(j.zone||locOf(j)?'<span>📍 '+esc(j.zone||j.addr||"Ubicación guardada")+'</span>':"")+(prosOn().length&&active(j)&&j.st!=="Lista"&&wkOf(j)<0?'<span class="jwho no">👤 Sin asignar'+(j.who?" (antes: "+esc(String(j.who).slice(0,40))+")":"")+'</span>':j.who?'<span class="jwho">👤 '+esc(String(j.who).slice(0,40))+'</span>':"")+(j.note?'<span>📝 '+esc(j.note)+'</span>':"")+waMarkS(j)+'</div><div class="r">'+crc(j.total)+pill(j.st)+'</div></div>'
+    return '<div class="jc fade st-'+esc(j.st)+'"><div class="job st-'+esc(j.st)+'" data-id="'+esc(j._id)+'"><div class="t">'+fh(j.time)+'<small>'+fh(end)+'</small></div><div class="m"><b>'+esc(j.cli||"Sin nombre")+'</b><span>'+esc((j.items||[]).join(" + ")||"—")+'</span>'+(j.zone||locOf(j)?'<span>📍 '+esc(j.zone||j.addr||"Ubicación guardada")+'</span>':"")+(prosOn().length&&active(j)&&j.st!=="Lista"&&wkOf(j)<0?'<span class="jwho no">👤 Sin asignar'+(j.who?" (antes: "+esc(String(j.who).slice(0,40))+")":"")+'</span>':j.who?'<span class="jwho">👤 '+esc(String(j.who).slice(0,40))+'</span>':"")+(j.note?'<span>📝 '+esc(j.note)+'</span>':"")+(ncPor(j)?'<span class="jnc">Sin cobrar · marcada por '+esc(ncPor(j))+'</span>':"")+waMarkS(j)+'</div><div class="r">'+crc(j.total)+pill(j.st)+'</div></div>'
      +(act&&j.st!=="Lista"&&locOf(j)?mapThumb(locOf(j),true):"")
      +'<div class="ja">'+(j.tel?'<a class="btn sm alt" href="tel:'+esc(telN(j.tel))+'">📞 Llamar</a>'+(j.st!=="Lista"?'<a class="btn sm wa" target="_blank" rel="noopener"'+(j.st==="Por confirmar"?' data-cf="'+esc(j._id)+'"':"")+' href="'+esc(waUrl(j.tel,msgFor(j.st==="Por confirmar"?"conf":"rec",j)))+'">💬 '+(j.st==="Por confirmar"?"Confirmar":"Recordar")+'</a>':""):"")
      +(rejOk(j)?'<button class="btn sm alt rej" data-rj="'+esc(j._id)+'">✕ Rechazar</button>':"")
@@ -1072,7 +1075,12 @@ function valOf(j){var t=Math.max(0,+j.total||0);return ncOf(j)?Math.min(t,paidOf
 function payDay(p,j){return p.at?ymd(new Date(p.at)):j.date}
 function dayPays(d){var out=[];JOBS.forEach(function(j){if(!active(j)&&!Array.isArray(j.pays))return;paysOf(j).forEach(function(p){if(payDay(p,j)===d)out.push({m:p.m||"",a:+p.a||0,j:j})})});return out}
 function debts(){var m={};JOBS.forEach(function(j){var d=dueOf(j);if(!d)return;var k=telN(j.tel||"")||j.cli;m[k]=m[k]||{cli:j.cli,tel:j.tel,due:0,jobs:[]};m[k].due+=d;m[k].jobs.push(j)});return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.due-a.due})}
-function savePays(j,pays,st){var u={pays:pays};if(st)u.st=st;j.pays=pays;if(st)j.st=st;return db.doc("biz/"+BID+"/jobs/"+j._id).set(u,{merge:true})}
+/* update (no set con merge): si la cita se borró desde otro teléfono no se vuelve a crear con solo los pagos (9 dic) */
+function savePays(j,pays,st){var u={pays:pays};if(st)u.st=st;j.pays=pays;if(st)j.st=st;return db.doc("biz/"+BID+"/jobs/"+(j._id||j.id)).update(u).catch(jobGone)}
+/* error de update en una cita que ya no existe → aviso amable (ERR["citaly/cita-borrada"]) */
+function jobGone(e){return Promise.reject(e&&e.code==="not-found"?{code:"citaly/cita-borrada"}:e)}
+/* pagos que otro teléfono ya anotó en la cita (JOBS = como está AHORA en Firestore): null si no tiene ninguno */
+function paysNow(j){var o=jNow(j._id||j.id);return o&&Array.isArray(o.pays)&&o.pays.length?o.pays.slice():null}
 /* ---------- Cobros, paso 1 (9 dic 2026): cobro por WhatsApp, recibo, «Te deben» y cierre por persona ----------
    - biz.sinpe = {tel, name}: el SINPE que sale en los mensajes de cobro. PRIVADO: pubOf() no lo publica (ni el admin). Se pide una
      sola vez, opcional, en la hoja de cobro y en «Te deben» (sinpeBox). Sin guardar nada se usa el del adelanto (biz.dep). Solo en
@@ -1128,7 +1136,7 @@ function paySheet(j,justDone,back){var P=Array.isArray(j.pays)?j.pays.slice():(j
       +'<div class="card dsum" style="box-shadow:none"><div class="li"><span>Total</span><b>'+crc(tot)+'</b></div><div class="li"><span>Pagado</span><b style="color:var(--ok)">'+crc(paid)+'</b></div><div class="li"><span><b>'+(nc?"Ya no la vas a cobrar":due?"Le falta pagar":"¡Pagado completo!")+'</b></span><b style="color:'+(nc?"var(--mute)":due?"var(--bad)":"var(--ok)")+'">'+crc(due)+'</b></div></div>'
       +(P.length?P.map(function(p,i){return '<div class="li"><span>'+(PIC[p.m||""]||"")+' '+esc(p.m||"Pago")+(p.at?' <span class="mute small">'+esc(niceDay(ymd(new Date(p.at))))+'</span>':"")+'</span><span><b>'+crc(p.a)+'</b> <button class="ib" data-rp="'+i+'" aria-label="Quitar pago">✕</button></span></div>'}).join(""):"")
       /* «Ya no la voy a cobrar»: sin formulario de pago; se deshace aquí mismo */
-      +(nc?'<p class="mute small ncT">Marcaste que ya no la vas a cobrar: no sale en «Te deben» ni cuenta como plata cobrada.</p><div class="pyx"><button class="btn alt" id="pyNcU">Volver a cobrarla</button><button class="btn ghost" id="pyOk">Listo</button></div>'
+      +(nc?'<p class="mute small ncT">'+(ncPor(j)?'Marcada por <b>'+esc(ncPor(j))+'</b> como «Ya no la voy a cobrar»':'Marcaste que ya no la vas a cobrar')+': no sale en «Te deben» ni cuenta como plata cobrada.</p><div class="pyx"><button class="btn alt" id="pyNcU">Volver a cobrarla</button><button class="btn ghost" id="pyOk">Listo</button></div>'
       :due?'<label>¿Cuánto te pagó?</label><input id="pyA" type="number" inputmode="numeric" min="0" step="500" value="'+due+'"><label>¿Cómo?</label><div class="chips" id="pyM">'+PMET.map(function(m){return '<button class="chip" data-m="'+m+'" aria-pressed="'+(m===met)+'">'+PIC[m]+' '+m+'</button>'}).join("")+'</div><button class="btn" id="pyG" style="margin-top:12px">Registrar pago</button>'
         +(justDone&&!P.length&&!Array.isArray(j.pays)?'<button class="btn ghost" id="pyD" style="margin-top:8px">Quedó debiendo todo</button>':"")
         /* cobro por WhatsApp: el botón ES el enlace. Sin teléfono, se copia el mensaje */
@@ -1140,15 +1148,20 @@ function paySheet(j,justDone,back){var P=Array.isArray(j.pays)?j.pays.slice():(j
         +'<button class="btn'+(tot>0?" ghost":"")+'" id="pyOk" style="margin-top:'+(tot>0?8:12)+'px">Listo</button>')
       +'<p class="err" id="pyE"></p>',function(){
       if($("pyM"))$("pyM").onclick=function(e){var b=e.target.closest("[data-m]");if(!b)return;met=b.dataset.m;Array.prototype.forEach.call($("pyM").children,function(x){x.setAttribute("aria-pressed",x===b)})};
-      $("shC").querySelectorAll("[data-rp]").forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rp,1);savePays(j,P).then(draw)}});
+      $("shC").querySelectorAll("[data-rp]").forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rp,1);savePays(j,P).then(draw,function(e){$("pyE").textContent=errEs(e)})}});
       if($("pyG"))$("pyG").onclick=function(){var bt=this;if(bt.disabled)return;var a=Math.round(+$("pyA").value||0);if(a<=0){$("pyE").textContent="Escribe cuánto te pagó.";return}bt.disabled=true;
         P=P.filter(function(p){return !p.leg});P.push({m:met,a:a,at:Date.now()});if(met!==B.lastPay){B.lastPay=met;db.doc("biz/"+BID).set({lastPay:met},{merge:true}).catch(function(){})}
         savePays(j,P).then(function(){var d=Math.max(0,(+j.total||0)-P.reduce(function(x,p){return x+(+p.a||0)},0));if(d){toast("Abono guardado ✓ falta "+crc(d));draw();return}
           /* pagada completa: la hoja se cierra sola (como antes del 9 dic) y el aviso trae «🧾 Enviar recibo» unos 6 s */
           fin();pagoToast(j,back)},function(e){bt.disabled=false;$("pyE").textContent=errEs(e)})};
-      if($("pyD"))$("pyD").onclick=function(){savePays(j,[]).then(function(){closeSheet();toast("Anotado: te debe "+crc(j.total))})};
+      /* «Quedó debiendo todo» y «Mandarle el cobro» escriben pays: [] SOLO si la cita no tiene pagos AHORA (paysNow): si otro teléfono ya
+         anotó uno, no se pisa; la hoja toma esos pagos y se vuelve a dibujar (revisión del 9 dic, el mismo resguardo de ncSet). */
+      function yaPago(X){j.pays=X;P=X.slice();draw()}
+      if($("pyD"))$("pyD").onclick=function(){var bt=this,X=paysNow(j);if(bt.disabled)return;if(X){yaPago(X);toast("Ya tenía un pago anotado desde otro teléfono");return}
+        bt.disabled=true;savePays(j,[]).then(function(){closeSheet();toast("Anotado: te debe "+crc(j.total))},function(e){bt.disabled=false;$("pyE").textContent=errEs(e)})};
       /* mandar el cobro = queda anotado que le debe (una cita «Lista» sin pagos anotados cuenta como pagada) */
-      function debe(){if(Array.isArray(j.pays)||j.st!=="Lista")return;savePays(j,P.slice()).then(function(){setTimeout(function(){if($("pyW")||$("pyCp"))draw()},300)},function(){})}
+      function debe(){if(Array.isArray(j.pays)||j.st!=="Lista")return;var X=paysNow(j);if(X){setTimeout(function(){if($("pyW")||$("pyCp"))yaPago(X)},300);return}
+        savePays(j,[]).then(function(){setTimeout(function(){if($("pyW")||$("pyCp"))draw()},300)},function(e){toast(errEs(e))})}
       if($("pyW"))$("pyW").onclick=debe;
       if($("pyCp"))$("pyCp").onclick=function(){cpTxt(cobroMsg(dd),"Mensaje copiado ✓ pégalo en WhatsApp");debe()};
       if($("pyRW"))$("pyRW").onclick=function(){rcbRv(j)};
@@ -1173,7 +1186,7 @@ function pagoToast(j,back){var e=$("toast"),id=String(j._id||j.id||"");if(!(+j.t
   toast.t=setTimeout(function(){e.classList.remove("on","act")},6000)}
 /* «Ya no la voy a cobrar»: hoja de la app (sin confirm()) que deja claro que no cuenta como plata cobrada. volver = a dónde regresar
    (Cancelar y después de guardar): «Te deben», el cierre o la hoja de pagos de la cita. */
-function ncSheet(j,volver){var pg=paidOf(j),f=Math.max(0,(+j.total||0)-pg),bk=function(){if(volver)volver();else closeSheet()};
+function ncSheet(j,volver){var pg=ncPagado(j),f=Math.max(0,(+j.total||0)-pg),bk=function(){if(volver)volver();else closeSheet()};
   sheet('<h2>¿Ya no la vas a cobrar?</h2><p class="mute small" style="margin-top:-4px">'+esc(j.cli||"Cliente")+' · '+esc(niceDay(j.date))+((j.items||[]).length?' · '+esc(j.items.join(" + ")):"")+'</p>'
     +'<div class="card dsum" style="box-shadow:none"><div class="li"><span>Total</span><b>'+crc(j.total)+'</b></div>'+(pg?'<div class="li"><span>Ya te pagó</span><b>'+crc(pg)+'</b></div>':"")+'<div class="li"><span><b>Ya no la vas a cobrar</b></span><b>'+crc(f)+'</b></div></div>'
     +'<p class="small">Esos '+crc(f)+' salen de «Te deben» y <b>no cuentan como plata cobrada</b> en el cierre ni en tus números.'+(pg?" Lo que ya te pagó ("+crc(pg)+") sí sigue contando.":"")+'</p>'
@@ -1181,12 +1194,21 @@ function ncSheet(j,volver){var pg=paidOf(j),f=Math.max(0,(+j.total||0)-pg),bk=fu
     +'<div class="pyx"><button class="btn" id="ncOk">Sí, ya no la voy a cobrar</button><button class="btn alt" id="ncNo">Cancelar</button></div><p class="err" id="ncE"></p>',
     function(){$("ncNo").onclick=bk;
       $("ncOk").onclick=function(){var bt=this;if(bt.disabled)return;bt.disabled=true;ncSet(j,1).then(function(){toast("Listo: ya no sale en «Te deben»");bk()},function(e){bt.disabled=false;$("ncE").textContent=errEs(e)})}})}
+/* Lo que ya pagó la cita, con la MISMA regla que ncSet: los pagos de JOBS (como está ahora en Firestore) o, si no, los de la copia de la
+   hoja; sin arreglo pays en ninguna de las dos es ₡0, porque al marcarla se anota pays: []. paidOf no sirve aquí: una cita «Lista» sin
+   pays cuenta como pagada completa, y la copia de «¿Cómo te pagó?» (recién marcada «Lista») no trae pays (revisión del 9 dic). */
+function ncPagado(j){var o=jNow(j._id||j.id),A=o&&Array.isArray(o.pays)?o.pays:Array.isArray(j.pays)?j.pays:[];return A.reduce(function(a,p){return a+(+p.a||0)},0)}
+/* Quién marcó «Ya no la voy a cobrar» (ncBy): el correo de quien es del equipo (o su nombre, si no hay correo); «dueño» si fue el dueño.
+   «Marcada por X» sale solo cuando no fue el dueño (ncPor). Todavía no se le quita el botón al equipo: eso lo decide Esteban. */
+function ncQuien(){if(ROL!=="equipo")return "dueño";var e=U&&U.email?String(U.email).trim().toLowerCase():String(U&&U.displayName||"").trim();return (e||"alguien del equipo").slice(0,80)}
+function ncPor(j){return ncOf(j)&&j.ncBy&&j.ncBy!=="dueño"?String(j.ncBy).slice(0,80):""}
 /* Guarda la marca con update (no crea una cita borrada) y la copia en la cita de la hoja y en JOBS. Una cita «Lista» sin pagos anotados
-   cuenta como pagada completa: si se marca, se anota pays: [] para que lo que no se cobró tampoco cuente como cobrado. */
-function ncSet(j,on){var id=j._id||j.id,o=JOBS.find(function(x){return x._id===id}),u=on?{nc:1,ncAt:Date.now()}:{nc:0,ncAt:Date.now()};
+   cuenta como pagada completa: si se marca, se anota pays: [] para que lo que no se cobró tampoco cuente como cobrado.
+   «Volver a cobrarla» borra ncBy (en Firestore y en las copias: el borrado no se copia como dato). */
+function ncSet(j,on){var id=j._id||j.id,o=JOBS.find(function(x){return x._id===id}),u=on?{nc:1,ncAt:Date.now(),ncBy:ncQuien()}:{nc:0,ncAt:Date.now(),ncBy:firebase.firestore.FieldValue.delete()};
   /* pays: [] solo si NI la copia de la hoja NI la de JOBS (la que llega de Firestore) tienen pagos: nunca se pisa un pago anotado */
   if(on&&!Array.isArray(j.pays)&&!(o&&Array.isArray(o.pays)))u.pays=[];
-  return db.doc("biz/"+BID+"/jobs/"+id).update(u).then(function(){[j,JOBS.find(function(x){return x._id===id})].forEach(function(x){if(x)Object.assign(x,u)})})}
+  return db.doc("biz/"+BID+"/jobs/"+id).update(u).catch(jobGone).then(function(){[j,JOBS.find(function(x){return x._id===id})].forEach(function(x){if(!x)return;Object.keys(u).forEach(function(k){if(k==="ncBy"&&!on)delete x.ncBy;else x[k]=u[k]})})})}
 /* ---------- Recibo ---------- */
 function payNm(m){return m==="SINPE"?"SINPE Móvil":String(m||"")}
 /* «Pagado con SINPE Móvil / en efectivo / con tarjeta / por transferencia» */
@@ -1218,7 +1240,7 @@ function reciboVista(j){var R=reciboDe(j,true),W=B.web||{},p=W.pal&&typeof W.pal
     tot:crc(R.tot),pagos:R.pagos.map(function(x){return [x.m||"Pagado",crc(x.a)]}),ok:R.ok,gracias:"¡Gracias por tu confianza!",
     contacto:[w?"WhatsApp "+(telN(w).length===8?telF(w):"+"+w):"",B.home?"":String(B.addr||"").trim()].filter(Boolean).join(" · "),pie:"Hecho con Citaly"}}
 var RCB_JS=null;
-function reciboJs(){if(window.RECIBO)return Promise.resolve(window.RECIBO);if(!RCB_JS)RCB_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="recibo.js?v=1";x.onload=function(){if(window.RECIBO)ok(window.RECIBO);else ko()};x.onerror=function(){x.remove();RCB_JS=null;ko()};document.body.appendChild(x)});return RCB_JS}
+function reciboJs(){if(window.RECIBO)return Promise.resolve(window.RECIBO);if(!RCB_JS)RCB_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="recibo.js?v=2";x.onload=function(){if(window.RECIBO)ok(window.RECIBO);else{x.remove();RCB_JS=null;ko()}};x.onerror=function(){x.remove();RCB_JS=null;ko()};document.body.appendChild(x)});return RCB_JS}
 /* La imagen se dibuja al abrir esta hoja (no antes) y el botón la comparte YA lista: iPhone solo deja compartir justo después del toque */
 function reciboSheet(j,volver,done){var file=null,url="",nm="recibo-"+(B.slug||"citaly")+"-"+j.date+".png",tk={};reciboSheet.tk=tk;
   if(reciboSheet.url){try{URL.revokeObjectURL(reciboSheet.url)}catch(e){}reciboSheet.url=""}
@@ -1234,7 +1256,8 @@ function reciboSheet(j,volver,done){var file=null,url="",nm="recibo-"+(B.slug||"
     if($("rcC"))$("rcC").onclick=function(){cpTxt(reciboTxt(j),"Recibo copiado ✓");rcbRv(j)};
     $("rcB").onclick=function(){if(volver)volver();else if(done)done();else closeSheet()};
     $("rcS").onclick=function(){if(!file)return;var f=new File([file],nm,{type:"image/png"});
-      if(puede(f))navigator.share({files:[f],title:"Recibo · "+(B.name||"")}).then(function(){rcbRv(j)},function(e){if(!e||e.name!=="AbortError")baja()});else baja()}});
+      /* la imagen no lleva el link de reseñas: compartirla NO marca rv (solo el recibo en texto con B.rev; revisión del 9 dic) */
+      if(puede(f))navigator.share({files:[f],title:"Recibo · "+(B.name||"")}).catch(function(e){if(!e||e.name!=="AbortError")baja()});else baja()}});
   reciboJs().then(function(X){return X.blob(reciboVista(j))}).then(function(b){if(reciboSheet.tk!==tk||!$("rcV"))return;file=b;url=reciboSheet.url=URL.createObjectURL(b);
       var v=$("rcV");v.removeAttribute("aria-busy");v.innerHTML='<img id="rcI" src="'+url+'" alt="Recibo de '+esc(j.cli||"tu cliente")+'">';
       var s=$("rcS");s.disabled=false;s.textContent=puede(new File([b],nm,{type:"image/png"}))?"🖼️ Compartir imagen":"🖼️ Descargar imagen"},
@@ -1379,6 +1402,7 @@ function openJob(j,pre){pre=pre||{};var nw=!j;j=j||{cli:pre.cli||"",tel:pre.tel|
   sheet('<div class="between"><h2 style="margin:0">'+(nw?"Nueva cita":"Cita")+'</h2>'+(nw?"":pill(j.st))+'</div>'
    +(j.chg==="movida"&&j.st==="Por confirmar"?'<div class="warnbox">🔁 El cliente cambió la cita a esta hora desde su link. Confírmale por WhatsApp.</div>':j.chg==="cancelada"&&j.st==="Cancelada"?'<div class="warnbox">❌ El cliente canceló esta cita desde su link. La hora ya quedó libre.</div>':j.web&&j.st==="Por confirmar"?'<div class="warnbox">🌐 Reservó desde tu link. Confírmale por WhatsApp.</div>':"")
    +(qa?'<div class="qa">'+qa+'</div>':"")
+   +(!nw&&ncPor(j)?'<p class="mute small jnc">Sin cobrar · marcada por '+esc(ncPor(j))+'</p>':"")
    +(!nw&&waMarks(j).length?'<div class="wam" id="jWa">'+waMarks(j).map(function(m){return '<span class="'+(m[0]?"wok":"wbad")+'">'+esc(m[1])+'</span>'}).join("")+'</div>':"")
    +(!nw&&locOf(j)?mapThumb(locOf(j)):"")
    +(!nw&&(j.zone||j.addr)?'<p class="small" style="margin:6px 0 0">'+(j.zone?'🗺️ <b>'+esc(j.zone)+'</b> ':'')+(j.addr?'· '+esc(j.addr):'')+'</p>':"")
@@ -1619,7 +1643,7 @@ function openCli(c){var js=c.jobs.slice().sort(function(a,b){return (b.date+b.ti
    +'<div class="qa" style="margin:0 0 12px">'+(c.tel?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waUrl(c.tel,msgFor(c.rdue!=null?"fijo":c.od?"back":"hi",c)))+'">'+(c.od||c.rdue!=null?"💬 Escribirle":"💬 WhatsApp")+'</a><a class="btn sm ghost" href="tel:'+esc(telN(c.tel))+'">📞 Llamar</a>':"")+'<button class="btn sm alt" id="cNew">📅 Nueva cita</button><button class="btn sm alt" id="cEd">'+(c.d?"✏️ Editar":"🔁 Hacer cliente fijo")+'</button><button class="btn sm alt" id="cNote">📌 Nota</button>'+(refOn()&&refCode(c)?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waUrl(c.tel,refMsg(c)))+'">🎁 Invitar amigos</a>':"")+'</div>'
    +(c.ubic?mapThumb(c.ubic,true):"")
    +(N.length?'<h3 style="margin-top:12px">Notas</h3>'+N.map(noteRow).join(""):"")
-   +'<h3 style="margin-top:12px">Historial</h3>'+(js.length?"":'<p class="mute small">Todavía no tiene citas.</p>')+js.map(function(j){return '<div class="li"><span>'+pd(j.date).getDate()+" "+MN[pd(j.date).getMonth()].slice(0,3)+" "+pd(j.date).getFullYear()+'<br><span class="mute small">'+esc((j.items||[]).join(" + ")||"—")+'</span></span><span style="text-align:right">'+crc(j.total)+'<br>'+pill(j.st)+'</span></div>'}).join(""),
+   +'<h3 style="margin-top:12px">Historial</h3>'+(js.length?"":'<p class="mute small">Todavía no tiene citas.</p>')+js.map(function(j){return '<div class="li"><span>'+pd(j.date).getDate()+" "+MN[pd(j.date).getMonth()].slice(0,3)+" "+pd(j.date).getFullYear()+'<br><span class="mute small">'+esc((j.items||[]).join(" + ")||"—")+'</span></span><span style="text-align:right">'+(ncOf(j)?crc(valOf(j))+'<br><span class="mute small">Sin cobrar '+crc(ncAmt(j))+'</span>':crc(j.total))+'<br>'+pill(j.st)+'</span></div>'}).join(""),
    function(){$("cNew").onclick=function(){closeSheet();setTimeout(function(){openJob(null,preOf(c))},50)};
      $("cEd").onclick=function(){closeSheet();setTimeout(function(){cliForm(c.d,c.d?null:{cli:c.cli,tel:c.tel,ubic:c.ubic,cada:30})},50)};
      $("cNote").onclick=function(){closeSheet();setTimeout(function(){openNote(null,{cli:c.cli,tel:c.tel})},50)};if($("cNoRe"))$("cNoRe").onclick=function(){var dj=c.due&&c.due.job;if(!dj||!dj._id)return;db.doc("biz/"+BID+"/jobs/"+dj._id).update({rn:1}).then(function(){closeSheet();toast("Listo, no le vamos a recordar esta vez")},function(e){toast(errEs(e))})};bindNoteRows($("shC"))})}
@@ -2188,7 +2212,7 @@ var IA_JS=null,IA_MAL=false;
 function iaViejo(){try{return sessionStorage.getItem("citaly_ia_viejo")==="1"}catch(e){return false}}
 function iaMano(){return !!C.iaUrl&&!IA_MAL&&!iaViejo()&&iaPref().modo!=="busca"}
 function iaLoad(){if(window.IA)return Promise.resolve(window.IA);if(IA_JS)return IA_JS;
-  IA_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="ia.js?v=3";x.onload=function(){if(window.IA)ok(window.IA);else ko()};x.onerror=function(){x.remove();ko()};document.body.appendChild(x)});
+  IA_JS=new Promise(function(ok,ko){var x=document.createElement("script");x.src="ia.js?v=4";x.onload=function(){if(window.IA)ok(window.IA);else ko()};x.onerror=function(){x.remove();ko()};document.body.appendChild(x)});
   IA_JS.catch(function(){IA_JS=null;IA_MAL=true;renderSoon()});return IA_JS}
 function iaOpen(q){if(!C.iaUrl||iaViejo()){iaSheet();return}iaLoad().then(function(I){I.open(q)},function(){iaSheet()})}
 function iaAjuste(){if(!C.iaUrl){iaSheet();return}iaLoad().then(function(I){I.ajuste()},function(){iaSheet()})}

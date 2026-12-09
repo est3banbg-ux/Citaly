@@ -199,7 +199,7 @@ with Banco() as b:
     for w in b.escrituras(p, "biz/U1/jobs/"):
         if w[2]:
             claves |= set(w[2].keys())
-    b.ok("Las citas no reciben wa* (y lo único nuevo es nc/ncAt)", not [k for k in claves if re.match(r"^wa[A-Z]", k)] and not (claves - set(json.loads(json.dumps(d["biz/U1/jobs/K1"])).keys()) - {"pays", "upd", "id", "st", "nc", "ncAt", "doneAt", "rv"}
+    b.ok("Las citas no reciben wa* (y lo único nuevo es nc/ncAt/ncBy)", not [k for k in claves if re.match(r"^wa[A-Z]", k)] and not (claves - set(json.loads(json.dumps(d["biz/U1/jobs/K1"])).keys()) - {"pays", "upd", "id", "st", "nc", "ncAt", "ncBy", "doneAt", "rv"}
          # lo que «Guardar cambios» de la cita escribe desde siempre
          - {"addr", "how", "note", "ubic", "veh", "web", "zone"}), sorted(claves))
     b.ok("Sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
