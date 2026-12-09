@@ -50,7 +50,8 @@ function up(s){s=String(s||"");return s.charAt(0).toUpperCase()+s.slice(1)}
 
 /* ---------- números y fechas a prueba de datos viejos ---------- */
 function n0(x){x=+x;return isFinite(x)?x:0}
-function tot(j){return Math.max(0,n0(j&&j.total))}
+/* lo que vale la cita en plata: el total; si el dueño marcó «Ya no la voy a cobrar», solo lo que le pagaron (valOf de index.html) */
+function tot(j){return Math.max(0,n0(j&&(typeof valOf==="function"?valOf(j):j.total)))}
 function dur(j){var d=n0(j&&j.dur);return d>0?Math.min(d,1440):60}
 function okD(s){return typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)}
 function okT(s){return typeof s==="string"&&/^\d{1,2}:\d{2}$/.test(s)}
@@ -384,7 +385,7 @@ function rGan(c){function K(){return Array.prototype.slice.call(arguments)}var M
   var D=debts(),dn=0,dv=0;D.forEach(function(x){dn+=x.jobs.length;dv+=x.due});var disc=0,base=0,by=Object.create(null),pt=0;done.forEach(function(j){disc+=Math.max(0,n0(j.disc));base+=tot(j)+Math.max(0,n0(j.disc))});
   JOBS.forEach(function(j){if(!okD(j.date)||(!active(j)&&!Array.isArray(j.pays)))return;paysOf(j).forEach(function(p){var d=payDay(p,j);if(String(d).slice(0,7)!==c.pre)return;var a=Math.max(0,n0(p.a));if(!a)return;var m=p.m||"Sin anotar";by[m]=(by[m]||0)+a;pt+=a})});
   var bk=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
-  if(dn||disc||bk.length)cards.cobros=K("cobros","Cobros",dv?crc(dv)+" por cobrar":"",'<div class="ng2">'+tile("Por cobrar",crc(dv),dn?nw(dn)+" "+at(dn):"nadie te debe")+tile("Descuentos que diste",crc(disc),base?P(pc(disc,base))+" de lo vendido":"")+'</div>'
+  if(dn||disc||bk.length)cards.cobros=K("cobros","Cobros",dv?crc(dv)+" por cobrar":"",'<div class="ng2">'+(dn?tile("Por cobrar",crc(dv),nw(dn)+" "+at(dn)).replace('<div class="ntl"','<div class="ntl ntap" role="button" tabindex="0" data-act="hoy-cobrar" aria-label="Ver quién te debe"'):tile("Por cobrar",crc(dv),"nadie te debe"))+tile("Descuentos que diste",crc(disc),base?P(pc(disc,base))+" de lo vendido":"")+'</div>'
     +(bk.length&&!(bk.length===1&&bk[0]==="Sin anotar")?'<p class="nsub">Cómo te pagan en '+c.mes+':</p><div class="nlst">'+bk.map(function(m){return row(esc(m),P(pc(by[m],pt)),"",pc(by[m],pt),m==="Sin anotar"?"sf":"")}).join("")+'</div>':"")+(dn?'<div class="nbtn">'+btn("hoy-cobrar","Cobrar "+(dn===1?gx("la","el")+" pendiente":gx("las ","los ")+dn+" pendientes"))+'</div>':""));
   /* por persona («Elegir con quién» con citas asignadas) */
   if(team()){var PR=C.prosAll(B),by2={},un=0;M.forEach(function(j){var k=wkOf(j);if(k<0){if(active(j))un++;return}var o=by2[k]||(by2[k]={inc:0,n:0,a:0});if(active(j))o.a++;if(j.st==="Lista"){o.inc+=tot(j);o.n++}});
@@ -402,7 +403,7 @@ function rGan(c){function K(){return Array.prototype.slice.call(arguments)}var M
   /* por cotizar (taller, refrigeración y quien tenga servicios sin precio) */
   var cot=r.cotiza||(B.services||[]).some(function(s){return s&&s.n&&!(n0(s.p)>0)});if(cot){var pend=[],cero=[],cz=0,czv=0,a0=addD(c.t,-30);
     JOBS.forEach(function(j){if(!okD(j.date)||!active(j)||j.st==="Lista"||j.date<a0)return;if(!tot(j))pend.push(j)});
-    done.forEach(function(j){if(!tot(j))cero.push(j);else if(lns(j).some(function(l){var s=SV[svcName(l.n,SV)];return !(n0(l.p)>0)||(s&&!(n0(s.p)>0))})){cz++;czv+=tot(j)}});
+    done.forEach(function(j){if(!(n0(j.total)>0))cero.push(j);else if(lns(j).some(function(l){var s=SV[svcName(l.n,SV)];return !(n0(l.p)>0)||(s&&!(n0(s.p)>0))})){cz++;czv+=tot(j)}});
     pend.sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});NUM._cot=pend.concat(cero);
     cards.cotiza=K("cotiza","Por cotizar",pend.length?pend.length+" sin precio":"",'<div class="ng2">'+tile("Sin precio todavía",pend.length,pend.length?w(pend.length)+" por cotizar":"todo cotizado")+tile("Cotizados en "+c.mes,cz,czv?crc(czv):"")+'</div>'
       +(cero.length?tip(nw(cero.length)+" "+at(cero.length)+" quedaron en ₡0: poneles el precio para que cuenten en tus ingresos."):"")
@@ -420,8 +421,9 @@ function fillBars(c,done){var per=[],tt=0;for(var d=1;d<=c.last;d++)per.push(0);
   $("bars").innerHTML=per.map(function(v,i){return '<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%" title="'+(i+1)+': '+crc(v)+'"></i>'}).join("");$("barsF").textContent=crc(tt);
   $("bars").setAttribute("aria-label","Ingresos por día de "+c.mes+": "+crc(tt)+" en total")}
 /* se agrupa por el servicio, sin la etiqueta de a quién se le hizo («Baño · Rocky», «Lavado · Carro 2»): «Lavado · SUV · Carro 2» cuenta como «Lavado · SUV» si ese servicio existe */
-function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=lns(j),cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0; /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
-  L.forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=cz?Math.max(0,tot(j)-Math.max(0,n0(j.fee))):(+l.p||0)})});
+function fillTop(c,done,SV){var T=Object.create(null);done.forEach(function(j){var L=lns(j),cz=L.length===1&&!(+L[0].p>0)&&tot(j)>0, /* «Por cotizar»: la línea va en ₡0 y el precio quedó en el total */
+    fx=n0(j.total)>0?Math.min(1,tot(j)/n0(j.total)):1; /* «Ya no la voy a cobrar»: cada servicio cuenta en proporción a lo que sí pagó (si no, 1) */
+  L.forEach(function(l){var k=svcName(l.n,SV),t=T[k]||(T[k]={n:0,v:0});t.n++;t.v+=cz?Math.max(0,tot(j)-Math.max(0,n0(j.fee))):(+l.p||0)*fx})});
   var tk=Object.keys(T).sort(function(a,b){return T[b].v-T[a].v}).slice(0,6);
   $("top").innerHTML=tk.length?tk.map(function(k){return '<div class="li"><span>'+esc(k)+' <span class="mute small">×'+T[k].n+'</span></span><b>'+crc(T[k].v)+'</b></div>'}).join(""):'<p class="mute small" style="margin:0">Marcá '+w(2)+' como '+at(2)+' para ver tus servicios estrella.</p>';
   $("topF").textContent=tk.length?tk[0]:""}
@@ -457,7 +459,7 @@ function act(a,el){var c=ctx();
   if(a==="meta"){var ed=$("gEd");ed.hidden=!ed.hidden;Array.prototype.forEach.call(document.querySelectorAll('[data-act="meta"]'),function(x){x.setAttribute("aria-expanded",!ed.hidden)});if(!ed.hidden)$("goalIn").focus();return}
   if(a==="metaok"){saveGoal(+el.getAttribute("data-v"));return}
   if(a==="metano"){saveGoal(0);return}
-  if(a==="hoy-cobrar"){var D=debts();if(!D.length){toast("Nadie te debe 🙌");return}if(can("cierre"))cierreSheet(c.t);else paySheet(D[0].jobs[0]);return}
+  if(a==="hoy-cobrar"){if(!debts().length){toast("Nadie te debe 🙌");return}debeSheet();return}  /* «Te deben» (todos los planes, 9 dic) */
   if(a==="hoy-toca"||a==="cartera"){carteraSheet();return}
   if(a==="hoy-vacio"||a==="share"){share();return}
   if(a==="hoy-marcar"){var L=[];for(var d=addD(c.t,-14);d<c.t;d=addD(d,1))onDay(d).forEach(function(j){if(j.st==="Confirmada"||j.st==="Por confirmar")L.push(j)});if(L.length)goJob(L[0]._id);return}
@@ -477,7 +479,7 @@ function setup(){var v=$("v-numeros");if(!v||v.__num)return;v.__num=1;
     if(t.closest("#gSv")){saveGoal($("goalIn").value);return}
     if(t.closest("#nMas")){NUM.open.cifras=$("nMas").getAttribute("aria-expanded")!=="true";render();return}
     var a=t.closest("[data-act]");if(a)act(a.getAttribute("data-act"),a)});
-  v.addEventListener("keydown",function(e){if(e.target&&e.target.id==="goalIn"&&e.key==="Enter"){saveGoal(e.target.value);return}var tb=e.target.closest&&e.target.closest('[role="tab"]');if(!tb)return;var i=TABS.indexOf(tb.getAttribute("data-t")),n=-1;
+  v.addEventListener("keydown",function(e){if(e.target&&e.target.id==="goalIn"&&e.key==="Enter"){saveGoal(e.target.value);return}if(e.target&&e.target.classList&&e.target.classList.contains("ntap")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();act(e.target.getAttribute("data-act"),e.target);return}var tb=e.target.closest&&e.target.closest('[role="tab"]');if(!tb)return;var i=TABS.indexOf(tb.getAttribute("data-t")),n=-1;
     if(e.key==="ArrowRight")n=(i+1)%5;else if(e.key==="ArrowLeft")n=(i+4)%5;else if(e.key==="Home")n=0;else if(e.key==="End")n=4;if(n<0)return;e.preventDefault();show(TABS[n]);$("nt-"+TABS[n]).focus()});
   if(MQ){var f=function(){if(VIEW==="numeros")render()};if(MQ.addEventListener)MQ.addEventListener("change",f);else if(MQ.addListener)MQ.addListener(f)}}
 setup();
