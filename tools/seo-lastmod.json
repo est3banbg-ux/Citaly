@@ -28,8 +28,8 @@
   "d": "2026-12-03"
  },
  "cleancar": {
-  "h": "a534a112084c205c85f4cc3822ad2ee83b5c2b73",
-  "d": "2026-12-03"
+  "h": "ed8f4dac3002eaf1d88ea952efdd73782d95f947",
+  "d": "2026-12-09"
  },
  "ema-s-garage-detailing": {
   "h": "11b128f635b57c23b5f255094bf8820390b2f4d3",
@@ -218,5 +218,9 @@
  "joshua-barber-2": {
   "h": "e343f2d1b7e9140faa1a1fdf927991e93a9a659e",
   "d": "2026-12-08"
+ },
+ "total-cleaning-don-armando": {
+  "h": "e1977b1ad5d72558245cecaa4091631805e5178b",
+  "d": "2026-12-09"
  }
 }
