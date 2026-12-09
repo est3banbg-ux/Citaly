@@ -845,6 +845,21 @@ const WA_FRENO = { num: 3, neg: 50, dia: 300, pdia: 60, resp: 4, rdia: 100, conf
 const WA_RESP_GRATIS = 1000; // respuestas de texto (no plantillas) que Meta regala cada mes por número de Citaly; desde el 1 oct 2026 las demás se cobran como un mensaje más
 const WA_H0 = 16, WA_H1 = 20; // el recordatorio del día antes sale entre las 4 y las 8 p. m. (de 4:00 a 7:59), hora del país del negocio
 const WA_ESPERA = 5 * 3600e3; // a quien acaba de recibir la confirmación no se le manda el recordatorio hasta que pasen 5 horas (con la última corrida a las 7:50 p. m., alcanza para las reservas hechas hasta las 2:50 p. m.)
+/* Recordatorio del MISMO día (8 dic 2026, pedido de SuSalud): el dueño elige 30, 60 o 120 minutos antes (biz.waAuto.antes; 0 o nada = apagado).
+   Es la misma plantilla cita_recordatorio (no hace falta aprobar otra en Meta) con {{3}} = «hoy … a las …» y los mismos botones. */
+const WA_ANTES = [30, 60, 120];
+const WA_PH0 = 6, WA_PH1 = 21; // solo sale de 6:00 a. m. a 8:59 p. m. del país del negocio; si a esa hora no toca, no se manda (ya salió el del día antes)
+const WA_PRE_RECIEN = 3600e3; // no se le manda a quien reservó (o recibió la confirmación o el recordatorio del día antes) hace menos de 1 hora
+const WA_PRE_MIN = 10 * 60e3; // ni si faltan menos de 10 minutos para la cita
+const WA_PRE_ANTES = 5 * 60e3; // el disparo es cada 10 min: sale hasta 5 min antes de la hora exacta, así nunca llega tarde por más de 5
+const WA_PRE_FRESCO = 30 * 60e3; // las citas de hoy de un negocio se vuelven a leer como mucho cada 30 min (antes, si ya toca mandar uno): ahorra lecturas
+const waAntesMin = (w) => (w && typeof w.antes === "number" && WA_ANTES.includes(w.antes) ? w.antes : 0); // número, como lo guarda la app (la consulta de Firestore tampoco encuentra un texto)
+/* Hora de inicio de una cita en milisegundos (con la hora del país del negocio). 0 si la fecha o la hora no sirven. */
+function waIni(date, time, country) {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || "")), t = /^(\d{1,2}):(\d{2})$/.exec(String(time || ""));
+  if (!a || !t || +t[1] > 23 || +t[2] > 59) return 0;
+  return Date.UTC(+a[1], +a[2] - 1, +a[3], +t[1], +t[2]) - (country in WA_UTC ? WA_UTC[country] : -6) * 3600e3;
+}
 const WA_SIN_NOMBRE = "cliente"; // {{1}} de las plantillas cuando la cita no trae nombre (Meta no acepta parámetros vacíos): «Hola cliente 👋 Recibimos…» / «Hola cliente, te recordamos…»
 // El disparador aparte de los recordatorios es «*/10 * * * *»: ese NUNCA corre los correos, aunque falte WA_CRON o esté mal escrita.
 // WA_CRON se compara sin espacios de más (Cloudflare guarda el texto tal cual).
@@ -994,21 +1009,29 @@ async function waAlerta(env, tk, now, why) {
    "error" (WhatsApp no lo aceptó), "tope"/"num"/"neg"/"dia"/"cdia"/"pdia" (ver waApartar) o "" (no aplica o falló Firestore).
    Las marcas se escriben con currentDocument.exists=true: si el dueño borró la cita entretanto, no se vuelve a crear (no quedan citas fantasma). */
 async function waJob(env, tk, o) {
-  const { bid, jid, b, j, pl, now, kind } = o, path = `biz/${bid}/jobs/${jid}`, rem = kind === "rem", date = String(j.date || ""), cuando = waCuando(date, j.time, rem ? "mañana " : "");
+  const { bid, jid, b, j, pl, now, kind } = o, path = `biz/${bid}/jobs/${jid}`, rem = kind === "rem", pre = kind === "pre", rec = rem || pre, date = String(j.date || "");
+  const cuando = waCuando(date, j.time, rem ? "mañana " : pre ? "hoy " : ""), key = `${date} ${j.time}`;
   if (!cuando) return ""; // fecha u hora rara (cita vieja o mal escrita): no se manda nada
-  const fail = async (why) => { const f = { waE: V(why) }; if (rem) { f.waRt = V(date); f.waRn = V((j.waRt === date ? +j.waRn || 0 : 0) + 1); } await patch(env, tk, path, f, true); };
+  /* Marcas: el del día antes anota waR/waRd/waRt/waRn (por día); el del mismo día anota waP/waPd/waPt/waPn (por día y hora: si la cita se mueve, sale para la hora nueva) */
+  const fail = async (why) => {
+    const f = { waE: V(why) };
+    if (rem) { f.waRt = V(date); f.waRn = V((j.waRt === date ? +j.waRn || 0 : 0) + 1); }
+    if (pre) { f.waPt = V(key); f.waPn = V((j.waPt === key ? +j.waPn || 0 : 0) + 1); }
+    await patch(env, tk, path, f, true);
+  };
+  const hecho = (at) => (rem ? { waR: V(at), waRd: V(date), waRt: V(date), waE: V("") } : pre ? { waP: V(at), waPd: V(key), waPt: V(key), waE: V("") } : { waC: V(at), waE: V("") });
   const to = waTo(j.tel, b.country);
   if (!to) { await fail("tel"); return "tel"; }
   let btn = b.slug && j.tk ? `${b.slug}.${j.tk}` : "";
   if (!/^[a-z0-9-]{3,40}\.[a-z0-9]{20,60}$/.test(btn)) btn = "";
-  if (!rem && !btn) return ""; // la confirmación lleva el botón «Ver mi cita»: sin link no se manda
-  const ap = { lock: rem ? `r_${bid}_${jid}_${date}` : `c_${bid}_${jid}`, ...waCuentas(env, bid, to, pl, now, kind), pl, now }, st = await waApartar(env, tk, ap);
+  if (!rec && !btn) return ""; // la confirmación lleva el botón «Ver mi cita»: sin link no se manda
+  const ap = { lock: rem ? `r_${bid}_${jid}_${date}` : pre ? `a_${bid}_${jid}_${date.replace(/-/g, "")}${waHm(j.time)}` : `c_${bid}_${jid}`, ...waCuentas(env, bid, to, pl, now, kind), pl, now }, st = await waApartar(env, tk, ap);
   if (st === "dup") {
-    if (!rem) return "dup";
+    if (!rec) return "dup";
     const l = dec(await get(env, tk, "wa/" + ap.lock));
     if (!(+l.at > 0)) return ""; // no se pudo leer el candado: no se da por enviado, se revisa en la próxima corrida
     if (now - l.at < 180e3) return "dup"; // otra corrida lo está mandando en este momento
-    await patch(env, tk, path, { waR: V(l.at), waRd: V(date), waRt: V(date), waE: V("") }, true); // ya había salido y no quedó anotado
+    await patch(env, tk, path, hecho(l.at), true); // ya había salido y no quedó anotado
     return "ok0";
   }
   if (st !== "ok") {
@@ -1020,9 +1043,9 @@ async function waJob(env, tk, o) {
   }
   const nom = waNom(String(j.cli || "").trim().split(/\s+/)[0], 30), quien = nom || WA_SIN_NOMBRE, neg = waNom(b.name, 60) || "el negocio";
   const cual = /^[\w-]{1,60}$/.test(bid) && /^[\w-]{1,60}$/.test(jid) ? `.${bid}.${jid}.${date.replace(/-/g, "")}${waHm(j.time)}` : ""; // de qué cita y para qué día y hora es el botón
-  const r = rem ? await waSend(env, to, WA_TPL.rem, [quien, neg, cuando], "", ["ok" + cual, "no" + cual]) : await waSend(env, to, WA_TPL.conf, [quien, neg, cuando], btn);
+  const r = rec ? await waSend(env, to, WA_TPL.rem, [quien, neg, cuando], "", ["ok" + cual, "no" + cual]) : await waSend(env, to, WA_TPL.conf, [quien, neg, cuando], btn);
   if (!r.ok) { await waSoltar(env, tk, ap); await fail("error"); return "error"; }
-  await patch(env, tk, path, rem ? { waR: V(now), waRd: V(date), waRt: V(date), waE: V("") } : { waC: V(now), waE: V("") }, true);
+  await patch(env, tk, path, hecho(now), true);
   try { await patch(env, tk, "waTo/" + to, { biz: V(bid), job: V(jid), cli: V(nom), name: V(neg), bwa: V(waTo(b.wa, b.country)), at: V(now), exp: T(now + 30 * 864e5), wid: V(r.id), k: V(kind), d: V(date), h: V(waHm(j.time)), m: V(ap.ids[0]) }); } catch (e) {}
   return "ok";
 }
@@ -1081,6 +1104,63 @@ async function waCiclo(env, max) {
     } catch (e) { console.log("wa ciclo", bid, String(e)); break; } // casi seguro el límite de llamadas de Cloudflare: se sigue en la próxima corrida
   }
   return sent;
+}
+/* Recordatorio del MISMO día (30, 60 o 120 min antes, biz.waAuto.antes). Corre en el disparo de cada 10 minutos (ver scheduled), de 6 a. m. a 9 p. m.
+   del país de cada negocio. Solo citas reservadas en la página (web: true), igual que el del día antes. Mismo plan, mismo cupo y mismos frenos.
+   Para no leer las citas de cada negocio cada 10 minutos, guarda en biz.waPreN cuándo volver a mirar: la próxima cita que toca avisar o,
+   como mucho, 30 minutos después (una reserva nueva se ve a más tardar ahí; a quien reservó hace menos de 1 hora igual no se le manda).
+   Devuelve cuántas llamadas gastó, para que waCiclo use lo que sobra. */
+async function waAntes(env, max) {
+  if (!waLive(env) || max < 8) return 0;
+  const now = Date.now(), enHora = (c) => { const h = waLoc(now, c).getUTCHours(); return h >= WA_PH0 && h < WA_PH1; };
+  if (!Object.keys(WA_UTC).some(enHora)) return 0; // de noche en todos los países: ni una llamada
+  const tk = await token(env), H = { authorization: "Bearer " + tk, "content-type": "application/json" }, sel = (a) => ({ fields: a.map((f) => ({ fieldPath: f })) });
+  const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waPreN"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.antes" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(WA_ANTES[0]) } } }, limit: 300 } }) });
+  let sub = 2;
+  if (!q.ok) { console.log("wa antes: no se pudo leer los negocios", q.status); return sub; }
+  let negocios = (await q.json()).filter((x) => x.document).map((x) => x.document);
+  const k0 = negocios.length ? Math.floor(now / 600e3) % negocios.length : 0; negocios = negocios.slice(k0).concat(negocios.slice(0, k0));
+  for (const d of negocios) {
+    if (sub + 7 > max) break;
+    const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, min = waAntesMin(w);
+    if (w.on !== true || !min || !enHora(b.country) || +b.waPreN > now || !waLiveBiz(env, bid)) continue;
+    try {
+      const pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now); sub++;
+      let next = now + WA_PRE_FRESCO, alto = false;
+      if (pl.max) {
+        const hoy = waLoc(now, b.country).toISOString().slice(0, 10);
+        const r = await fetch(`${fs(env)}/biz/${bid}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["cli", "tel", "date", "time", "st", "tk", "web", "at", "waC", "waR", "waP", "waPd", "waPt", "waPn", "waE"]), from: [{ collectionId: "jobs" }], where: { fieldFilter: { field: { fieldPath: "date" }, op: "EQUAL", value: { stringValue: hoy } } }, limit: 200 } }) }); sub++;
+        if (!r.ok) { next = now; } // se intenta en el próximo disparo
+        else {
+          const rows = (await r.json()).filter((x) => x.document).map((x) => ({ jid: x.document.name.split("/").pop(), j: dec(x.document.fields) })).sort((a, z) => String(a.j.time).localeCompare(String(z.j.time)));
+          for (const { jid, j } of rows) {
+            if (j.web !== true) continue; // decisión del 30 nov: solo las reservas de la página
+            if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
+            const key = `${j.date} ${j.time}`, ini = waIni(j.date, j.time, b.country), toca = ini - min * 60e3 - WA_PRE_ANTES;
+            if (!ini || j.waPd === key) continue; // ya salió para esta hora
+            if (j.waPt === key && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waPn >= 2)) continue; // no insistir con lo que no va a salir
+            if (ini - now < WA_PRE_MIN) continue; // ya casi es la hora: no sirve
+            if (now < toca) { next = Math.min(next, toca); continue; } // todavía no
+            const ult = Math.max(+j.at || 0, +j.waC || 0, +j.waR || 0);
+            if (now - ult < WA_PRE_RECIEN) continue; // reservó o le escribimos hace menos de 1 hora: no hace falta (y no se le escribe dos veces seguidas)
+            if (!enHora(b.country)) continue;
+            if (sub + 5 > max) { next = now; break; }
+            const res = await waJob(env, tk, { bid, jid, b, j, pl, now, kind: "pre" });
+            if (res === "ok") sub += 4;
+            else if (res === "tel") sub += 1;
+            else if (res === "ok0" || res === "num") sub += 3;
+            else if (res === "tope") { sub += 16; break; }
+            else if (res === "neg" || res === "pdia") { sub += 6; break; }
+            else if (res === "dia") { sub += 6; alto = true; break; }
+            else { sub += 4; next = now; } // error pasajero o lo está mandando otra corrida: se mira en el próximo disparo
+          }
+        }
+      }
+      await patch(env, tk, "biz/" + bid, { waPreN: V(Math.max(next, now)) }); sub++;
+      if (alto) break;
+    } catch (e) { console.log("wa antes", bid, String(e)); break; } // casi seguro el límite de llamadas de Cloudflare: se sigue en el próximo disparo
+  }
+  return sub;
 }
 /* De quién es la sesión: dueño (su uid es el id del negocio) o equipo (por correo verificado) */
 async function waBiz(env, tk, u) { return (await get(env, tk, "subs/" + u.localId)) ? u.localId : u.emailVerified && u.email ? await find(env, tk, String(u.email).toLowerCase()) : null; }
@@ -1198,7 +1278,7 @@ async function waBoton(env, tk, m, w, from, now, hora, responder) {
   let bid = "", jid = "", dia = "", hm0 = "";
   if (pm) { bid = pm[2]; jid = pm[3]; dia = `${pm[4]}-${pm[5]}-${pm[6]}`; hm0 = pm[7] || ""; }
   else if (!pr) { // Meta devolvió solo el texto del botón: vale si es justo el último recordatorio que le mandamos a este número
-    if (!w.biz || !w.job || w.k !== "rem" || !w.wid || String((m.context || {}).id || "") !== w.wid) return null;
+    if (!w.biz || !w.job || (w.k !== "rem" && w.k !== "pre") || !w.wid || String((m.context || {}).id || "") !== w.wid) return null;
     bid = w.biz; jid = w.job; dia = String(w.d || ""); hm0 = String(w.h || "");
   }
   const yb = w.bh === hora ? +w.bn || 0 : 0, tope = yb >= 3, cnt = tope ? {} : { bh: V(hora), bn: V(yb + 1) }; // cuenta propia de los toques (aparte de la de los textos)
@@ -1259,7 +1339,7 @@ async function waFallo(env, tk, s) {
   const w = dec(await get(env, tk, "waTo/" + to));
   if (!w.biz || !w.job || w.wid !== wid) return;
   const why = V(+(((s.errors || [])[0] || {}).code || 0) === 131026 ? "tel" : "error");
-  await patch(env, tk, `biz/${w.biz}/jobs/${w.job}`, w.k === "rem" ? { waR: V(0), waE: why } : { waC: V(0), waE: why }, true); // si la cita ya se borró, no se vuelve a crear (y la cuenta se devuelve igual)
+  await patch(env, tk, `biz/${w.biz}/jobs/${w.job}`, w.k === "rem" ? { waR: V(0), waE: why } : w.k === "pre" ? { waP: V(0), waE: why } : { waC: V(0), waE: why }, true); // si la cita ya se borró, no se vuelve a crear (y la cuenta se devuelve igual)
   await patch(env, tk, "waTo/" + to, { wid: V("") });
   if (w.m) await waInc(env, tk, w.m, -1);
 }
@@ -1376,6 +1456,8 @@ export default {
     ctx.waitUntil((async () => {
       let usadas = 0; // llamadas que ya gastaron los correos en esta corrida (el plan gratis de Cloudflare permite unas 50)
       if (!solo) { try { usadas = (await ciclo(env)) || 0; } catch (e) { console.log("ciclo", String(e)); usadas = 99; } }
+      // El del mismo día va primero (tiene hora exacta) y solo en el disparo de cada 10 min: con el de cada hora llegaría tarde.
+      if (solo) { try { usadas += (await waAntes(env, 30)) || 0; } catch (e) { console.log("wa antes", String(e)); usadas += 30; } } // hasta 30 llamadas (unos 6 avisos); el del día antes se queda con 16 o más
       if (solo || !waCronTxt(env.WA_CRON)) { try { await waCiclo(env, 46 - usadas); } catch (e) { console.log("wa ciclo", String(e)); } }
     })());
   },
