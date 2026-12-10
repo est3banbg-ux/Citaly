@@ -73,7 +73,7 @@ Dónde está cada cosa (la app tiene 4 pestañas abajo: Agenda, Clientes, Númer
 - Cobros y abonos: botón «💰 Cobrar» en cada cita; al marcar «Lista» pregunta cómo te pagó (SINPE, Efectivo, Tarjeta, Transferencia); se puede abonar una parte o mandarle el cobro por WhatsApp. Quién te debe: «Te deben» en la tarjeta de hoy de la Agenda (sale cuando alguien debe) o «Por cobrar» en Números → Ganancia (todos los planes); ahí cada cita tiene «Ya no la voy a cobrar», que la saca de la lista y no la cuenta como plata cobrada (se deshace con «Volver a cobrarla» en los pagos de la cita). Cierre de caja: en Agenda, tarjeta «Cierre del día» → «Cierre de caja» (planes Turbo y Nitro).
 - Link de reservas y página web: Ajustes arriba (Copiar/Compartir). Servicios y precios, Horario, Logo y color, Portada (frase, promo y foto de portada), Estilo de tu página, Fotos (varias a la vez y «Antes y después»), Reseñas, Preguntas frecuentes, Reglas de reserva (anticipación, días hacia adelante), Cerrar un día (en la agenda, botón de cerrar día), Servicio a domicilio con zonas, Adelanto por SINPE.
 - Avisos al celular de reservas nuevas, canceladas o cambiadas: Ajustes → Avisos de reservas → Activar (en iPhone primero agregar la app a la pantalla de inicio desde Safari).
-- Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar, recordatorio el día antes y, si el dueño quiere, otro el mismo día 30 minutos, 1 hora o 2 horas antes, con los botones «Confirmo» y «No puedo ir», solo para las citas que el cliente reservó en la página del negocio, no para las que el dueño agrega a mano; lo que el cliente toque se ve en la cita y llega como aviso; mensajes al mes: Arranque 30, Turbo 90, Nitro 150, prueba gratis 20 en total, y el extra suma 150): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
+- Recordatorios automáticos por WhatsApp (Citaly le escribe solo al cliente: confirmación al reservar, recordatorio el día antes y, si el dueño quiere, otro el mismo día 30 minutos, 1 hora o 2 horas antes, con los botones «Confirmo» y «No puedo ir»; la confirmación sale solo para las citas que el cliente reservó en la página del negocio, y los recordatorios también para las que el dueño agrega a mano si enciende «También para las citas que metés a mano» (el cliente tiene que haberle dado su número y estar de acuerdo con que le escriban); lo que el cliente toque se ve en la cita y llega como aviso; mensajes al mes: Arranque 30, Turbo 90, Nitro 150, prueba gratis 20 en total, y el extra suma 150): Ajustes → Avisos y conexiones → Recordatorios automáticos. Salen del número de Citaly con el nombre del negocio.
 - Google Calendar: Ajustes → Google Calendar → Conectar. Apariencia claro/oscuro: Ajustes → Apariencia.
 - Asistente con IA: el botón ✨ de arriba o «Pedile algo a tu asistente» en la Agenda. Agenda y mueve citas, busca clientes, da los números y prepara mensajes de WhatsApp; no cambia nada sin que el dueño toque Confirmar. Lo que recuerda y sus opciones: Ajustes → Asistente con IA. Equipo: Ajustes → Equipo. Clientes: pestaña Clientes (historial, para reactivar, recordatorios). Números: ingresos, gastos, metas.
 - Planes: Arranque ₡4.900, Turbo ₡9.900, Nitro ₡19.900 al mes (Arranque: ₡500 el primer mes), o al año con 2 meses gratis (₡49.000, ₡99.000 y ₡199.000); se paga con tarjeta (Polar) o SINPE en Ajustes → Mi plan.
@@ -835,7 +835,8 @@ async function baja(env, bid, tok) {
 /* ---------- Recordatorios automáticos por WhatsApp (API oficial de Meta · un número de Citaly para todos los negocios) ----------
    El cliente recibe: confirmación al reservar (plantilla reserva_recibida, con el botón de link «Ver mi cita») y recordatorio el día
    antes (cita_recordatorio, con dos botones de respuesta: «Confirmo» y «No puedo ir»; al tocarlos se anota en la cita, se le avisa
-   al dueño y al cliente se le contesta, ver waBoton). El dueño lo enciende en Ajustes (biz.waAuto.on).
+   al dueño y al cliente se le contesta, ver waBoton). El dueño lo enciende en Ajustes (biz.waAuto.on). Los recordatorios salen para las citas
+   reservadas en la página y, si el dueño enciende «También para las citas que metés a mano» (biz.waAuto.mano, 9 dic), también para las suyas.
    Lo tienen todos los planes (desde el 8 dic 2026): Arranque 30 al mes, Turbo 90, Nitro 150 y la prueba gratis 20 en total; el extra (subs.waauto = true) suma 150 al mes a cualquier plan.
    Variables: WA_TOKEN (secreto) y WA_PHONE_ID. Opcionales: WA_API (versión, def. v25.0), WA_LANG (idioma de las plantillas, def. es),
    WA_VERIFY y WA_APP_SECRET (para recibir en /wa/meta lo que contestan los clientes), WA_CRON (cron aparte, ver LEEME.md),
@@ -1074,10 +1075,24 @@ async function waConfirm(env, tk, bid, jid, jf) {
   const now = Date.now(), pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now);
   if (!pl.max) return 0;
   const j = dec(jf);
-  if (j.waC) return 0;
+  if (j.web !== true || j.waC) return 0; // la confirmación es solo para reservas de la página (/push ya lo revisa); las citas a mano nunca la reciben, ni con waAuto.mano
   return (await waJob(env, tk, { bid, jid, b, j, pl, now, kind: "conf" })) === "ok" ? 1 : 0;
 }
-/* Recordatorio del día antes: corre con el cron, entre 4 y 8 p. m. (de 4:00 a 7:59) del país de cada negocio. Solo para citas reservadas en la página (web: true). Solo lee los negocios que lo tienen encendido y sus citas de mañana.
+/* Citas que el dueño mete a mano (9 dic 2026, pedido de SuSalud): con biz.waAuto.mano === true los recordatorios (el del día antes y el del mismo día)
+   también salen para las citas sin web: true, con los mismos frenos, cupo, ventanas, WA_SOLO, candados y marcas. La confirmación al reservar NO
+   (sale solo desde /push, para reservas de la página). Una cita a mano sin ningún número no se intenta ni queda marcada (el dueño no lo dio);
+   con un número que no sirve queda waE = tel, igual que las de la página. Sin el ajuste (o con cualquier otro valor), como antes: nada. */
+const waManoOn = (w) => !!w && w.mano === true;
+const waTieneTel = (t) => /\d/.test(String(t == null ? "" : t));
+/* ¿Ya salieron todos los recordatorios de mañana de este negocio? biz.waDay = «mañana» del negocio cuando ya no queda ninguno por mandar, para no
+   volver a leer sus citas en cada corrida. Con las citas a mano va con la hora en que se leyeron («AAAA-MM-DD|ms»): si el dueño agenda o mueve una
+   cita después, la app anota biz.waManAt (hora del servidor) y se vuelven a leer; un waDay sin hora (de antes de encender el ajuste) también. */
+function waDiaListo(b, man, mano) {
+  const [d, t] = String(b.waDay == null ? "" : b.waDay).split("|");
+  return d === man && (!mano || (/^\d{10,}$/.test(t || "") && !(+b.waManAt > +t)));
+}
+/* Recordatorio del día antes: corre con el cron, entre 4 y 8 p. m. (de 4:00 a 7:59) del país de cada negocio. Solo para citas reservadas en la página (web: true),
+   y también las de a mano si el negocio encendió waAuto.mano. Solo lee los negocios que lo tienen encendido y sus citas de mañana.
    max = cuántas llamadas puede hacer esta corrida (Cloudflare gratis permite unas 50); lo que no alcance sale en la siguiente.
    Si algo falla a medio camino no hay dobles: el candado de waApartar hace que la corrida siguiente solo termine de anotar. */
 async function waCiclo(env, max) {
@@ -1085,14 +1100,14 @@ async function waCiclo(env, max) {
   const now = Date.now(), enHora = (c) => { const h = waLoc(now, c).getUTCHours(); return h >= WA_H0 && h < WA_H1; };
   if (!Object.keys(WA_UTC).some(enHora)) return 0; // a esta hora no le toca a ningún país: ni una llamada
   const tk = await token(env), H = { authorization: "Bearer " + tk, "content-type": "application/json" }, sel = (a) => ({ fields: a.map((f) => ({ fieldPath: f })) });
-  const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waDay"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.on" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 300 } }) });
+  const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waDay", "waManAt"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.on" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 300 } }) });
   if (!q.ok) { console.log("wa ciclo: no se pudo leer los negocios", q.status); return 0; }
   let negocios = (await q.json()).filter((x) => x.document).map((x) => x.document), sub = 2, sent = 0;
   const k0 = negocios.length ? Math.floor(now / 600e3) % negocios.length : 0; negocios = negocios.slice(k0).concat(negocios.slice(0, k0)); // cada corrida empieza por un negocio distinto
   for (const d of negocios) {
     if (sub + 7 > max) break;
-    const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, man = waLoc(now + 864e5, b.country).toISOString().slice(0, 10); // «mañana» en el país del negocio
-    if (w.on !== true || w.rem === false || b.waDay === man || !enHora(b.country) || !waLiveBiz(env, bid)) continue;
+    const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, man = waLoc(now + 864e5, b.country).toISOString().slice(0, 10), mano = waManoOn(w); // «mañana» en el país del negocio
+    if (w.on !== true || w.rem === false || waDiaListo(b, man, mano) || !enHora(b.country) || !waLiveBiz(env, bid)) continue;
     try {
       const pl = waPlan(dec(await get(env, tk, "subs/" + bid)), now); sub++;
       if (!pl.max) continue;
@@ -1101,7 +1116,9 @@ async function waCiclo(env, max) {
       const rows = (await r.json()).filter((x) => x.document).map((x) => ({ jid: x.document.name.split("/").pop(), j: dec(x.document.fields) })).sort((a, z) => String(a.j.time).localeCompare(String(z.j.time)));
       let pend = false, alto = false;
       for (const { jid, j } of rows) {
-        if (j.web !== true) continue; // decisión de Esteban (30 nov): por ahora solo las citas que el cliente reservó en la página; las que el dueño mete a mano no reciben nada automático (ni se cuentan ni quedan con waE)
+        const aMano = j.web !== true;
+        if (aMano && !mano) continue; // decisión de Esteban (30 nov): sin el ajuste «También para las citas que metés a mano», las que el dueño mete a mano no reciben nada automático (ni se cuentan ni quedan con waE)
+        if (aMano && !waTieneTel(j.tel)) continue; // a mano y sin número: no se intenta, no gasta y no queda marcada
         if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
         if (j.waRd === man) continue; // ya salió
         if (j.waRt === man && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waRn >= 2)) continue; // no insistir con lo que no va a salir
@@ -1117,13 +1134,14 @@ async function waCiclo(env, max) {
         else { sub += 4; pend = true; } // error pasajero o lo está mandando otra corrida: se revisa en la próxima
       }
       if (alto) break;
-      if (!pend) { await patch(env, tk, "biz/" + bid, { waDay: V(man) }); sub++; }
+      if (!pend) { await patch(env, tk, "biz/" + bid, { waDay: V(mano ? `${man}|${now - 60e3}` : man) }); sub++; } // con las citas a mano, la hora de la lectura (con 1 min de margen por los relojes) para saber si después entró otra
     } catch (e) { console.log("wa ciclo", bid, String(e)); break; } // casi seguro el límite de llamadas de Cloudflare: se sigue en la próxima corrida
   }
   return sent;
 }
 /* Recordatorio del MISMO día (30, 60 o 120 min antes, biz.waAuto.antes). Corre en el disparo de cada 10 minutos (ver scheduled), de 6 a. m. a 9 p. m.
-   del país de cada negocio. Solo citas reservadas en la página (web: true), igual que el del día antes. Mismo plan, mismo cupo y mismos frenos.
+   del país de cada negocio. Solo citas reservadas en la página (web: true), y también las de a mano con waAuto.mano, igual que el del día antes
+   (para esas, «reservó hace menos de 1 hora» es cuando se agendó: at; sin at no frena). Mismo plan, mismo cupo y mismos frenos.
    Para no leer las citas de cada negocio cada 10 minutos, guarda en biz.waPreN cuándo volver a mirar: la próxima cita que toca avisar o,
    como mucho, 30 minutos después (una reserva nueva se ve a más tardar ahí; a quien reservó hace menos de 1 hora igual no se le manda).
    Devuelve cuántas llamadas gastó, para que waCiclo use lo que sobra. */
@@ -1153,7 +1171,9 @@ async function waAntes(env, max) {
         else {
           const rows = (await r.json()).filter((x) => x.document).map((x) => ({ jid: x.document.name.split("/").pop(), j: dec(x.document.fields) })).sort((a, z) => String(a.j.time).localeCompare(String(z.j.time)));
           for (const { jid, j } of rows) {
-            if (j.web !== true) continue; // decisión del 30 nov: solo las reservas de la página
+            const aMano = j.web !== true;
+            if (aMano && !waManoOn(w)) continue; // decisión del 30 nov: sin «También para las citas que metés a mano», solo las reservas de la página
+            if (aMano && !waTieneTel(j.tel)) continue; // a mano y sin número: no se intenta ni se marca
             if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
             const key = `${j.date} ${j.time}`, ini = waIni(j.date, j.time, b.country), toca = ini - min * 60e3 - WA_PRE_ANTES;
             if (!ini || j.waPd === key) continue; // ya salió para esta hora
@@ -1161,7 +1181,7 @@ async function waAntes(env, max) {
             if (j.waPt === key && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waPn >= 2)) continue; // no insistir con lo que no va a salir
             if (ini - now < WA_PRE_MIN) continue; // ya casi es la hora: no sirve
             if (now < toca) { next = Math.min(next, toca); continue; } // todavía no
-            const ult = Math.max(+j.at || 0, +j.waC || 0, +j.waR || 0);
+            const ult = Math.max(+j.at || 0, +j.waC || 0, +j.waR || 0); // at = cuándo reservó o, en las de a mano, cuándo se agendó (sin at, no frena)
             if (now - ult < WA_PRE_RECIEN) { const ya = ult + WA_PRE_RECIEN; if (ini - ya >= WA_PRE_MIN) next = Math.min(next, ya); continue; } // reservó o le escribimos hace menos de 1 hora: todavía no (no se le escribe dos veces seguidas); se vuelve a mirar cuando se cumpla la hora, si aún da tiempo
             if (!enHora(b.country)) continue;
             if (sub + 5 > max) { next = now; break; }
