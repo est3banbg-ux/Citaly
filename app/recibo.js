@@ -35,11 +35,12 @@ function lineas(c,t,max,n){t=limpia(String(t==null?"":t)).replace(/\s+/g," ").tr
   var out=[],cur="",ws=t.split(" "),fit=function(s){return c.measureText(s).width<=max};
   for(var i=0;i<ws.length;i++){var w=ws[i],tr=cur?cur+" "+w:w;if(fit(tr)){cur=tr;continue}
     if(cur){out.push(cur);cur=""}
-    while(w&&!fit(w)){var k=w.length;while(k>1&&!fit(w.slice(0,k)))k--;out.push(w.slice(0,k));w=w.slice(k)}
+    /* por letras, contadas con Array.from: una letra como «𝐌» son dos unidades de texto y cortarla en medio dibuja un carácter roto */
+    while(w&&!fit(w)){var a=Array.from(w),k=a.length;while(k>1&&!fit(a.slice(0,k).join("")))k--;out.push(a.slice(0,k).join(""));w=a.slice(k).join("")}
     cur=w}
   if(cur)out.push(cur);
   if(n&&out.length>n){out=out.slice(0,n);var l=out[n-1],q=l;while(q.indexOf(" ")>0&&!fit(q+"…"))q=q.slice(0,q.lastIndexOf(" ")); /* primero quita palabras enteras; si una sola no cabe, letras */
-    if(!fit(q+"…")){q=l;while(q.length>1&&!fit(q+"…"))q=q.slice(0,-1)}out[n-1]=q.replace(/[\s,.;:·-]+$/,"")+"…"}
+    if(!fit(q+"…")){var b=Array.from(l);while(b.length>1&&!fit(b.join("")+"…"))b.pop();q=b.join("")}out[n-1]=q.replace(/[\s,.;:·-]+$/,"")+"…"}
   return out}
 /* tamaño de letra más grande (entre max y min) con el que `t` cabe en `w` px */
 function cabe(c,t,peso,w,max,min){var s=max;fnt(c,peso,s);while(s>min&&c.measureText(t).width>w){s-=2;fnt(c,peso,s)}return s}

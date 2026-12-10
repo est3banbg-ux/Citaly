@@ -105,6 +105,8 @@ var LEER={
     if((pd(z)-pd(a))/864e5>31)return "error: el rango es de máximo 31 días";
     var PR=prosOn().length,L=JOBS.filter(function(j){return j.date>=a&&j.date<=z}).sort(function(x,y){return (x.date+x.time).localeCompare(y.date+y.time)});
     return cabe({desde:a,hasta:z,total_citas:L.length},"citas",L.slice(0,40).map(function(j){var o={id:refA(j),dia:j.date,hora:j.time,fin:hm(tm(j.time)+(+j.dur||60)),cliente:dato(j.cli||"Sin nombre",40),servicios:dato((j.items||[]).join(" + ")||"—",80),total:Math.round(+j.total||0),estado:j.st};
+      /* «Ya no la voy a cobrar» (nc): lo que de verdad le pagaron y lo que ya no se cobra (9 dic). Solo montos, nunca el teléfono. */
+      if(ncOf(j)){o.cobrado=Math.round(valOf(j));o.sin_cobrar=Math.round(ncAmt(j))}
       if(PR||j.who)o.quien=dato(j.who||(PR?"sin asignar":""),30);return o}))},
   horas_libres:function(i){var d=String(i.dia||"");if(!fechaOk(d))return "error: dia en formato AAAA-MM-DD";if(d<hoy())return "error: ese día ya pasó";
     var sv=svcs(i.servicios);if(sv.bad.length)return "error: no existe el servicio «"+lim(sv.bad[0],60)+"». Servicios: "+nomServ();
