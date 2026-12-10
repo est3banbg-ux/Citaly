@@ -1084,6 +1084,8 @@ async function waConfirm(env, tk, bid, jid, jf) {
    con un número que no sirve queda waE = tel, igual que las de la página. Sin el ajuste (o con cualquier otro valor), como antes: nada. */
 const waManoOn = (w) => !!w && w.mano === true;
 const waTieneTel = (t) => /\d/.test(String(t == null ? "" : t));
+/* Muchos dueños ponen su propio WhatsApp (biz.wa) de relleno en las citas que agendan: a ese número no se le manda el recordatorio (gastaría cupo) */
+const waDelNegocio = (t, b) => { const a = waTo(t, b.country); return !!a && a === waTo(b.wa, b.country); };
 /* ¿Ya salieron todos los recordatorios de mañana de este negocio? biz.waDay = «mañana» del negocio cuando ya no queda ninguno por mandar, para no
    volver a leer sus citas en cada corrida. Con las citas a mano va con la hora en que se leyeron («AAAA-MM-DD|ms»): si el dueño agenda o mueve una
    cita después, la app anota biz.waManAt (hora del servidor) y se vuelven a leer; un waDay sin hora (de antes de encender el ajuste) también. */
@@ -1119,6 +1121,7 @@ async function waCiclo(env, max) {
         const aMano = j.web !== true;
         if (aMano && !mano) continue; // decisión de Esteban (30 nov): sin el ajuste «También para las citas que metés a mano», las que el dueño mete a mano no reciben nada automático (ni se cuentan ni quedan con waE)
         if (aMano && !waTieneTel(j.tel)) continue; // a mano y sin número: no se intenta, no gasta y no queda marcada
+        if (aMano && waDelNegocio(j.tel, b)) continue; // a mano con el WhatsApp del propio negocio (número de relleno): no se manda, no gasta ni se marca
         if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
         if (j.waRd === man) continue; // ya salió
         if (j.waRt === man && ((j.waE === "tel" && !(aMano && waTo(j.tel, b.country))) || j.waE === "tope" || j.waE === "freno" || +j.waRn >= 2)) continue; // no insistir con lo que no va a salir (a mano: si el dueño ya corrigió el número, se intenta otra vez)
@@ -1176,6 +1179,7 @@ async function waAntes(env, max) {
             const aMano = j.web !== true;
             if (aMano && !mano) continue; // decisión del 30 nov: sin «También para las citas que metés a mano», solo las reservas de la página
             if (aMano && !waTieneTel(j.tel)) continue; // a mano y sin número: no se intenta ni se marca
+            if (aMano && waDelNegocio(j.tel, b)) continue; // a mano con el WhatsApp del propio negocio (número de relleno): nada
             if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
             const key = `${j.date} ${j.time}`, ini = waIni(j.date, j.time, b.country), toca = ini - min * 60e3 - WA_PRE_ANTES;
             if (!ini || j.waPd === key) continue; // ya salió para esta hora

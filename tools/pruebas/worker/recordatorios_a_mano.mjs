@@ -323,6 +323,24 @@ put("biz/b1", { ...doc("biz/b1"), waManAt: new Date(a("17:36")) });
 AHORA = a("17:45"); await c10();
 ok(para().join() === "50688880012" && J_("b1", "m2").waPd === HOY + " 18:00" && J_("b1", "m2").waE === "", "con el aviso de la app (corrigió el número): a las 5:45 sale el de hoy");
 
+titulo("Con el ajuste: una cita a mano con el WhatsApp del propio negocio (número de relleno) no recibe nada");
+// revisión del 9 dic: muchos dueños ponen su propio número en las citas que agendan; salía a 50661506610 y gastaba cupo
+mundo({ mano: true, antes: 30 });
+mano("b1", "r1", { date: MAN, time: "17:30", tel: "6150-6610" });     // el WhatsApp del negocio (biz.wa = 61506610), con guion
+mano("b1", "r2", { date: MAN, time: "18:00", tel: "+506 6150 6610" }); // el mismo, con el 506
+mano("b1", "r3", { date: HOY, time: "17:40", tel: "61506610" });       // a mano, para hoy
+cita("b1", "r4", { date: MAN, time: "18:30", tel: "61506610", at: HACE, waC: HACE }); // reservada en la página con ese número: como antes
+AHORA = a("16:05"); await c10();
+ok(!META.wa.some((x) => x.to === "50661506610" && /\.r[12]\./.test(JSON.stringify(x))) && ["r1", "r2"].every((k) => !marcas(J_("b1", k)).length), "el del día antes: no le sale a la cita a mano con el número del negocio (escrito como sea) y no queda marca");
+igual(usados("b1"), 4, "no gasta cupo por esas (salen w1, m1, m5 y la de la página r4)");
+ok(J_("b1", "r4").waRd === MAN, "una reserva de la página con ese número sigue como antes (sale)");
+META.wa = []; AHORA = a("17:05"); await c10();
+ok(!META.wa.some((x) => x.to === "50661506610") && !marcas(J_("b1", "r3")).length, "el del mismo día: tampoco le sale a la de hoy con el número del negocio, ni marca");
+AHORA = a("17:05"); hoyMano({ tel: "61506610", time: "17:40" }); await c10();
+ok(META.wa.length === 0 && !marcas(J_("b1", "m2")).length && usados("b1") === 0, "(solo esa cita en el día: nada, ni gasta)");
+limpio(); negocio("b1", { waAuto: { on: true, mano: true }, wa: "" }); mano("b1", "s1", { date: MAN, time: "09:00", tel: "88880031" }); AHORA = a("16:05"); await c10();
+igual(para(), ["50688880031"], "un negocio sin WhatsApp propio guardado: las de a mano salen normal");
+
 /* ======================  LA CONFIRMACIÓN AL RESERVAR: NUNCA A MANO  ====================== */
 titulo("La confirmación al reservar («Recibimos tu reserva») nunca sale para las citas a mano");
 mundo({ mano: true }); AHORA = HACE + 60e3;

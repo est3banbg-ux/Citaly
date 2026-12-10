@@ -2160,9 +2160,10 @@ function waCfg(){var w=B&&B.waAuto||{};return {on:w.on===true,conf:w.conf!==fals
 function waWebTxt(w){return w&&w.mano?"Los recordatorios salen para las citas que reservan en tu página y para las que metés a mano. La confirmación, solo para las de tu página.":"Sale para las citas que tus clientes reservan en tu página."}
 /* ¿El Worker le puede escribir a este número? = waTo() del Worker: del país del negocio, sin o con su código. */
 function waTelOk(t){var n=String(t==null?"":t).replace(/\D/g,""),c=(C.countries||[]).filter(function(x){return x[0]===(B&&B.country||"CR")})[0]||["CR","","506",8];return n.length===c[3]||(n.length===c[2].length+c[3]&&n.indexOf(c[2])===0)}
-/* Con las citas a mano, el Worker deja de leer las citas de mañana cuando ya mandó todo (biz.waDay). Si el dueño agenda, mueve o le pone número a una cita
-   de estos días, biz.waManAt (hora del servidor) le avisa que las vuelva a leer. Sin el ajuste no escribe nada. Nunca toca la cita. */
-function waManPing(d,o){var w=waCfg(),t=ymd(new Date());if(!w.on||!w.mano||!w.rem||!BID||!d||!d.date||!active(d)||d.st==="Lista"||d.date<t||d.date>addD(t,2))return;o=o||{};
+/* Con las citas a mano, el Worker deja de leer las citas de mañana cuando ya mandó todo (biz.waDay) y las de hoy hasta biz.waPreN. Si el dueño agenda, mueve o
+   le pone número a una cita de estos días, biz.waManAt (hora del servidor) le avisa que las vuelva a leer. Sin el ajuste no escribe nada. Nunca toca la cita. */
+function waManPing(d,o){var w=waCfg(),t=ymd(new Date());if(!w.on||!w.mano||!BID||!d||!d.date||!active(d)||d.st==="Lista"||d.date<t||d.date>addD(t,2)||waTopeOn(B))return;o=o||{};
+  if(d.date===t?!(w.antes&&waPrePais()):!w.rem)return; // hoy: solo si sale el del mismo día; mañana o pasado: solo si sale el del día antes. Sin mensajes este mes (waTope), nada: reabriría el día en cada guardado
   var dg=function(x){return String(x==null?"":x).replace(/\D/g,"")};if(o._id&&o.date===d.date&&o.time===d.time&&dg(o.tel)===dg(d.tel)&&active(o)&&o.st!=="Lista")return; // mismo día, hora y número (aunque cambie cómo se escribe): nada que releer
   db.doc("biz/"+BID).set({waManAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(function(){})}
 /* Solo en países con una hora fija todo el año (= WA_PRE_PAIS del Worker): en México, Chile, EE. UU. y España la hora podría salir corrida. */

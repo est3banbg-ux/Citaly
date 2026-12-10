@@ -141,6 +141,38 @@ with Banco() as b:
         b.ok("[ping · %s] agendar y mover citas para mañana no escribe nada en el negocio" % nombre, guardadas == 2 and len(biz_w(b, p)) == n0, [guardadas, biz_w(b, p)[n0:]])
         p.context.close()
 
+    # ---------- 2b) waManPing según qué recordatorio está encendido y si quedan mensajes (revisión del 9 dic) ----------
+    HOY0 = dia(0, saltar_domingo=False)
+    d, u = consultorio(waAuto={"on": True, "conf": True, "rem": False, "antes": 30, "mano": True})
+    d["biz/U1/jobs/961"] = cita("961", date=HOY0, time="09:40", tel="12")
+    p = abrir_app(b, d, u, "nitro")
+    PING = """([wa,f,extra])=>{B.waAuto=Object.assign({on:true,mano:true},wa);Object.assign(B,extra||{});var n=window.__WRITES.filter(x=>x[1]==='biz/U1'&&x[2]&&'waManAt' in x[2]).length;
+      waManPing({id:'x',date:f,time:'10:00',tel:'88887777',st:'Confirmada'},{});return window.__WRITES.filter(x=>x[1]==='biz/U1'&&x[2]&&'waManAt' in x[2]).length-n}"""
+    MAN2 = p.evaluate("()=>addD(ymd(new Date()),1)")
+    TOPE = p.evaluate("()=>ymd(new Date()).slice(0,7)+'|'+waMax(waPlan())")  # sin mensajes este mes en su plan
+    HOYJ = p.evaluate("()=>ymd(new Date())")
+    for que, wa, f, extra, esp in (
+        ("solo el del mismo día encendido, cita de HOY: avisa", {"rem": False, "antes": 30}, HOYJ, None, 1),
+        ("solo el del mismo día encendido, cita de MAÑANA: no avisa", {"rem": False, "antes": 30}, MAN2, None, 0),
+        ("solo el del día antes encendido, cita de HOY: no avisa", {"rem": True, "antes": 0}, HOYJ, None, 0),
+        ("solo el del día antes encendido, cita de MAÑANA: avisa", {"rem": True, "antes": 0}, MAN2, None, 1),
+        ("los dos apagados, cita de HOY: no avisa", {"rem": False, "antes": 0}, HOYJ, None, 0),
+        ("los dos apagados, cita de MAÑANA: no avisa", {"rem": False, "antes": 0}, MAN2, None, 0),
+        ("mismo día encendido pero negocio de México (no sale ahí), cita de HOY: no avisa", {"rem": False, "antes": 30}, HOYJ, {"country": "MX"}, 0),
+        ("los dos encendidos pero sin mensajes este mes (waTope), cita de HOY: no avisa", {"rem": True, "antes": 30}, HOYJ, {"country": "CR", "waTope": TOPE}, 0),
+        ("los dos encendidos pero sin mensajes este mes (waTope), cita de MAÑANA: no avisa", {"rem": True, "antes": 30}, MAN2, {"waTope": TOPE}, 0),
+        ("con el tope de un mes pasado: avisa otra vez", {"rem": True, "antes": 30}, MAN2, {"waTope": "2020-01|150"}, 1),
+    ):
+        n = p.evaluate(PING, [wa, f, extra])
+        b.ok("[ping] %s" % que, n == esp, n)
+    # el caso de la revisión: número corregido a las 9:06 en una cita a mano de hoy a las 9:40, con solo el aviso de 30 min encendido
+    p.evaluate("()=>{B.waAuto={on:true,conf:true,rem:false,antes:30,mano:true};B.country='CR';delete B.waTope}")
+    k = len(pings(b, p))
+    p.evaluate("()=>{var j=JOBS.find(x=>x._id==='961'),d=Object.assign({},j,{tel:'88112299'});delete d._id;d.id='961';return writeJob(d,j)}"); p.wait_for_timeout(800)
+    b.ok("[ping] corregir el número de una cita a mano de HOY con solo el del mismo día: avisa (si no, el de hoy podía no salir nunca)", len(pings(b, p)) == k + 1 and p.evaluate("()=>window.__DB['biz/U1/jobs/961'].tel") == "88112299", pings(b, p)[k:])
+    b.ok("[ping] sin errores de JS", not p.errs, p.errs[:2])
+    p.context.close()
+
     # ---------- 3) Mensaje de confirmación por WhatsApp (botón de la cita) ----------
     d, u = consultorio(waAuto={"on": True, "conf": True, "rem": True})
     p = abrir_app(b, d, u, "nitro")
