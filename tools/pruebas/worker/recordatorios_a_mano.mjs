@@ -176,8 +176,8 @@ try {
   for (const ref of ["origin/main", "main"]) { try { viejo = execFileSync("git", ["show", ref + ":webhook/worker.js"], { cwd: aqui, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); break; } catch (e) {} }
   if (viejo) { const f = path.join(os.tmpdir(), "citaly-worker-main-mano-" + process.pid + ".mjs"); fs.writeFileSync(f, viejo); W0 = (await import(pathToFileURL(f).href)).default; fs.unlinkSync(f); }
 } catch (e) {}
-// el único cambio a propósito en lo que se le pide a Firestore: la consulta de negocios del día antes también pide waManAt
-const huella = () => LOG.map((l) => l.m + " " + l.url + " " + l.body.replace(/assertion=\S*/g, "").split(',{"fieldPath":"waManAt"}').join("")).join("\n");
+// el único cambio a propósito en lo que se le pide a Firestore: las consultas de negocios también piden waManAt (y la del mismo día, waPreAt)
+const huella = () => LOG.map((l) => l.m + " " + l.url + " " + l.body.replace(/assertion=\S*/g, "").split(',{"fieldPath":"waManAt"}').join("").split(',{"fieldPath":"waPreAt"}').join("")).join("\n");
 async function corrida(w, extra, antes) {
   AHORA = a("16:05"); mundo({ antes, ...extra }); const hs = []; // (el vencimiento del plan sale del reloj: igual en las dos)
   for (const [h, cual, env] of [["16:05", "*/10 * * * *", ENVC], ["16:35", "*/10 * * * *", ENVC], ["17:05", "*/10 * * * *", ENVC], ["18:00", "0 * * * *", ENV0], ["19:10", "0 * * * *", ENV0]]) {
@@ -294,6 +294,34 @@ for (const st of ["Lista", "Cancelada", "No vino"]) { AHORA = a("16:55"); hoyMan
 AHORA = a("16:55"); hoyMano({ time: "17:00" }); await c10(); ok(META.wa.length === 0, "una cita a mano que ya casi empieza (5 min) o que ya pasó: no sale");
 AHORA = a("16:55"); hoyMano({}, { mano: false }); await c10(); ok(META.wa.length === 0 && !marcas(J_("b1", "m2")).length, "sin el ajuste, la de a mano de hoy no recibe el del mismo día");
 AHORA = a("16:55"); hoyMano({ waR: a("16:30") }); await c10(); ok(META.wa.length === 0, "si le llegó el del día antes hace menos de 1 hora, no se le escribe dos veces seguidas");
+
+titulo("Con el ajuste: pocas lecturas también en el mismo día");
+AHORA = a("09:00"); hoyMano(); LOG = []; await c10();
+const leeHoy = () => LOG.filter((x) => x.url.includes("/biz/b1:runQuery") && x.body.includes(`"${HOY}"`)).length;
+ok(leeHoy() === 1 && doc("biz/b1").waPreN === a("09:30") && doc("biz/b1").waPreAt === a("09:00") - 60e3, "a las 9:00 lee las citas de hoy una vez, deja para volver a las 9:30 y anota cuándo leyó (waPreAt, solo con el ajuste)");
+LOG = []; AHORA = a("09:10"); await c10(); igual(leeHoy(), 0, "a las 9:10, sin aviso de la app, no las vuelve a leer");
+mano("b1", "m11", { date: HOY, time: "11:00", tel: "88880021", at: a("09:12") }); put("biz/b1", { ...doc("biz/b1"), waManAt: new Date(a("09:12")) });
+LOG = []; AHORA = a("09:20"); await c10();
+ok(leeHoy() === 1 && doc("biz/b1").waPreN === a("09:50") && META.wa.length === 0, "con el aviso de la app (cita nueva de hoy a las 11:00): las relee en el siguiente disparo y no le escribe hasta que pase 1 hora desde que se agendó (9:12 → 10:12, va a mirar a las 9:50 y luego a las 10:12)");
+AHORA = a("09:30"); hoyMano({}, { mano: false }); LOG = []; await c10(); igual(doc("biz/b1").waPreAt, undefined, "sin el ajuste no se escribe waPreAt (igual que antes)");
+
+titulo("Con el ajuste: el dueño corrige el número («✏️ Corregir el número»)");
+mundo({ mano: true }); cita("b1", "w3", { date: MAN, time: "18:00", tel: "12", at: HACE, waC: HACE }); AHORA = a("16:05"); await c10();
+ok(J_("b1", "m4").waE === "tel" && J_("b1", "w3").waE === "tel", "(a las 4:05 la de a mano y una de la página con el número malo quedaron con waE = tel)");
+put("biz/b1/jobs/m4", { ...J_("b1", "m4"), tel: "88880014" }); put("biz/b1/jobs/w3", { ...J_("b1", "w3"), tel: "88880023" }); put("biz/b1", { ...doc("biz/b1"), waManAt: new Date(a("16:20")) });
+META.wa = []; AHORA = a("16:25"); await c10();
+ok(para().join() === "50688880014" && J_("b1", "m4").waRd === MAN && J_("b1", "m4").waE === "", "la de a mano con el número corregido: se relee, sale y se le quita el aviso");
+ok(!J_("b1", "w3").waR, "la de la página con el número corregido sigue como antes (no se reintenta): sin el ajuste nada cambia para esas");
+mundo({ mano: true }); AHORA = a("16:05"); await c10();
+put("biz/b1/jobs/m4", { ...J_("b1", "m4"), tel: "1234" }); put("biz/b1", { ...doc("biz/b1"), waManAt: new Date(a("16:20")) });
+META.wa = []; AHORA = a("16:25"); await c10(); ok(META.wa.length === 0 && J_("b1", "m4").waRn === 1, "si lo «corrige» por otro número que tampoco sirve, no se intenta de balde");
+AHORA = a("17:00"); hoyMano({ time: "18:00", tel: "123" }); AHORA = a("17:25"); await c10();
+ok(J_("b1", "m2").waE === "tel" && doc("biz/b1").waPreN === a("17:55"), "mismo día: a las 5:25 no sale por el número (cita de las 6:00)");
+put("biz/b1/jobs/m2", { ...J_("b1", "m2"), tel: "8888-0012" });
+META.wa = []; AHORA = a("17:35"); await c10(); igual(META.wa.length, 0, "si la app no avisa, no se entera hasta las 5:55 (y ya no daría tiempo)");
+put("biz/b1", { ...doc("biz/b1"), waManAt: new Date(a("17:36")) });
+AHORA = a("17:45"); await c10();
+ok(para().join() === "50688880012" && J_("b1", "m2").waPd === HOY + " 18:00" && J_("b1", "m2").waE === "", "con el aviso de la app (corrigió el número): a las 5:45 sale el de hoy");
 
 /* ======================  LA CONFIRMACIÓN AL RESERVAR: NUNCA A MANO  ====================== */
 titulo("La confirmación al reservar («Recibimos tu reserva») nunca sale para las citas a mano");

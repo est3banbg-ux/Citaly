@@ -1121,7 +1121,7 @@ async function waCiclo(env, max) {
         if (aMano && !waTieneTel(j.tel)) continue; // a mano y sin número: no se intenta, no gasta y no queda marcada
         if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
         if (j.waRd === man) continue; // ya salió
-        if (j.waRt === man && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waRn >= 2)) continue; // no insistir con lo que no va a salir
+        if (j.waRt === man && ((j.waE === "tel" && !(aMano && waTo(j.tel, b.country))) || j.waE === "tope" || j.waE === "freno" || +j.waRn >= 2)) continue; // no insistir con lo que no va a salir (a mano: si el dueño ya corrigió el número, se intenta otra vez)
         if (j.waC && now - j.waC < WA_ESPERA) { pend = true; continue; } // acaba de recibir la confirmación: no escribirle dos veces seguidas
         if (sub + 5 > max) { pend = true; break; }
         const res = await waJob(env, tk, { bid, jid, b, j, pl, now, kind: "rem" });
@@ -1144,13 +1144,14 @@ async function waCiclo(env, max) {
    (para esas, «reservó hace menos de 1 hora» es cuando se agendó: at; sin at no frena). Mismo plan, mismo cupo y mismos frenos.
    Para no leer las citas de cada negocio cada 10 minutos, guarda en biz.waPreN cuándo volver a mirar: la próxima cita que toca avisar o,
    como mucho, 30 minutos después (una reserva nueva se ve a más tardar ahí; a quien reservó hace menos de 1 hora igual no se le manda).
+   Con las citas a mano también guarda biz.waPreAt (cuándo las leyó): si la app avisa después (biz.waManAt), se vuelven a leer en el próximo disparo.
    Devuelve cuántas llamadas gastó, para que waCiclo use lo que sobra. */
 async function waAntes(env, max) {
   if (!waLive(env) || max < 8) return 0;
   const now = Date.now(), enHora = (c) => { const h = waLoc(now, c).getUTCHours(); return h >= WA_PH0 && h < WA_PH1; };
   if (!WA_PRE_PAIS.some(enHora)) return 0; // de noche en todos los países: ni una llamada
   const tk = await token(env), H = { authorization: "Bearer " + tk, "content-type": "application/json" }, sel = (a) => ({ fields: a.map((f) => ({ fieldPath: f })) });
-  const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waPreN"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.antes" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(WA_ANTES[0]) } } }, limit: 300 } }) });
+  const q = await fetch(`${fs(env)}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: { select: sel(["name", "slug", "country", "wa", "waAuto", "waPreN", "waManAt", "waPreAt"]), from: [{ collectionId: "biz" }], where: { fieldFilter: { field: { fieldPath: "waAuto.antes" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(WA_ANTES[0]) } } }, limit: 300 } }) });
   let sub = 2;
   if (!q.ok) { console.log("wa antes: no se pudo leer los negocios", q.status); return sub; }
   let negocios = (await q.json()).filter((x) => x.document).map((x) => x.document);
@@ -1158,7 +1159,8 @@ async function waAntes(env, max) {
   for (const d of negocios) {
     if (sub + 7 > max) break;
     const bid = d.name.split("/").pop(), b = dec(d.fields), w = b.waAuto || {}, min = waAntesMin(w);
-    if (w.on !== true || !min || !waPrePais(b.country) || !enHora(b.country) || +b.waPreN > now || !waLiveBiz(env, bid)) continue;
+    const mano = waManoOn(w), aviso = mano && +b.waManAt > (+b.waPreAt || 0); // con las citas a mano: la app avisó (agendó, movió o corrigió el número de una cita de estos días) después de la última lectura
+    if (w.on !== true || !min || !waPrePais(b.country) || !enHora(b.country) || (+b.waPreN > now && !aviso) || !waLiveBiz(env, bid)) continue;
     try {
       // subs con fetch directo: un 429/503 pasajero NO es «sin plan» (se vuelve a intentar en el próximo disparo); 404 = sin mensualidad
       const rs = await fetch(`${fs(env)}/subs/${bid}`, { headers: H }); sub++;
@@ -1172,13 +1174,13 @@ async function waAntes(env, max) {
           const rows = (await r.json()).filter((x) => x.document).map((x) => ({ jid: x.document.name.split("/").pop(), j: dec(x.document.fields) })).sort((a, z) => String(a.j.time).localeCompare(String(z.j.time)));
           for (const { jid, j } of rows) {
             const aMano = j.web !== true;
-            if (aMano && !waManoOn(w)) continue; // decisión del 30 nov: sin «También para las citas que metés a mano», solo las reservas de la página
+            if (aMano && !mano) continue; // decisión del 30 nov: sin «También para las citas que metés a mano», solo las reservas de la página
             if (aMano && !waTieneTel(j.tel)) continue; // a mano y sin número: no se intenta ni se marca
             if (!j.time || j.st === "Cancelada" || j.st === "No vino" || j.st === "Lista") continue;
             const key = `${j.date} ${j.time}`, ini = waIni(j.date, j.time, b.country), toca = ini - min * 60e3 - WA_PRE_ANTES;
             if (!ini || j.waPd === key) continue; // ya salió para esta hora
             if (j.waA === "no" && j.waAd === key) continue; // ya avisó con el botón que no puede llegar a esta hora: no se le recuerda (ni se gasta)
-            if (j.waPt === key && (j.waE === "tel" || j.waE === "tope" || j.waE === "freno" || +j.waPn >= 2)) continue; // no insistir con lo que no va a salir
+            if (j.waPt === key && ((j.waE === "tel" && !(aMano && waTo(j.tel, b.country))) || j.waE === "tope" || j.waE === "freno" || +j.waPn >= 2)) continue; // no insistir con lo que no va a salir (a mano: con el número ya corregido, otra vez)
             if (ini - now < WA_PRE_MIN) continue; // ya casi es la hora: no sirve
             if (now < toca) { next = Math.min(next, toca); continue; } // todavía no
             const ult = Math.max(+j.at || 0, +j.waC || 0, +j.waR || 0); // at = cuándo reservó o, en las de a mano, cuándo se agendó (sin at, no frena)
@@ -1196,7 +1198,7 @@ async function waAntes(env, max) {
           }
         }
       }
-      await patch(env, tk, "biz/" + bid, { waPreN: V(Math.max(next, now)) }, true); sub++; // true: si borraron el negocio, no lo revive
+      await patch(env, tk, "biz/" + bid, mano ? { waPreN: V(Math.max(next, now)), waPreAt: V(now - 60e3) } : { waPreN: V(Math.max(next, now)) }, true); sub++; // true: si borraron el negocio, no lo revive. waPreAt (solo con las citas a mano) = cuándo se leyeron, con 1 min de margen
       if (alto) break;
     } catch (e) { console.log("wa antes", bid, String(e)); break; } // casi seguro el límite de llamadas de Cloudflare: se sigue en el próximo disparo
   }
