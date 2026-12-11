@@ -23,7 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261210a"></script>
+<script src="../cfg.js?v=20261211a"></script>
 <style>
 html{scroll-behavior:smooth;scroll-padding-top:70px}
 body{overflow-x:hidden}
@@ -671,7 +671,7 @@ function modeLink(){return document.documentElement.hasAttribute("data-th")?"":'
 var $=function(i){return document.getElementById(i)},C=CITALY;
 var DN=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"],DS=["dom","lun","mar","mié","jue","vie","sáb"];
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function crc(n){return "₡"+Math.round(n||0).toLocaleString("es-CR")}
+function crc(n){if(C.mon&&C.mon.c!=="CRC"&&C.dinero)return C.dinero(Math.round(n||0));return "₡"+Math.round(n||0).toLocaleString("es-CR")} // en la moneda del negocio (pub.country / pub.cur); sin país, colones como siempre
 function tm(s){var p=String(s||"0:0").split(":");return +p[0]*60+ +p[1]}
 function fh(s){var m=tm(s),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?":"+(mi<10?"0":"")+mi:"")+" "+(h<12?"am":"pm")}
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return ((h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":""))||"0 min"}
@@ -687,7 +687,7 @@ var WA_SVG='<svg class="wasvg" viewBox="0 0 24 24" fill="currentColor" aria-hidd
 var slug=(new URLSearchParams(location.search).get("n")||"marlon").toLowerCase().replace(/[^a-z0-9-]/g,"");
 var P=null,FOTOS=[],OPEN=false,db=null;
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
-if(!slug||!db)nf();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){nf();return}P=d.data();pxInit();
+if(!slug||!db)nf();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){nf();return}P=d.data();if(C.usarMoneda)C.usarMoneda(P);pxInit();
   return Promise.all([
     estPub(P.biz).then(function(ok){OPEN=!!(ok&&P.open!==false)}),
     db.collection("pub/"+slug+"/fotos").orderBy("i").limit(Math.min(12,(P.cap&&+P.cap.fot)||12)).get().then(function(s){FOTOS=s.docs.map(function(x){return x.data()}).filter(function(f){return img(f.img)})}).catch(function(){FOTOS=[]})
@@ -851,7 +851,7 @@ function statsOf(svcs,H,showP,vehOn,zones){
   var prices=svcs.map(function(s){return vehOn&&s.vx?C.vrange(s,P.veh)[0]:(+s.p||0)}).filter(function(p){return p>0}),minP=prices.length?Math.min.apply(null,prices):0,days=0,k,stats=[];
   for(k=0;k<7;k++)if(H[k]&&H[k].on)days++;
   stats.push(showP&&minP?[crc(minP),"precio desde"]:svcs.length?[String(svcs.length),svcs.length===1?"servicio":"servicios"]:["1 min","para agendar"]);
-  if(P.home){var fz=zones.filter(function(z){return !z.ask}).map(function(z){return +z.fee||0}),mf=fz.length?Math.min.apply(null,fz):-1;stats.push(mf<0?["🏠","Vamos donde estés"]:mf===0?["₡0","de traslado a domicilio"]:[crc(mf),"traslado desde"])}
+  if(P.home){var fz=zones.filter(function(z){return !z.ask}).map(function(z){return +z.fee||0}),mf=fz.length?Math.min.apply(null,fz):-1;stats.push(mf<0?["🏠","Vamos donde estés"]:mf===0?[crc(0),"de traslado a domicilio"]:[crc(mf),"traslado desde"])}
   else stats.push(zoneShort(P.addr)?["📍",zoneShort(P.addr)]:["💬","Te respondemos por WhatsApp"]);
   stats.push(days?[String(days),days===1?"día a la semana":"días a la semana"]:(OPEN?["1 min","para agendar"]:["💬","Escríbenos por WhatsApp"]));
   return stats}
@@ -904,8 +904,8 @@ function renderPro(){var W=P.web||{},H=P.hours||[],col=P.color||C.colors[0],name
       +'</div></section>'}
   // 6. precios en tarjetas
   if(svcs.length){var hot=[],mx=0,mi=-1;svcs.forEach(function(s,i){if(s.hot)hot.push(i);if((+s.p||0)>mx){mx=+s.p||0;mi=i}});if(!hot.length&&svcs.length>1&&mi>=0)hot=[mi];
-    /* ancho de un precio en "em" con la letra de .pr-amt: ₡ 0.63 + 0.59 por cifra + 0.18 por separador, con 12 % de holgura por si carga otra letra */
-    var amtW=function(t){var d=t.replace(/\D/g,"").length;return ((.63+.59*d+.18*Math.max(0,t.length-d-1))*1.12).toFixed(2)};
+    /* ancho de un precio en "em" con la letra de .pr-amt: 0.63 por letra del símbolo (₡, Q, RD$…) + 0.59 por cifra + 0.18 por separador, con 12 % de holgura por si carga otra letra */
+    var amtW=function(t){var d=t.replace(/\D/g,"").length,sp=(t.match(/[.,\s]/g)||[]).length;return ((.63*Math.max(1,t.length-d-sp)+.59*d+.18*sp)*1.12).toFixed(2)};
     var plan=function(s,i){var best=hot.indexOf(i)>=0,sp=svcPrice(s,vehOn),bl=lines(s.desc||s.ds).slice(0,4);
       if(!bl.length)bl=[ty.bl,"Duración: "+durTxt(+s.d||60),OPEN?"Reserva en 1 minuto":"Agenda por WhatsApp","Te confirmamos por WhatsApp"];
       return '<article class="pr-plan'+(best?" best":"")+'"><span class="pr-lbl">'+(best?"El más completo":"")+'</span><div class="pr-ph"><span class="pr-pic">'+C.ico(s.ic||"✨")+'</span><h3>'+esc(s.n)+'</h3></div>'
