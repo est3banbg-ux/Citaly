@@ -1308,6 +1308,60 @@ async function waSig(env, body, sig) {
   let d = 0; for (let i = 0; i < exp.length; i++) d |= exp.charCodeAt(i) ^ sig.charCodeAt(i);
   return d === 0;
 }
+/* POST /ia/admin → gasto del asistente con IA para el admin (Plata → Asistente IA, admin/nuevo/iaadmin.js). SOLO LEE:
+   - ia/_mes_{AAAA-MM} de los últimos 6 meses: u = gasto estimado (millonésimas de dólar), up = parte de las pruebas gratis, n = llamadas a Claude;
+   - ia/{negocio}_{día} e ia/{negocio}_{día}_ayuda de los últimos 14 días (hora de Costa Rica) de los negocios que manda el admin: n = pedidos, ti/to = tokens;
+   - si está ANTHROPIC_ADMIN_KEY, lo que Anthropic cobró de verdad este mes (cost_report, días UTC hasta ayer; «amount» viene en CENTAVOS).
+   La llave nunca sale del Worker. Solo el admin (ADMIN_EMAIL o ADMIN_MAIL) con correo verificado. */
+async function iaAdmin(req, env) {
+  let b; try { b = await req.json(); } catch (e) { return jr(req, { error: "datos" }, 400); }
+  const u = await fbUser(clip(b.idToken, 4000), env); if (!u) return jr(req, { error: "sesion" }, 401);
+  const adm = String(env.ADMIN_EMAIL || ADMIN_MAIL || "").trim().toLowerCase();
+  if (!adm || !u.emailVerified || String(u.email || "").toLowerCase() !== adm) return jr(req, { error: "admin" }, 403);
+  const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => String(x)).filter((x) => /^[\w-]{1,60}$/.test(x)))].slice(0, 400);
+  const tk = await token(env), now = Date.now(), H = { authorization: "Bearer " + tk, "content-type": "application/json" };
+  const meses = []; let [y, m] = waYm(now).split("-").map(Number);
+  for (let i = 0; i < 6; i++) { meses.push(`${y}-${String(m).padStart(2, "0")}`); if (!--m) { m = 12; y--; } }
+  const dias = []; for (let i = 0; i < 14; i++) dias.push(crDay(now - i * 864e5));
+  const names = meses.map((mm) => "ia/_mes_" + mm);
+  ids.forEach((id) => dias.forEach((d) => { names.push(`ia/${id}_${d}`); names.push(`ia/${id}_${d}_ayuda`); })); // cada documento pedido es una lectura aunque no exista
+  const mes = {}, neg = {}, num = (f, k) => +(((f || {})[k] || {}).integerValue || 0);
+  try {
+    for (let i = 0; i < names.length; i += 300) {
+      const r = await fetch(`${fs(env)}:batchGet`, { method: "POST", headers: H, body: JSON.stringify({ documents: names.slice(i, i + 300).map((x) => iaDoc(env, x)) }) });
+      if (!r.ok) return jr(req, { error: "firestore" }, 502);
+      for (const x of await r.json()) {
+        if (!x || !x.found) continue;
+        const id = x.found.name.split("/").pop(), f = x.found.fields || {};
+        if (id.startsWith("_mes_")) { mes[id.slice(5)] = { u: num(f, "u"), up: num(f, "up"), n: num(f, "n") }; continue; }
+        const mm = id.match(/^(.+)_(\d{4}-\d{2}-\d{2})(_ayuda)?$/); if (!mm) continue;
+        const o = (neg[mm[1]] = neg[mm[1]] || {}), d = (o[mm[2]] = o[mm[2]] || { n: 0, a: 0, ti: 0, to: 0 });
+        if (mm[3]) d.a += num(f, "n"); else d.n += num(f, "n");
+        d.ti += num(f, "ti"); d.to += num(f, "to");
+      }
+    }
+  } catch (e) { return jr(req, { error: "firestore" }, 502); } // sin datos a medias
+  // Lo que cobró Anthropic de verdad este mes (días UTC, hasta ayer: el de hoy todavía no sale completo)
+  let real = null;
+  if (env.ANTHROPIC_ADMIN_KEY) {
+    try {
+      const d0 = new Date(now), ini = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)).toISOString(), fin = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate())).toISOString();
+      let cents = 0, page = "", vueltas = 0; const pd = {};
+      if (fin > ini) do {
+        const url = `https://api.anthropic.com/v1/organizations/cost_report?starting_at=${encodeURIComponent(ini)}&ending_at=${encodeURIComponent(fin)}&bucket_width=1d&limit=31` + (page ? "&page=" + encodeURIComponent(page) : "");
+        const ac = new AbortController(), t8 = setTimeout(() => ac.abort(), 8000);
+        let r; try { r = await fetch(url, { headers: { "x-api-key": String(env.ANTHROPIC_ADMIN_KEY).trim(), "anthropic-version": "2023-06-01" }, signal: ac.signal }); } finally { clearTimeout(t8); }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { real = { error: String(((j.error || {}).message) || r.status).slice(0, 160) }; break; }
+        for (const bk of j.data || []) { let c = 0; for (const x of bk.results || []) if (!x.currency || x.currency === "USD") c += +x.amount || 0; cents += c; const k = String(bk.starting_at || "").slice(0, 10); if (k) pd[k] = (pd[k] || 0) + c / 100; }
+        page = j.has_more ? String(j.next_page || "") : "";
+      } while (page && ++vueltas < 3);
+      if (!real) real = { usd: cents / 100, dias: pd, desde: ini.slice(0, 10), hasta: fin.slice(0, 10) };
+    } catch (e) { real = { error: "No se pudo consultar a Anthropic (tardó mucho o no hubo red)" }; }
+  }
+  const { tope, topeP } = iaTopes(env);
+  return jr(req, { ok: true, at: now, meses, dias, mes, neg, tope, topeP, lim: IA_LIM, real, llave: !!env.ANTHROPIC_ADMIN_KEY, tc: TC });
+}
 async function waMeta(req, env) {
   const body = await req.text();
   if (!(await waSig(env, body, req.headers.get("x-hub-signature-256") || ""))) return new Response("firma inválida", { status: 401 });
@@ -1500,6 +1554,7 @@ export default {
     if (path === "/wa/prueba") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? waPrueba(req, env) : new Response("ok");
     if (path === "/wa/admin") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? waAdmin(req, env) : new Response("ok");
     if (path === "/wa/meta") return req.method === "GET" ? waVerify(req, env) : req.method === "POST" ? waMeta(req, env) : new Response("ok");
+    if (path === "/ia/admin") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? iaAdmin(req, env) : new Response("ok");
     if (path === "/ia") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? ia(req, env) : new Response("ok");
     if (req.method !== "POST") return new Response("ok");
     const body = await req.text();
