@@ -61,6 +61,11 @@ Variables nuevas (Texto, **todas opcionales**):
 
 Usa `ANTHROPIC_API_KEY` y la cuenta de servicio que ya están. El correo del 70 % usa `RESEND_KEY` y va a `ADMIN_EMAIL`.
 
+**Gasto del asistente en el admin (Plata → Asistente IA, ruta `/ia/admin`, 10 dic 2026).** Solo lee: los conteos de `ia/` (gasto estimado del mes, pedidos por negocio y día) y, si está la llave de abajo, lo que Anthropic cobró de verdad este mes (días completos en hora UTC, hasta ayer). Solo el admin (`ADMIN_EMAIL`) con correo verificado.
+- `ANTHROPIC_ADMIN_KEY` (**Secreto**, opcional) = llave de **administrador** de la organización «Citaly» en la consola de Claude (Configuración → Claves de administrador; empieza con `sk-ant-admin`). Sin ella, la pestaña muestra solo el estimado.
+- ⚠️ Una llave de administrador controla TODA la organización (crea y borra llaves, invita gente). Ponela solo como **Secreto** en Cloudflare, nunca en el código, en un chat ni en una foto. Si se filtra: consola → Claves de administrador → borrarla.
+- Lo de «Anthropic cobró» es de toda la organización: también entra «Llenar con los mensajes del cliente» (`/importar`, Sonnet), que no suma en el estimado del asistente.
+
 **Publicar (en este orden: primero el Worker, después la app).** La app nueva sabe usar el Worker viejo (muestra el asistente de antes), pero el Worker viejo no conoce el chat.
 1. Cloudflare → Workers → `bitter-brook-9ee2` → Editar código → borrar todo → pegar el `webhook/worker.js` nuevo → **Implementar**.
 2. Comprobar que quedó. En la compu, abrir **Símbolo del sistema** (cmd) y pegar esto en una sola línea:
