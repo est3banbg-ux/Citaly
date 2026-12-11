@@ -176,6 +176,7 @@ igual(r.j.mes, { "2026-12": { u: 1250000, up: 250000, n: 40 }, "2026-11": { u: 3
 igual(r.j.neg, { b1: { "2026-12-10": { n: 3, a: 2, ti: 9500, to: 1300 }, "2026-12-01": { n: 1, a: 0, ti: 100, to: 10 } }, biz_x: { "2026-12-09": { n: 4, a: 0, ti: 400, to: 40 } } },
   "por negocio y día: pedidos, ayudas y tokens; solo los negocios pedidos (también con «_» en el id) y solo 14 días");
 igual([r.j.tope, r.j.topeP], [90e6, 36e6], "tope del mes (IA_MES_USD, 90 de fábrica) y sub-tope de las pruebas (40 %)");
+igual(r.j.precio, [0.10, 0.50], "manda el precio del modelo del chat (haiku de fábrica) para el costo por negocio");
 igual(r.j.lim, { trial: 40, arranque: 5, turbo: 40, nitro: 150, ayuda: 20 }, "trae los pedidos por día de cada plan");
 igual([r.j.real, r.j.llave], [null, false], "sin ANTHROPIC_ADMIN_KEY no le pregunta a Anthropic");
 ok(META.an.length === 0, "…y no hace la llamada");
@@ -195,7 +196,7 @@ titulo("Lo que cobró Anthropic");
 const ENVK = { ...ENVA, ANTHROPIC_ADMIN_KEY: " sk-ant-admin-secreta " };
 limpio(); META.anR = () => ({ data: [{ starting_at: "2026-12-01T00:00:00Z", ending_at: "2026-12-02T00:00:00Z", results: [{ amount: "123.45", currency: "USD" }, { amount: "6.55", currency: "USD" }] }, { starting_at: "2026-12-02T00:00:00Z", results: [{ amount: "70", currency: "USD" }] }], has_more: false });
 r = await pedir({ idToken: await ADM(), ids: ["b1"] }, ENVK);
-igual(r.j.real, { usd: 2, dias: { "2026-12-01": 1.3, "2026-12-02": 0.7 }, desde: "2026-12-01", hasta: "2026-12-10" }, "suma lo cobrado: Anthropic manda CENTAVOS (\"123.45\" = US$1,2345)");
+igual(r.j.real, { usd: 2, dias: { "2026-12-01": 1.3, "2026-12-02": 0.7 }, mes: "2026-12", desde: "2026-12-01", hasta: "2026-12-10", parcial: false }, "suma lo cobrado: Anthropic manda CENTAVOS (\"123.45\" = US$1,2345)");
 const a = META.an[0] || {};
 ok(a.key === "sk-ant-admin-secreta" && a.ver === "2023-06-01" && !a.url.includes("sk-ant"), "la llave va en el encabezado (sin espacios), nunca en el link");
 ok(a.url.includes("starting_at=2026-12-01T00%3A00%3A00.000Z") && a.url.includes("ending_at=2026-12-10T00%3A00%3A00.000Z") && a.url.includes("bucket_width=1d"), "del 1 del mes hasta ayer (UTC), por día");
@@ -205,7 +206,7 @@ limpio(); let pag = 0; META.anR = (url) => { pag++; return url.includes("page=")
 r = await pedir({ idToken: await ADM(), ids: [] }, ENVK);
 ok(pag === 2 && r.j.real.usd === 2, "sigue a la página siguiente cuando hay más");
 limpio(); META.anR = () => ({ data: [], has_more: true, next_page: "otra" }); r = await pedir({ idToken: await ADM(), ids: [] }, ENVK);
-ok(META.an.length === 3 && r.j.ok, "nunca pide más de 3 páginas (no se queda dando vueltas)");
+ok(META.an.length === 3 && r.j.ok && r.j.real.parcial === true, "nunca pide más de 3 páginas (no se queda dando vueltas) y avisa que vino incompleto");
 limpio(); META.anR = () => ({ error: { type: "authentication_error", message: "invalid x-api-key" } }); META.anSt = 401;
 r = await pedir({ idToken: await ADM(), ids: ["b1"] }, ENVK);
 ok(r.j.ok === true && r.j.real && r.j.real.error === "invalid x-api-key", "si la llave no sirve lo dice, y lo demás sale igual");

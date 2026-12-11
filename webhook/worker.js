@@ -1,7 +1,7 @@
 /* Citaly · webhook de Polar → activa el plan solo.
    Cloudflare Worker. Variables (secretos): POLAR_WEBHOOK_SECRET, FB_PROJECT (citaly-cb101),
    FB_CLIENT_EMAIL, FB_PRIVATE_KEY (de la cuenta de servicio de Firebase). Guía: LEEME.md
-   Asistente con IA (ruta /ia): además ANTHROPIC_API_KEY (secreto).
+   Asistente con IA (ruta /ia): además ANTHROPIC_API_KEY (secreto). Gasto del asistente en el admin (ruta /ia/admin): opcional ANTHROPIC_ADMIN_KEY (secreto, llave de administrador).
    Llenar negocio con mensajes (ruta /importar, solo admin): ANTHROPIC_API_KEY y ADMIN_EMAIL (correo del admin); opcional IMPORT_MODEL.
    Resolver links cortos de video (ruta /enlace): solo necesita la sesión del usuario.
    Avisos al celular (ruta /push): usa la misma cuenta de servicio (Firebase Cloud Messaging).
@@ -1346,21 +1346,24 @@ async function iaAdmin(req, env) {
   if (env.ANTHROPIC_ADMIN_KEY) {
     try {
       const d0 = new Date(now), ini = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)).toISOString(), fin = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate())).toISOString();
-      let cents = 0, page = "", vueltas = 0; const pd = {};
-      if (fin > ini) do {
-        const url = `https://api.anthropic.com/v1/organizations/cost_report?starting_at=${encodeURIComponent(ini)}&ending_at=${encodeURIComponent(fin)}&bucket_width=1d&limit=31` + (page ? "&page=" + encodeURIComponent(page) : "");
-        const ac = new AbortController(), t8 = setTimeout(() => ac.abort(), 8000);
-        let r; try { r = await fetch(url, { headers: { "x-api-key": String(env.ANTHROPIC_ADMIN_KEY).trim(), "anthropic-version": "2023-06-01" }, signal: ac.signal }); } finally { clearTimeout(t8); }
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) { real = { error: String(((j.error || {}).message) || r.status).slice(0, 160) }; break; }
-        for (const bk of j.data || []) { let c = 0; for (const x of bk.results || []) if (!x.currency || x.currency === "USD") c += +x.amount || 0; cents += c; const k = String(bk.starting_at || "").slice(0, 10); if (k) pd[k] = (pd[k] || 0) + c / 100; }
-        page = j.has_more ? String(j.next_page || "") : "";
-      } while (page && ++vueltas < 3);
-      if (!real) real = { usd: cents / 100, dias: pd, desde: ini.slice(0, 10), hasta: fin.slice(0, 10) };
+      let cents = 0, page = "", vueltas = 0, parcial = false; const pd = {};
+      const ac = new AbortController(), t8 = setTimeout(() => ac.abort(), 8000); // 8 s para TODO (todas las páginas, también leer el JSON)
+      try {
+        if (fin > ini) do {
+          const url = `https://api.anthropic.com/v1/organizations/cost_report?starting_at=${encodeURIComponent(ini)}&ending_at=${encodeURIComponent(fin)}&bucket_width=1d&limit=31` + (page ? "&page=" + encodeURIComponent(page) : "");
+          const r = await fetch(url, { headers: { "x-api-key": String(env.ANTHROPIC_ADMIN_KEY).trim(), "anthropic-version": "2023-06-01" }, signal: ac.signal });
+          const j = await r.json().catch((e) => { if (ac.signal.aborted) throw e; return {}; });
+          if (!r.ok) { real = { error: String(((j.error || {}).message) || r.status).slice(0, 160) }; break; }
+          for (const bk of j.data || []) { let c = 0; for (const x of bk.results || []) if (!x.currency || x.currency === "USD") c += +x.amount || 0; cents += c; const k = String(bk.starting_at || "").slice(0, 10); if (k) pd[k] = (pd[k] || 0) + c / 100; }
+          page = j.has_more ? String(j.next_page || "") : "";
+          if (page && vueltas === 2) parcial = true;
+        } while (page && ++vueltas < 3);
+      } finally { clearTimeout(t8); }
+      if (!real) real = { usd: cents / 100, dias: pd, mes: ini.slice(0, 7), desde: ini.slice(0, 10), hasta: fin.slice(0, 10), parcial };
     } catch (e) { real = { error: "No se pudo consultar a Anthropic (tardó mucho o no hubo red)" }; }
   }
   const { tope, topeP } = iaTopes(env);
-  return jr(req, { ok: true, at: now, meses, dias, mes, neg, tope, topeP, lim: IA_LIM, real, llave: !!env.ANTHROPIC_ADMIN_KEY, tc: TC });
+  return jr(req, { ok: true, at: now, meses, dias, mes, neg, tope, topeP, lim: IA_LIM, real, llave: !!env.ANTHROPIC_ADMIN_KEY, tc: TC, precio: IA_PRECIO[env.IA_CHAT_MODEL || "claude-haiku-5-5"] || null });
 }
 async function waMeta(req, env) {
   const body = await req.text();

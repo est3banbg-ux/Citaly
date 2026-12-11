@@ -31,6 +31,7 @@ def caso():
     neg("ia_pru", "Uñas en Prueba", {"plan": "trial", "status": "trial", "tier": None})
     neg("ia_pau", "Taller en Pausa", {"tier": "nitro", "status": "suspended"})
     neg("ia_ven", "Lavacar Vencido", {"tier": "turbo", "until": ts(-3)})
+    neg("ia_viejo", "Vencido hace un mes", {"tier": "turbo", "until": ts(-30)})
     neg("ia_xss", "<img src=x onerror=window.__XSS=1>Peludos", {"tier": "turbo"})
     return d
 
@@ -43,7 +44,7 @@ def resp(real=None, u=12_340_000, up=2_000_000, llave=False):
     return {"ok": True, "at": int(time.time() * 1000), "meses": M, "dias": D, "tc": 505,
             "mes": {M[0]: {"u": u, "up": up, "n": 140}, M[1]: {"u": 3_000_000, "up": 0, "n": 30}},
             "neg": neg, "tope": 90_000_000, "topeP": 36_000_000, "lim": {"trial": 40, "arranque": 5, "turbo": 40, "nitro": 150, "ayuda": 20},
-            "real": real, "llave": llave}
+            "real": real, "llave": llave, "precio": [0.10, 0.50]}
 
 
 def fetch_js(r):
@@ -59,11 +60,11 @@ with Banco() as b:
     t = T(p)
     b.ok("la pestaña «Asistente IA» existe en Plata y se abre", p.evaluate("()=>!!document.querySelector('#plTabs a[data-s=\"ia\"]')&&!document.getElementById('iaAdm').hidden"))
     req = p.evaluate("()=>window.__IAREQ")
-    b.ok("pide los datos una sola vez, con la sesión y SOLO los negocios con prueba o plan vigente", len(req) == 1 and req[0]["idToken"] and set(req[0]["ids"]) >= {"ia_arr", "ia_nit", "ia_pru", "ia_xss"} and not ({"ia_pau", "ia_ven"} & set(req[0]["ids"])), req)
+    b.ok("pide los datos una sola vez, con la sesión, los negocios vigentes y los que vencieron o se pausaron hace menos de 14 días", len(req) == 1 and req[0]["idToken"] and set(req[0]["ids"]) >= {"ia_arr", "ia_nit", "ia_pru", "ia_xss", "ia_ven", "ia_pau"} and "ia_viejo" not in req[0]["ids"], req)
     b.ok("arriba: gasto estimado del mes en dólares y colones, llamadas y tope", "Gasto del asistente este mes (estimado)" in t and "US$12,34" in t and "₡6" in t and "140 llamadas a Claude" in t and "14 % del tope del mes (US$90,00)" in t, t[:600])
     b.ok("pruebas gratis contra su parte del tope", "Pruebas gratis: US$2,00 de US$36,00" in t, t[:600])
     b.ok("por negocio: pedidos de hoy contra su cupo (Arranque 5/5 en rojo, Nitro 12/150)", "5 / 5" in t and "12 / 150" in t and p.evaluate("()=>[].some.call(document.querySelectorAll('#iaAdm .bar i'),function(i){return /var\\(--bad\\)/.test(i.getAttribute('style'))})"), t)
-    b.ok("por negocio: plan, pedidos de 14 días, tokens y costo aproximado", "Spa Nitro" in t and "Nitro · 12 pedidos · 99 mil tokens" in t and "Arranque · 8 pedidos" in t and "este mes" in t, t)
+    b.ok("por negocio: plan, pedidos de 14 días, tokens y costo aproximado", "Spa Nitro" in t and "Nitro · 12 pedidos · 99 mil tokens · ≈ US$0,01 en 14 días" in t and "Arranque · 8 pedidos" in t, t)
     b.ok("el nombre con HTML se muestra como texto y no se ejecuta", "<img src=x onerror=window.__XSS=1>Peludos" in t and not p.evaluate("()=>window.__XSS"), t)
     b.ok("por mes: el actual y el anterior", "(va)" in t and "US$3,00 · 30 llamadas" in t, t)
     b.ok("sin la llave dice qué falta para ver lo de Anthropic", "falta la llave de administrador ANTHROPIC_ADMIN_KEY" in t, t[-700:])
@@ -77,12 +78,25 @@ with Banco() as b:
 
     # ---------- con lo que cobró Anthropic ----------
     D = dias()
-    p = nuevo(b, caso(), hash_="plata/ia", espera=2400, antes=fetch_js(resp({"usd": 9.87, "dias": {D[1]: 4.5}, "desde": YM + "-01", "hasta": HOY}, llave=True)) + LIMPIO)
+    p = nuevo(b, caso(), hash_="plata/ia", espera=2400, antes=fetch_js(resp({"usd": 9.87, "dias": {D[1]: 4.5}, "mes": YM, "desde": YM + "-01", "hasta": HOY if HOY > YM + "-01" else YM + "-02"}, llave=True)) + LIMPIO)
     p.wait_for_timeout(600)
     t = T(p)
     b.ok("con la llave, arriba sale lo que cobró Anthropic y abajo el estimado para comparar", "Anthropic cobró este mes (hasta ayer)" in t and "US$9,87" in t and "Estimado de Citaly (hasta hoy): US$12,34" in t, t[:600])
     b.ok("lo que cobró Anthropic por día sale en los últimos 14 días", "US$4,50" in t, t)
     if CAP: p.set_viewport_size({"width": 390, "height": 2600}); p.wait_for_timeout(300); p.screenshot(path=CAP + "/ia_real.png", full_page=True)
+    p.context.close()
+
+    # ---------- lo de Anthropic es de otro mes (UTC ya cambió) o no tiene días completos: manda el estimado ----------
+    p = nuevo(b, caso(), hash_="plata/ia", espera=2400, antes=fetch_js(resp({"usd": 0, "dias": {}, "mes": "2099-01", "desde": "2099-01-01", "hasta": "2099-01-01"}, llave=True)) + LIMPIO)
+    p.wait_for_timeout(600)
+    t = T(p)
+    b.ok("si lo de Anthropic es de otro mes o todavía no tiene días completos, arriba va el estimado y lo explica", "Gasto del asistente este mes (estimado)" in t and "US$12,34" in t and "todavía no sale" in t and "Anthropic cobró" not in t.split("Cómo se calcula")[0], t[:700])
+    p.context.close()
+
+    # ---------- sesión vencida ----------
+    p = nuevo(b, caso(), hash_="plata/ia", espera=2400, antes=fetch_js({"ok": False, "error": "sesion", "__st": 401}) + LIMPIO)
+    p.wait_for_timeout(600)
+    b.ok("con la sesión vencida dice que vuelva a entrar (no «el Worker falló»)", "La sesión se cerró" in T(p) and "falló" not in T(p), T(p))
     p.context.close()
 
     # ---------- avisos ----------
