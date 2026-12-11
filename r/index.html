@@ -23,7 +23,7 @@ for(k in s.v||{})if(/^--(acc|cta|ctaink|acct|soft|soft2|mark|hi|tint)$/.test(k)&
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261210a"></script>
+<script src="../cfg.js?v=20261211a"></script>
 <style>
 /* ===== Página de reservas =====
    Se ve igual que la página web del negocio (/w/): misma plantilla, mismos colores, mismo claro/oscuro y misma letra.
@@ -343,7 +343,7 @@ html[data-th=atrevido] .svc[aria-pressed=true],html[data-th=elegante] .svc[aria-
     <div class="step" id="s-you"><h2>Tus datos</h2>
       <div class="card">
         <label for="cli">Tu nombre</label><input id="cli" maxlength="60" autocomplete="name" placeholder="Nombre y apellido">
-        <label for="tel">Tu WhatsApp</label><input id="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="8888 8888">
+        <label for="tel">Tu WhatsApp</label><input id="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="8888 8888">
         <label for="nt">¿Algo que debamos saber? (opcional)</label><textarea id="nt" maxlength="300" placeholder="Detalles, preferencias…"></textarea>
         <div id="howW"><label>¿Cómo nos conociste? (opcional)</label><div class="chips" id="how"></div></div>
         <input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -404,7 +404,10 @@ function tm(s){var p=String(s).split(":");return +p[0]*60+ +p[1]}
 function hm(m){return pad(Math.floor(m/60))+":"+pad(m%60)}
 function fh(s){var m=tm(s),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?":"+pad(mi):"")+" "+(h<12?"am":"pm")}
 function crq(n){return +n>0?crc(n):"Por cotizar"}
-function crc(n){return "₡"+Math.round(n||0).toLocaleString("es-CR")}
+function crc(n){if(C.mon&&C.mon.c!=="CRC"&&C.dinero)return C.dinero(Math.round(n||0));return "₡"+Math.round(n||0).toLocaleString("es-CR")}
+/* País del negocio (pub.country; sin país = Costa Rica). El WhatsApp del cliente: en Costa Rica, 8 dígitos que empiezan de 2 a 8 (como siempre); en los demás, los dígitos de ese país, con o sin su código. */
+function paisP(){var cc=P&&P.country;return cc&&cc!=="CR"?(C.countries||[]).filter(function(x){return x[0]===cc})[0]||null:null}
+function telOk(v){var c=paisP(),n=String(v||"").replace(/\D/g,"");if(!c)return /^[2-8]\d{7}$/.test(telN(v));if(n.indexOf(c[2])===0&&n.length===c[2].length+c[3])n=n.slice(c[2].length);return n.length===c[3]}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fhL(s){var m=tm(s),h=Math.floor(m/60);return (h%12||12)+":"+pad(m%60)+" "+(h<12?"am":"pm")} // 9:00 am (siempre con minutos)
 function fhR(t,d){d=+d;return d>0?fhL(t)+" a "+fhL(hm((tm(t)+d)%1440)):fhL(t)} // 9:00 am a 11:00 am (si pasa de medianoche, 1:00 am; sin duración, solo la hora)
@@ -413,6 +416,8 @@ function telF(v){var n=telN(v);return n.length===8?n.slice(0,4)+" "+n.slice(4):S
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return (h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":"")}
 function niceDay(s){var t=ymd(new Date()),m=ymd(new Date(Date.now()+864e5));return (s===t?"hoy, ":s===m?"mañana, ":"")+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
 function telN(v){var n=String(v||"").replace(/\D/g,"");if(n.length===11&&n.indexOf("506")===0)n=n.slice(3);return n}
+/* El WhatsApp del cliente como se guarda: en CR igual que siempre (telN); fuera de CR, sin el código del país del negocio si lo trae (+502 5555 1234 = 5555 1234) */
+function telC(v){var c=paisP(),n;if(!c)return telN(v);n=String(v||"").replace(/\D/g,"");if(n.indexOf(c[2])===0&&n.length===c[2].length+c[3])n=n.slice(c[2].length);return n}
 function waUrl(t,msg){t=telN(t);return "https://api.whatsapp.com/send?phone="+(t.length===8?"506"+t:t)+(msg?"&text="+encodeURIComponent(msg):"")}
 
 /* ===== Diseño: la página de reservas se ve SIEMPRE igual que la página web del negocio =====
@@ -503,7 +508,7 @@ var WAQ=(function(){var v=(new URLSearchParams(location.search).get("wa")||"").t
 var slug=(new URLSearchParams(location.search).get("n")||WAQ.s||"").toLowerCase().replace(/[^a-z0-9-]/g,"");
 var P=null,BID="",S={ref:(function(){try{var r=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();return /^[a-z0-9]{6,12}$/.test(r)?r:""}catch(e){return ""}})(),pick:[],cars:[],vehManual:false,day:"",t:null,step:0,ll:"",acc:0,zone:-1,how:"",veh:-1,who:-1},BUSY={},BUSYL={},T0=Date.now(),db=null,STEPS=[];
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
-if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;
+if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;if(C.usarMoneda)C.usarMoneda(P);(function(c){if(c&&c[3]!==8)$("tel").placeholder=c[3]===9?"912 345 678":"55 1234 5678"})(paisP());
   return estPub(BID).then(function(ok){if(MCQ){openMine();return}init(ok&&P.open!==false)})}).catch(function(){notFound(true)});
 /* ¿El negocio está al día? est/{negocio} = {status, until}: copia pública de subs, que ya no se lee sin sesión (30 nov).
    Si est falta o dice «cerrado», se mira subs (mientras las reglas lo dejen leer: así nada se cierra mientras se pasa de uno a otro).
@@ -630,7 +635,7 @@ function missing(){var k=STEPS[S.step];
   if(k==="svc")return lines().length>10?"máximo 10 servicios por cita (escríbenos si necesitas más)":S.pick.length>0||S.cars.length>0&&!S.pick.length?"":"elige al menos un servicio";
   if(k==="loc")return (P.zones||[]).length&&S.zone===-2?"esa zona aún no la cubrimos (escríbenos)":(P.zones||[]).length&&S.zone<0?"elige tu zona":!S.ll&&$("ad").value.trim().length<6?"envía tu ubicación o escribe tu dirección":"";
   if(k==="when")return !S.day?"elige el día":S.t==null?"elige la hora":"";
-  if(k==="you")return $("cli").value.trim().length<2?"escribe tu nombre":!/^[2-8]\d{7}$/.test(telN($("tel").value))?"tu WhatsApp (8 dígitos)":"";
+  if(k==="you")return $("cli").value.trim().length<2?"escribe tu nombre":!telOk($("tel").value)?"tu WhatsApp ("+((paisP()||[0,0,0,8])[3])+" dígitos)":"";
   return ""}
 function okStep(){return !missing()}
 function hint(){var m=missing();if(m)err("Falta: "+m+".")}
@@ -751,7 +756,7 @@ function submit(){var b=$("nx");if(b.disabled)return;err("");if(!S.day||S.t==nul
   if(pros().length&&!submit.ya){b.disabled=true;b.textContent="Apartando tu hora…";loadBusy.q=1;var sg=function(){loadBusy.q=0;b.disabled=false;if(loadBusy.err){b.textContent="Confirmar cita";err("No pudimos revisar las horas libres. Revisa tu internet e intenta de nuevo.");return}submit.ya=1;try{submit()}finally{submit.ya=0}};loadBusy().then(sg,sg);return}
   var pw=null;if(pros().length){pw=whoPick();if(!pw){b.textContent="Confirmar cita";S.t=null;show(STEPS.indexOf("when"));err("Uy, esa hora ya no está libre. Elige otra, por favor.");return}}S.pw=pw;
   b.disabled=true;b.textContent="Apartando tu hora…";
-  var id=String(Date.now()*100+Math.floor(Math.random()*100)),tel=telN($("tel").value),L=lines().map(function(l){return {n:l.n,p:l.p}}),at=Date.now(),z=S.zone>=0?P.zones[S.zone]:null;
+  var id=String(Date.now()*100+Math.floor(Math.random()*100)),tel=telC($("tel").value),L=lines().map(function(l){return {n:l.n,p:l.p}}),at=Date.now(),z=S.zone>=0?P.zones[S.zone]:null;
   var end=pd(S.day);end.setMinutes(tm(S.t)+dur());
   var job={id:id,cli:$("cli").value.trim().slice(0,60),tel:tel,items:L.map(function(l){return l.n}),lines:L,date:S.day,time:S.t,dur:dur(),sub:subT(),disc:0,fee:fee(),total:total(),
     veh:vehOn()||carsAll().some(function(c){return c.mod})?carsAll().map(carFull).join(" + ").slice(0,120):"",ubic:S.ll||"",addr:P.home?$("ad").value.trim().slice(0,200):"",zone:z?z.n:"",zask:!!(z&&z.ask),how:S.ref?"Referido: "+S.ref:(S.how||""),note:$("nt").value.trim().slice(0,300),st:"Por confirmar",web:true,src:"web",at:at};
@@ -779,7 +784,7 @@ function depBox(){var d=P.dep;if(!d||!d.tel){return}var amt=+d.amt||0,box=$("okD
 function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n"+(un()?un().ic:"🚙")+" "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+(S.pw?"\n🙋 Con "+S.pw.n:"")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
 function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
-  if(!PXD&&S.job){PXD=true;try{var sd={value:+total()||0,currency:"CRC"};if(P.type!=="salud")sd.content_name=picked().map(function(s){return s.n}).join(" + ").slice(0,100);pxEv("Schedule",sd,{eventID:"cz-"+S.job})}catch(e){}} /* sin S.job = el campo trampa de bots: no es una reserva */
+  if(!PXD&&S.job){PXD=true;try{var sd={value:+total()||0,currency:C.mon&&C.mon.c||"CRC"};if(P.type!=="salud")sd.content_name=picked().map(function(s){return s.n}).join(" + ").slice(0,100);pxEv("Schedule",sd,{eventID:"cz-"+S.job})}catch(e){}} /* sin S.job = el campo trampa de bots: no es una reserva */
   $("okT").textContent=P.name+" recibió tu reserva.";
   if(P.waC===true)$("okWaT").textContent="Te debería llegar un WhatsApp con los datos de tu cita. Si en unos minutos no te llega, toca el botón y avísanos."; // el botón sigue igual de grande: el WhatsApp automático puede no salir (topes, número)
   $("okS").innerHTML='<b>'+Cap(niceDay(S.day))+'</b><br><b class="hr">'+fhR(S.t,durReal())+'</b><br><span class="mute">'+esc(picked().map(function(s){return s.n}).join(" + "))+" · "+crq(total())+'</span>'+(S.pw?'<br><span class="mute" id="okWho">Te atiende '+esc(S.pw.n)+'</span>':"");

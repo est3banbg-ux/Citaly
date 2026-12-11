@@ -150,7 +150,7 @@ function page(P, ev, og) {
   const ld = { "@context": "https://schema.org", "@type": SCHEMA[P.type] || "LocalBusiness", name, description: desc, url };
   ld.image = logo !== `${ORIGIN}/img/og-citaly.png` ? logo : og;
   const t = tel(P.wa); if (t) ld.telephone = t;
-  if (P.addr) ld.address = { "@type": "PostalAddress", streetAddress: String(P.addr), addressCountry: "CR" };
+  if (P.addr) ld.address = { "@type": "PostalAddress", streetAddress: String(P.addr), addressCountry: /^[A-Z]{2}$/.test(P.country || "") ? P.country : "CR" };
   if (zonas.length) ld.areaServed = zonas.slice(0, 12);
   if (servs.length) ld.knowsAbout = servs.slice(0, 12);
   const robots = ev.index ? "index,follow,max-image-preview:large" : "noindex,follow";

@@ -813,7 +813,7 @@ var CITALY = {
     return '<div class="vpg"><p class="vph">🚙 Precio final por tamaño <span>(vacío = precio base' + (vehs.some(function (v) { return +v.x > 0; }) ? " + extra" : "") + ')</span></p>' +
       vehs.map(function (v) {
         var o = own(s, v.n);
-        return '<label class="vpl"><span>' + e(v.n) + '</span><input type="number" inputmode="numeric" min="0" data-vpi="' + i + '" data-vpn="' + e(v.n) + '" value="' + (o || "") + '" placeholder="₡' + (b + (+v.x || 0)) + '"></label>';
+        return '<label class="vpl"><span>' + e(v.n) + '</span><input type="number" inputmode="numeric" min="0" data-vpi="' + i + '" data-vpn="' + e(v.n) + '" value="' + (o || "") + '" placeholder="' + (C.dinero ? C.dinero(b + (+v.x || 0)).replace(/\s/g, "") : "₡" + (b + (+v.x || 0))) + '"></label>';
       }).join("") + '</div>';
   };
   C.vpSet = function (s, n, val) {
@@ -1126,4 +1126,59 @@ CITALY.anual = function (k) { var p = CITALY.plans[k]; return p && p.yr ? p.yr :
   C.art = { ini: ini, logo: logo, cover: cover, uri: uri };
   C.autoLogo = function (P) { P = P || {}; return uri(logo(P.name, P.type, P.color)); };
   C.autoCover = function (type, color) { return uri(cover(type, color)); };
+})(CITALY);
+
+/* Moneda de cada negocio, según su país. Solo cambia cómo se ven los precios: nunca convierte montos.
+   Los montos siguen siendo enteros en toda moneda (Q150, $30); los decimales solo se muestran si un monto viejo los trae.
+   Un negocio sin país ni moneda guardados es de Costa Rica y cobra en colones, igual que siempre.
+   (Esto es la plata del NEGOCIO con sus clientes; lo que cada negocio le paga a Citaly va aparte, en monthly/plans.) */
+(function (C) {
+  // código: [símbolo, nombre en plural, decimales, colones por unidad (aproximado; solo para los precios de ejemplo de un negocio nuevo), 1 si el símbolo va después del número]
+  C.monedas = {
+    CRC: ["₡", "colones", 0, 1], GTQ: ["Q", "quetzales", 2, 66], USD: ["$", "dólares", 2, 505],
+    NIO: ["C$", "córdobas", 2, 14], HNL: ["L ", "lempiras", 2, 19.5], MXN: ["$", "pesos mexicanos", 2, 27],
+    COP: ["$", "pesos colombianos", 0, 0.125], PEN: ["S/ ", "soles", 2, 140], CLP: ["$", "pesos chilenos", 0, 0.53],
+    DOP: ["RD$", "pesos dominicanos", 2, 8.2], ARS: ["$", "pesos argentinos", 0, 0.4], UYU: ["$", "pesos uruguayos", 0, 12.5],
+    PYG: ["₲ ", "guaraníes", 0, 0.065], BOB: ["Bs ", "bolivianos", 2, 73], EUR: ["€", "euros", 2, 580, 1]
+  };
+  // Moneda de cada país de C.countries (Venezuela cobra casi siempre en dólares)
+  C.paisMoneda = { CR: "CRC", PA: "USD", NI: "NIO", HN: "HNL", SV: "USD", GT: "GTQ", MX: "MXN", CO: "COP", PE: "PEN", CL: "CLP",
+    EC: "USD", DO: "DOP", PR: "USD", AR: "ARS", UY: "UYU", PY: "PYG", BO: "BOB", VE: "USD", US: "USD", ES: "EUR" };
+  // {c: código, s: símbolo, n: nombre, d: decimales, x: colones por unidad, post: símbolo después, loc: formato de números}
+  C.moneda = function (country, cur) {
+    var p = C.paisMoneda[country] ? country : "CR";
+    var c = cur && C.monedas[cur] ? cur : (C.paisMoneda[p] || "CRC");
+    var m = C.monedas[c];
+    return { c: c, s: m[0], n: m[1], d: m[2], x: m[3], post: !!m[4], loc: "es-" + p };
+  };
+  C.monedaDe = function (o) { return C.moneda(o && o.country, o && o.cur); };
+  // La moneda de la página: cada página la fija al leer el negocio (por defecto, colones)
+  C.mon = C.moneda();
+  C.usarMoneda = function (o) { C.mon = C.monedaDe(o); return C.mon; };
+  // Un precio con su moneda. En colones sale idéntico a como salía siempre: ₡15 000
+  C.dinero = function (n, m) {
+    m = m || C.mon; n = +n || 0;
+    if (m.c === "CRC") { n = Math.round(n); return (n < 0 ? "-" : "") + "₡" + Math.abs(n).toLocaleString("es-CR"); }
+    var a = Math.abs(n), dec = m.d && Math.round(a * 100) % 100 ? 2 : 0, t;
+    a = dec ? Math.round(a * 100) / 100 : Math.round(a);
+    try { t = a.toLocaleString(m.loc, { minimumFractionDigits: dec, maximumFractionDigits: dec }); } catch (e) { t = String(a); }
+    return (n < 0 && a ? "-" : "") + (m.post ? t + " " + m.s : m.s + t);
+  };
+  // Precio de ejemplo (plantillas de un negocio nuevo) pasado a esa moneda y redondeado (de 1 en 1 bajo 100, luego de 5 en 5, de 50 en 50…), sin juntar precios distintos: ₡15 000 → Q225, ₡18 000 → Q275
+  C.ejPrecio = function (n, m) {
+    m = m || C.mon;
+    if (m.c === "CRC" || !(+n > 0)) return n;
+    var v = +n / m.x, e = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), p = v < 100 ? 1 : e / 20;
+    return Math.max(1, Math.round(v / p) * p);
+  };
+  // País según lo que la persona escribió con "+código" (ej: "+502 5555 1234" → GT). Sin "+", nada.
+  C.paisDeTel = function (t) {
+    var d = String(t || "").replace(/[^\d+]/g, "");
+    if (d.charAt(0) !== "+") return null;
+    d = d.slice(1);
+    var best = null;
+    (C.countries || []).forEach(function (c) { if (d.indexOf(c[2]) === 0 && (!best || c[2].length > best[2].length)) best = c; });
+    if (best && best[2] === "1") return null; // +1 lo comparten EE. UU., Puerto Rico y Rep. Dominicana: que elija en la lista
+    return best;
+  };
 })(CITALY);

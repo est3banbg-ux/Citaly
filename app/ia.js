@@ -126,7 +126,7 @@ var LEER={
     var nov=R.J.filter(function(j){return j.st==="No vino"}).length,fut=R.J.filter(function(j){return j.st==="Confirmada"||j.st==="Por confirmar"}).reduce(function(s,j){return s+(+j.total||0)},0),dd={},bd="";
     R.done.forEach(function(j){dd[j.date]=(dd[j.date]||0)+valOf(j)});Object.keys(dd).forEach(function(d){if(!bd||dd[d]>dd[bd])bd=d});
     var l3=addD(t,-90),wd=[0,0,0,0,0,0,0];JOBS.forEach(function(j){if(j.st==="Lista"&&j.date>=l3)wd[pd(j.date).getDay()]+=valOf(j)});var mx=Math.max.apply(null,wd);
-    var o={periodo:p,desde:a,hasta:z,moneda:"colones",ingresos:Math.round(R.inc),gastos:Math.round(R.ex),ganancia:Math.round(R.gan),citas_atendidas:R.cnt,no_vinieron:nov,por_cobrar_agendado:Math.round(fut),te_deben:Math.round(debts().reduce(function(s,d){return s+d.due},0))};
+    var o={periodo:p,desde:a,hasta:z,moneda:typeof monN==="function"?monN():"colones",ingresos:Math.round(R.inc),gastos:Math.round(R.ex),ganancia:Math.round(R.gan),citas_atendidas:R.cnt,no_vinieron:nov,por_cobrar_agendado:Math.round(fut),te_deben:Math.round(debts().reduce(function(s,d){return s+d.due},0))};
     if(bd)o.mejor_dia={dia:bd,ingresos:Math.round(dd[bd])};if(mx>0)o.dia_mas_fuerte_ultimos_3_meses=DN[wd.indexOf(mx)];
     S.v.push({k:"nm",t:p==="hoy"?"Hoy":p==="semana"?"Esta semana":p==="mes"?MN[n.getMonth()].replace(/^./,function(x){return x.toUpperCase()}):"Mes pasado",inc:o.ingresos,ex:o.gastos,gan:o.ganancia});
     return J(o)},
@@ -262,18 +262,18 @@ function irA(k){closeSheet();setTimeout(function(){if(/^(agenda|clientes|numeros
 
 /* ---------- lo que va al Worker ---------- */
 function ficha(){var PR=prosOn(),fx=B.fixed||[],L=[];
-  L.push("Rubro: "+((C.types[B.type]||{}).n||"otro")+". "+planNom()+" ("+iaLim()+" pedidos al día). Moneda: colones (₡).");
+  L.push("Rubro: "+((C.types[B.type]||{}).n||"otro")+". "+planNom()+" ("+iaLim()+" pedidos al día). Moneda: "+(typeof monN==="function"?monN()+" ("+monS()+")":"colones (₡)")+".");
   L.push("Horario: "+[1,2,3,4,5,6,0].map(function(d){var h=(B.hours||[])[d];return DN[d]+" "+(h&&h.on?h.a+"-"+h.b:"cerrado")}).join("; ")+"."+(B.brk&&B.brk.a&&B.brk.b?" Descanso "+B.brk.a+"-"+B.brk.b+".":"")+(B.last?" Última reserva "+B.last+".":""));
   L.push("Reglas de reserva: anticipación mínima "+(B.lead==null?2:+B.lead)+" h; hasta "+(+B.ahead||21)+" días hacia adelante; "+(fx.length?"solo a horas fijas: "+fx.join(", "):"horas cada "+(+B.slot||30)+" min")+"; "+lanesPub(B)+" cliente(s) a la misma hora; reservas en línea "+(B.open!==false?"abiertas":"pausadas")+".");
   L.push("A domicilio: "+(B.home&&can("dom")?"sí"+((B.zones||[]).length?" (zonas: "+B.zones.map(function(z){return dato(z.n,30)}).join(", ")+")":""):"no")+".");
   if(PR.length)L.push("Elegir con quién (personas que atienden): "+PR.map(function(p){return dato(p.n,30)+(p.days.length&&p.days.length<7?" ("+p.days.map(function(d){return DS[d]}).join(" ")+")":"")}).join(", ")+".");
   var VH=modOn("vehiculo")?(B.veh||[]):[];
-  if(VH.length)L.push("Tipos de vehículo (campo vehiculo de proponer_cita): "+VH.map(function(v){return dato(v.n,25)+(+v.x?" (+₡"+(+v.x)+")":"")}).join(", ")+"."+(VH.length>1&&(B.services||[]).some(function(s){return s.vx})?" Los servicios con * cambian de precio según el vehículo: para esos, preguntá cuál es antes de proponer la cita.":""));
+  if(VH.length)L.push("Tipos de vehículo (campo vehiculo de proponer_cita): "+VH.map(function(v){return dato(v.n,25)+(+v.x?" (+"+(typeof monS==="function"?monS():"₡")+(+v.x)+")":"")}).join(", ")+"."+(VH.length>1&&(B.services||[]).some(function(s){return s.vx})?" Los servicios con * cambian de precio según el vehículo: para esos, preguntá cuál es antes de proponer la cita.":""));
   /* el link de verdad, el mismo de «Mi link» (link()): la IA no tiene que armar uno con el nombre del negocio */
   if(B.slug)L.push("Link de reservas: "+link());
   L.push("Pantallas para abrir_pantalla (clave = nombre): "+claves().map(function(k){return k[0]+" = "+k[1]}).join("; ")+".");
   var rest=L.join("\n"),head="Servicios (nombre · precio · minutos):\n",room=2980-rest.length-head.length,S2=(B.services||[]),out=[],n=0;
-  for(var q=0;q<S2.length;q++){var x="- "+dato(S2[q].n,60)+(VH.length&&S2[q].vx?"*":"")+" · ₡"+Math.round(+S2[q].p||0)+" · "+(+S2[q].d||60)+" min";if(n+x.length+1>room-24){out.push("- (y "+(S2.length-q)+" más)");break}out.push(x);n+=x.length+1}
+  for(var q=0;q<S2.length;q++){var x="- "+dato(S2[q].n,60)+(VH.length&&S2[q].vx?"*":"")+" · "+(typeof monS==="function"?monS():"₡")+Math.round(+S2[q].p||0)+" · "+(+S2[q].d||60)+" min";if(n+x.length+1>room-24){out.push("- (y "+(S2.length-q)+" más)");break}out.push(x);n+=x.length+1}
   return (head+(out.join("\n")||"- (sin servicios)")+"\n"+rest).slice(0,3000)}
 function ctx(){var n=new Date();return {name:lim(B.name,60),type:lim((C.types[B.type]||{}).n||"",40),hoy:ymd(n),hora:hm(n.getHours()*60+n.getMinutes()),ficha:ficha(),notas:(Array.isArray(B.iaNotas)?B.iaNotas:[]).slice(-10).map(function(t){return lim(t,140)}).filter(Boolean)}}
 function conTexto(m){return m&&m.role==="user"&&(typeof m.content==="string"||Array.isArray(m.content)&&m.content.some(function(b){return b.type==="text"}))}

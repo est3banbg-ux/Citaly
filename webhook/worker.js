@@ -627,7 +627,7 @@ async function ics(env, bid, key) {
     const [h, mi] = time.split(":").map(Number), a = h * 60 + (mi || 0), dur = +sv(f, "dur") || 60;
     const items = (((f.items || {}).arrayValue || {}).values || []).map((x) => x.stringValue).filter(Boolean).join(" + ");
     const tel = sv(f, "tel"), tot = +sv(f, "total") || 0, place = sv(f, "addr") || sv(f, "zone");
-    const desc = [items, tel ? "WhatsApp: " + tel : "", tot ? "Total: ₡" + tot.toLocaleString("es-CR") : "", st, sv(f, "note")].filter(Boolean).join("\n");
+    const desc = [items, tel ? "WhatsApp: " + tel : "", tot ? "Total: " + (monedaDe({ country: sv(b, "country"), cur: sv(b, "cur") }) === "CRC" ? "₡" + tot.toLocaleString("es-CR") : PLATA(tot, { country: sv(b, "country"), cur: sv(b, "cur") })) : "", st, sv(f, "note")].filter(Boolean).join("\n");
     out.push("BEGIN:VEVENT", "UID:" + d.name.split("/").pop() + "@citalyapp.com", "DTSTAMP:" + now, "DTSTART:" + icsT(date, a), "DTEND:" + icsT(date, a + dur),
       "SUMMARY:" + icsEsc((st === "Por confirmar" ? "⏳ " : "") + (sv(f, "cli") || "Cita") + (items ? " · " + items : "")), "DESCRIPTION:" + icsEsc(desc) + "\\nhttps://citalyapp.com/app/?cita=" + d.name.split("/").pop(), place ? "LOCATION:" + icsEsc(place) : "", "END:VEVENT");
   }
@@ -652,6 +652,16 @@ async function ack(req, env) {
    Quien se da de baja (link al pie → /baja/…) queda con noPromo=true y no recibe ninguno. */
 const SITE = "https://citalyapp.com", ADMIN_MAIL = "est3banbg@gmail.com";
 const COLON = (n) => "₡" + Math.round(n).toLocaleString("es-CR").replace(/,/g, ".");
+/* Moneda de cada negocio (= C.monedas y C.paisMoneda de cfg.js): sin país ni moneda guardados, colones como siempre. Solo muestra montos; nunca convierte. */
+const MONEDA = { CRC: "₡", GTQ: "Q", USD: "$", NIO: "C$", HNL: "L ", MXN: "$", COP: "$", PEN: "S/ ", CLP: "$", DOP: "RD$", ARS: "$", UYU: "$", PYG: "₲ ", BOB: "Bs ", EUR: "€" };
+const PAIS_MONEDA = { CR: "CRC", PA: "USD", NI: "NIO", HN: "HNL", SV: "USD", GT: "GTQ", MX: "MXN", CO: "COP", PE: "PEN", CL: "CLP", EC: "USD", DO: "DOP", PR: "USD", AR: "ARS", UY: "UYU", PY: "PYG", BO: "BOB", VE: "USD", US: "USD", ES: "EUR" };
+const monedaDe = (b) => (b && MONEDA[b.cur] ? b.cur : (b && PAIS_MONEDA[b.country]) || "CRC");
+// Un monto del negocio con su moneda: COLON(n) en colones; si no, «Q1,500», «$30», «30 €»
+const PLATA = (n, b) => {
+  const c = monedaDe(b); if (c === "CRC") return COLON(n);
+  const t = Math.round(+n || 0).toLocaleString("es-" + (b && PAIS_MONEDA[b.country] ? b.country : "CR"));
+  return c === "EUR" ? t + " €" : MONEDA[c] + t;
+};
 const hesc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function dec(f) {
   const o = {};
@@ -750,7 +760,7 @@ const MAILS = {
           + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px 12px">`
           + `<tr>${cell("Reservas", st.res, ` <span style="font:700 13px Arial,sans-serif;color:${col}">${arrow} ${Math.abs(dl)}%</span>`)}${cell("Clientes nuevos", st.nuevos)}</tr>`
           + `<tr>${cell("Citas atendidas", st.listas)}${cell("Canceladas / no vinieron", st.cancel)}</tr>`
-          + `<tr>${cell("Ganado esta semana", COLON(st.ganado))}${cell("Por confirmar", st.pend)}</tr></table>`
+          + `<tr>${cell("Ganado esta semana", PLATA(st.ganado, b))}${cell("Por confirmar", st.pend)}</tr></table>`
           + P(st.res === 0 ? "Esta semana no hubo reservas. 💡 <b>Consejo:</b> compartí tu link de reservas en tu estado de WhatsApp y en tu perfil de Instagram." : st.pend > 0 ? `💡 Tenés <b>${st.pend}</b> cita(s) por confirmar. Confirmarlas rápido baja las ausencias.` : "¡Buen ritmo! 🙌 Seguí compartiendo tu link para llenar la agenda."),
         cta: "Abrir mi agenda", ctaUrl: SITE + "/app/" }) };
   },
