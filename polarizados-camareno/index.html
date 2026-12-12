@@ -23,7 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261211a"></script>
+<script src="../cfg.js?v=20261211b"></script>
 <style>
 html{scroll-behavior:smooth;scroll-padding-top:70px}
 body{overflow-x:hidden}
@@ -824,7 +824,7 @@ function proPal(W){var p=W&&W.pal;if(!p||typeof p!=="object")return null;var ok=
 function darken(h,k){var m=/^#([0-9a-f]{6})$/i.exec(String(h||"").trim());if(!m)return h;var n=parseInt(m[1],16),o="#";[n>>16&255,n>>8&255,n&255].forEach(function(v){v=Math.round(v*(1-k));o+=("0"+v.toString(16)).slice(-2)});return o}
 function proPm(W){var m="";try{m=localStorage.getItem("citaly_mode")||""}catch(e){}if(m==="light"||m==="dark")return m;var pp=proPal(W);if(pp&&pp.pm)return pp.pm;return ["fresco","elegante","atrevido"].indexOf(W.estilo)>=0?"light":"dark"}
 function proApply(pm,col,pal){var d=document.documentElement,c=col;if(pm==="dark"&&lum(col)<.12)c=lighten(col,.4);d.setAttribute("data-pm",pm);if(pal&&pal.h){var hh=pal.h,i;for(i=0;i<6&&pm==="dark"&&lum(hh)<.18;i++)hh=lighten(hh,.25);for(i=0;i<6&&pm==="light"&&lum(hh)>.3;i++)hh=darken(hh,.2);d.style.setProperty("--hi",hh)}else d.style.removeProperty("--hi");if(pal&&pal.bg)d.style.setProperty("--tint",pal.bg);else d.style.removeProperty("--tint");d.style.setProperty("--cta",c);d.style.setProperty("--ctaink",lum(c)>.35?"#111":"#fff");var tc=document.querySelector("meta[name=theme-color]");if(tc)tc.content=pm==="dark"?"#04111a":"#f7f9fb";skSave()}
-function crNow(){try{var p=new Intl.DateTimeFormat("en-US",{timeZone:"America/Costa_Rica",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),g=function(t){var x=p.filter(function(y){return y.type===t})[0];return x?x.value:""},d=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(g("weekday"));if(d<0)throw 0;return {d:d,m:(parseInt(g("hour"),10)%24)*60+parseInt(g("minute"),10)}}catch(e){var n=new Date();return {d:n.getDay(),m:n.getHours()*60+n.getMinutes()}}}
+function crNow(){try{var z=C.tzDe?C.tzDe(P):"America/Costa_Rica";if(!z)throw 0;var p=new Intl.DateTimeFormat("en-US",{timeZone:z,weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),g=function(t){var x=p.filter(function(y){return y.type===t})[0];return x?x.value:""},d=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(g("weekday"));if(d<0)throw 0;return {d:d,m:(parseInt(g("hour"),10)%24)*60+parseInt(g("minute"),10)}}catch(e){var n=new Date();return {d:n.getDay(),m:n.getHours()*60+n.getMinutes()}}}
 function proStatus(H){var any=false,d;for(d=0;d<7;d++)if(H[d]&&H[d].on)any=true;if(!any)return null;var n=crNow(),t=H[n.d];
   if(t&&t.on&&n.m>=tm(t.a)&&n.m<tm(t.b))return {on:true,t:"Atendiendo ahora · hoy hasta las "+fh(t.b)};
   if(t&&t.on&&n.m<tm(t.a))return {on:false,t:"Cerrado ahora · abre hoy "+fh(t.a)};
