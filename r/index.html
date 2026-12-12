@@ -23,7 +23,7 @@ for(k in s.v||{})if(/^--(acc|cta|ctaink|acct|soft|soft2|mark|hi|tint)$/.test(k)&
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261211a"></script>
+<script src="../cfg.js?v=20261211b"></script>
 <style>
 /* ===== Página de reservas =====
    Se ve igual que la página web del negocio (/w/): misma plantilla, mismos colores, mismo claro/oscuro y misma letra.
@@ -406,7 +406,7 @@ function fh(s){var m=tm(s),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?":"+
 function crq(n){return +n>0?crc(n):"Por cotizar"}
 function crc(n){if(C.mon&&C.mon.c!=="CRC"&&C.dinero)return C.dinero(Math.round(n||0));return "₡"+Math.round(n||0).toLocaleString("es-CR")}
 /* País del negocio (pub.country; sin país = Costa Rica). El WhatsApp del cliente: en Costa Rica, 8 dígitos que empiezan de 2 a 8 (como siempre); en los demás, los dígitos de ese país, con o sin su código. */
-function paisP(){var cc=P&&P.country;return cc&&cc!=="CR"?(C.countries||[]).filter(function(x){return x[0]===cc})[0]||null:null}
+function paisP(){var cc=C.paisNeg?C.paisNeg(P):P&&P.country;return cc&&cc!=="CR"?(C.countries||[]).filter(function(x){return x[0]===cc})[0]||null:null}
 function telOk(v){var c=paisP(),n=String(v||"").replace(/\D/g,"");if(!c)return /^[2-8]\d{7}$/.test(telN(v));if(n.indexOf(c[2])===0&&n.length===c[2].length+c[3])n=n.slice(c[2].length);return n.length===c[3]}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fhL(s){var m=tm(s),h=Math.floor(m/60);return (h%12||12)+":"+pad(m%60)+" "+(h<12?"am":"pm")} // 9:00 am (siempre con minutos)
@@ -478,7 +478,7 @@ function hlHtml(t){t=String(t||"").trim();var w=t.split(/\s+/).filter(Boolean),t
   if(th!=="pro"&&w.length<2)return esc(t);
   return (a?'<span class="dim">'+a+'</span> ':"")+'<span class="hl"><b></b><span>'+b+'</span><b></b></span>'}
 /* "Abierto · hoy hasta las 4 pm" (misma cuenta que la web, con la hora de Costa Rica) */
-function crNow(){try{var p=new Intl.DateTimeFormat("en-US",{timeZone:"America/Costa_Rica",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),g=function(t){var x=p.filter(function(y){return y.type===t})[0];return x?x.value:""},d=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(g("weekday"));if(d<0)throw 0;return {d:d,m:(parseInt(g("hour"),10)%24)*60+parseInt(g("minute"),10)}}catch(e){var n=new Date();return {d:n.getDay(),m:n.getHours()*60+n.getMinutes()}}}
+function crNow(){try{var z=C.tzDe?C.tzDe(P):"America/Costa_Rica";if(!z)throw 0;var p=new Intl.DateTimeFormat("en-US",{timeZone:z,weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),g=function(t){var x=p.filter(function(y){return y.type===t})[0];return x?x.value:""},d=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(g("weekday"));if(d<0)throw 0;return {d:d,m:(parseInt(g("hour"),10)%24)*60+parseInt(g("minute"),10)}}catch(e){var n=new Date();return {d:n.getDay(),m:n.getHours()*60+n.getMinutes()}}}
 function bizStatus(H){var any=false,d;for(d=0;d<7;d++)if(H[d]&&H[d].on)any=true;if(!any)return null;var n=crNow(),ci=(P.cierre||{})[ymd(new Date())],t=ci===0?null:H[n.d],fin=t&&t.on?(ci!=null&&ci*60<tm(t.b)?ci*60:tm(t.b)):0;
   if(t&&t.on&&n.m>=tm(t.a)&&n.m<fin)return {on:true,t:"Abierto · hoy hasta las "+fh(hm(fin))};
   if(t&&t.on&&n.m<tm(t.a))return {on:false,t:"Cerrado · abre hoy "+fh(t.a)};
@@ -508,7 +508,7 @@ var WAQ=(function(){var v=(new URLSearchParams(location.search).get("wa")||"").t
 var slug=(new URLSearchParams(location.search).get("n")||WAQ.s||"").toLowerCase().replace(/[^a-z0-9-]/g,"");
 var P=null,BID="",S={ref:(function(){try{var r=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();return /^[a-z0-9]{6,12}$/.test(r)?r:""}catch(e){return ""}})(),pick:[],cars:[],vehManual:false,day:"",t:null,step:0,ll:"",acc:0,zone:-1,how:"",veh:-1,who:-1},BUSY={},BUSYL={},T0=Date.now(),db=null,STEPS=[];
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
-if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;if(C.usarMoneda)C.usarMoneda(P);(function(c){if(c&&c[3]!==8)$("tel").placeholder=c[3]===9?"912 345 678":"55 1234 5678"})(paisP());
+if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;if(C.usarMoneda)C.usarMoneda(P);$("tot").textContent=crc(0);(function(c){if(c&&c[3]!==8)$("tel").placeholder=c[3]===9?"912 345 678":"55 1234 5678"})(paisP());
   return estPub(BID).then(function(ok){if(MCQ){openMine();return}init(ok&&P.open!==false)})}).catch(function(){notFound(true)});
 /* ¿El negocio está al día? est/{negocio} = {status, until}: copia pública de subs, que ya no se lee sin sesión (30 nov).
    Si est falta o dice «cerrado», se mira subs (mientras las reglas lo dejen leer: así nada se cierra mientras se pasa de uno a otro).

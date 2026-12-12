@@ -1151,7 +1151,7 @@ CITALY.anual = function (k) { var p = CITALY.plans[k]; return p && p.yr ? p.yr :
     var m = C.monedas[c];
     return { c: c, s: m[0], n: m[1], d: m[2], x: m[3], post: !!m[4], loc: "es-" + p };
   };
-  C.monedaDe = function (o) { return C.moneda(o && o.country, o && o.cur); };
+  C.monedaDe = function (o) { return C.moneda(C.paisNeg(o), o && o.cur); };
   // La moneda de la página: cada página la fija al leer el negocio (por defecto, colones)
   C.mon = C.moneda();
   C.usarMoneda = function (o) { C.mon = C.monedaDe(o); return C.mon; };
@@ -1181,4 +1181,32 @@ CITALY.anual = function (k) { var p = CITALY.plans[k]; return p && p.yr ? p.yr :
     if (best && best[2] === "1") return null; // +1 lo comparten EE. UU., Puerto Rico y Rep. Dominicana: que elija en la lista
     return best;
   };
+  // País que dice el WhatsApp del negocio cuando se guardó con su código (ej. "50255550123" → Guatemala): el código y
+  // exactamente los dígitos de ese país. 8 dígitos sueltos (así se guardan los de Costa Rica), +506 o +1 = nada.
+  C.paisDeWa = function (w) {
+    var d = String(w || "").replace(/\D/g, ""), r = null;
+    if (d.length <= 8) return null;
+    if (d.length === 13 && /^(521|549)/.test(d)) d = d.slice(0, 2) + d.slice(3); // México y Argentina con el dígito de más que usa WhatsApp
+    (C.countries || []).forEach(function (c) {
+      if (c[2] !== "1" && d.indexOf(c[2]) === 0 && d.length === c[2].length + c[3] && (!r || c[2].length > r[2].length)) r = c;
+    });
+    return r && r[0] !== "CR" ? r : null;
+  };
+  // País del negocio (o de su página pública): el que eligió; si no tiene, o quedó en Costa Rica sin haber escogido moneda
+  // (negocios de antes, con el país mal puesto) y su WhatsApp es de otro país, el de su WhatsApp. Costa Rica con su moneda
+  // (lo que guarda «No, en Costa Rica») = Costa Rica aunque el WhatsApp sea de afuera. Sin nada: Costa Rica.
+  C.paisNeg = function (o) {
+    var cc = o && o.country, w;
+    cc = cc && C.paisMoneda[cc] ? cc : "";
+    if (cc && cc !== "CR") return cc;
+    if (cc === "CR" && o.cur && C.monedas[o.cur]) return "CR"; // eligió Costa Rica y su moneda: manda eso
+    w = C.paisDeWa(o && o.wa); if (w && C.paisMoneda[w[0]]) return w[0];
+    return "CR";
+  };
+  // Hora del país del negocio (para «Abierto · cierra a las…»). EE. UU. tiene varias: ahí, la hora del teléfono de quien mira.
+  C.tzPais = { CR: "America/Costa_Rica", PA: "America/Panama", NI: "America/Managua", HN: "America/Tegucigalpa", SV: "America/El_Salvador",
+    GT: "America/Guatemala", MX: "America/Mexico_City", CO: "America/Bogota", PE: "America/Lima", CL: "America/Santiago", EC: "America/Guayaquil",
+    DO: "America/Santo_Domingo", PR: "America/Puerto_Rico", AR: "America/Argentina/Buenos_Aires", UY: "America/Montevideo", PY: "America/Asuncion",
+    BO: "America/La_Paz", VE: "America/Caracas", ES: "Europe/Madrid" };
+  C.tzDe = function (o) { return C.tzPais[C.paisNeg(o)] || null; };
 })(CITALY);
