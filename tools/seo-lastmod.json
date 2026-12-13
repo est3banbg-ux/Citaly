@@ -260,8 +260,8 @@
   "d": "2026-12-12"
  },
  "car-wash-360": {
-  "h": "5f1e65dace4f0a9736b41ade901812bcc49c4b27",
-  "d": "2026-12-12"
+  "h": "661b6992666db82cbc83bfb2382e9da1a1fe4876",
+  "d": "2026-12-13"
  },
  "checha-cel": {
   "h": "c1d77cd9b827e9f7b9a0f1e7959aca3dc514ccb6",
@@ -278,5 +278,29 @@
  "raices-mayas-center": {
   "h": "2bf1e44ecdf4fbf9465c29bee85966022d55fc51",
   "d": "2026-12-12"
+ },
+ "autos-junior": {
+  "h": "9895fd682e25b78b714ad7e5e6e246f78d8008e1",
+  "d": "2026-12-13"
+ },
+ "k-n-electrick": {
+  "h": "51cf609a9024cc0b1ef3cfe7864376f37162bf7f",
+  "d": "2026-12-13"
+ },
+ "mika-thebarber": {
+  "h": "c2d4c7f6d25646dba342aa3797f53df28f430885",
+  "d": "2026-12-13"
+ },
+ "multi-servicios-a-c": {
+  "h": "fd03cc89c017bad14ddfd782f9db08781ca92dc7",
+  "d": "2026-12-13"
+ },
+ "multi-servicios-suarez": {
+  "h": "75de6d51f2632a59e329f67ae6d80f391bb9b7a7",
+  "d": "2026-12-13"
+ },
+ "taller-volkswagen-automecatronic-ag": {
+  "h": "faf5fe40592e51a37eacccaf63293e3cfc6af690",
+  "d": "2026-12-13"
  }
 }
