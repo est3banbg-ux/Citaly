@@ -721,7 +721,7 @@ $("gps").onclick=function(){var m=$("gpsM");if(!navigator.geolocation){m.textCon
 var DN=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 function zDays(z){var d=z&&z.days||[];return d.length&&d.length<7?d.slice().sort(function(a,b){return (a||7)-(b||7)}).map(function(x){return DN[x]}).join(", "):""}
 function nrm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\b(canton|provincia|distrito|municipalidad|de|del|la)\b/g," ").replace(/\s+/g," ").trim()}
-function zoneFor(a){var lv=[[a.county,a.city,a.town,a.municipality,a.city_district,a.suburb,a.village],[a.state_district,a.state]];
+function zoneFor(a){var lv=[[a.county,a.city,a.town,a.municipality,a.city_district,a.suburb,a.village],[a.state_district,a.state,a.province,a.region]];
   for(var l=0;l<lv.length;l++)for(var i=0;i<P.zones.length;i++){var zn=nrm(P.zones[i].n);if(!zn)continue;for(var k=0;k<lv[l].length;k++){var nv=nrm(lv[l][k]);if(nv&&(nv===zn||(nv.length>3&&zn.length>3&&(nv.indexOf(zn)>=0||zn.indexOf(nv)>=0))))return i}}return -1}
 function setZone(i,place){S.zone=i;S.zq=place||S.zq||"";var sel=$("zsel"),b=$("zok");if(sel)sel.value=String(i);if(!b)return;
   var z=i>=0?P.zones[i]:null;b.className="zok";b.hidden=i===-1;
