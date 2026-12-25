@@ -45,11 +45,11 @@ VIGIA = r"""
 """
 
 
-def abrir_app(b, datos, usuario, plan="prueba", espera=2200, ancho=400, antes=""):
+def abrir_app(b, datos, usuario, plan="prueba", espera=2200, ancho=400, antes="", **mas):
     datos = dict(datos)
     if plan:
         datos["subs/U1"] = PLANES[plan]
-    p = b.abrir("/app/", datos, usuario, espera=espera, ancho=ancho, antes=VIGIA + antes)
+    p = b.abrir("/app/", datos, usuario, espera=espera, ancho=ancho, antes=VIGIA + antes, **mas)
     return p
 
 
