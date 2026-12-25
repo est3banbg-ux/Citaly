@@ -6,11 +6,16 @@
 <link rel="stylesheet" href="style.css"><script src="cfg.js"></script>
 <style>.doc h1{margin:18px 0 6px}.doc h2{margin:26px 0 8px;font-size:19px}.doc p,.doc li{color:var(--ink);line-height:1.6}.doc ul{padding-left:20px}</style></head>
 <body><div class="wrap doc"><a class="logo" href="./"><img src="icon-192.png" alt="">citaly</a>
-<h1>Eliminar mis datos</h1><p class="mute">Última actualización: 19 de noviembre de 2026</p>
-<p>Si entraste a Citaly con Facebook, Google o correo y quieres que borremos tus datos, solo escríbenos.</p>
+<h1>Eliminar mis datos</h1><p class="mute">Última actualización: 25 de diciembre de 2026</p>
+<p>Puedes pedir que borremos tus datos cuando quieras. No tiene costo y no hace falta dar un motivo.</p>
 <h2>Cómo pedirlo</h2>
-<p>Escríbenos por WhatsApp (botón abajo) desde el número con el que te registraste y pide la eliminación. Borramos tu cuenta, tu negocio, tus clientes y tus citas en un máximo de 7 días.</p>
+<p>Escríbenos por <a id="wa2" target="_blank" rel="noopener">WhatsApp</a> desde el número que quieres que borremos, o a <a href="mailto:citalyapp.cr@gmail.com">citalyapp.cr@gmail.com</a>. Si nos escribes por correo, dinos ese número o el correo de tu cuenta y, si reservaste o le escribiste a un negocio, el nombre de ese negocio. Podemos pedirte que confirmes que los datos son tuyos.</p>
+<p>Los borramos en un máximo de 7 días y te avisamos cuando esté listo, salvo lo que la ley obligue a conservar.</p>
+<h2>Qué borramos</h2>
+<ul><li><b>Si tienes un negocio en Citaly:</b> tu cuenta, tu negocio, tus clientes y tus citas. Si conectaste tu WhatsApp al asistente, también esa conexión, las conversaciones guardadas y las respuestas que le enseñaste.</li>
+<li><b>Si reservaste una cita:</b> tu nombre, tu número, tu ubicación, los datos de tu carro y tus notas, en las citas y en la lista de clientes de ese negocio.</li>
+<li><b>Si le escribiste al WhatsApp de un negocio que usa el asistente de Citaly:</b> tu número, tu nombre y la conversación guardada en Citaly. Si no lo pides, se borra sola unos 30 días después del último mensaje. Los mensajes y avisos que quedan en el WhatsApp del negocio o de su dueño los borra el negocio.</li></ul>
 <h2>Si usaste Facebook</h2>
-<p>También puedes quitar Citaly desde Facebook: Configuración → Apps y sitios web → Citaly → Quitar. Esto corta el acceso; para borrar los datos guardados en Citaly escríbenos como se explica arriba.</p>
-<p class="mute small" style="margin-top:30px">Contacto: <a id="wa" target="_blank" rel="noopener">WhatsApp de soporte</a> · <a href="privacidad.html">Política de privacidad</a> · <a href="./">citalyapp.com</a></p></div>
-<script>document.getElementById("wa").href="https://api.whatsapp.com/send?phone="+CITALY.wa+"&text="+encodeURIComponent("Hola, quiero eliminar mis datos de Citaly");</script></body></html>
+<p>También puedes quitar el acceso desde Facebook: Configuración → Apps y sitios web → Citaly → Quitar. Esto corta el acceso; para borrar los datos guardados en Citaly escríbenos como se explica arriba.</p>
+<p class="mute small" style="margin-top:30px">Contacto: <a id="wa" target="_blank" rel="noopener">WhatsApp de soporte</a> · <a href="mailto:citalyapp.cr@gmail.com">citalyapp.cr@gmail.com</a> · <a href="privacidad.html">Política de privacidad</a> · <a href="./">citalyapp.com</a></p></div>
+<script>document.getElementById("wa").href=document.getElementById("wa2").href="https://api.whatsapp.com/send?phone="+CITALY.wa+"&text="+encodeURIComponent("Hola, quiero eliminar mis datos de Citaly");</script></body></html>
