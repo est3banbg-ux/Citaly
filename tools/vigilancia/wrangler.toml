@@ -1,0 +1,18 @@
+# Vigilancia de disponibilidad de Citaly (Worker propio, sin dirección pública). La despliega Esteban a mano cuando lo autorice:
+#   1. npx wrangler@4.173.1 kv namespace create VIGILANCIA   → copiar el id abajo
+#   2. npx wrangler@4.173.1 secret put RESEND_KEY_VIGILANCIA --config tools/vigilancia/wrangler.toml   (clave de Resend solo para enviar)
+#   3. npx wrangler@4.173.1 secret put AVISO_A --config tools/vigilancia/wrangler.toml                 (correo que recibe los avisos)
+#   4. npx wrangler@4.173.1 deploy --config tools/vigilancia/wrangler.toml
+# Usa 1 de los 5 disparadores programados del plan gratis (el backend usa los suyos). Sin el id real, el despliegue falla a propósito.
+name = "citaly-vigilancia"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[kv_namespaces]]
+binding = "VIGILANCIA"
+id = "REEMPLAZAR_CON_EL_ID_DEL_KV"

@@ -1,5 +1,6 @@
 # Staging LOCAL de Citaly. Solo para `wrangler dev --local`. No tiene cuenta, no tiene ruta y no debe desplegarse:
-# workers_dev y preview_urls apagados; el directorio es la salida de tools/staging/armar.mjs, fuera del repo.
+# workers_dev y preview_urls apagados. Es una PLANTILLA: levantar.mjs escribe una copia con `directory` = la salida
+# que acaba de verificar (por sello), así nunca se sirve una carpeta distinta a la comprobada.
 name = "citaly-staging-local"
 compatibility_date = "2026-12-01"
 workers_dev = false

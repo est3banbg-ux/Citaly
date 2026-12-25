@@ -17,11 +17,16 @@ env -u GITHUB_TOKEN -u GH_TOKEN node tools/staging/armar.mjs --dist dist --salid
 # 3. Levantar emuladores (8080/9099), backend simulado (8788) y Wrangler (8787), todo en 127.0.0.1
 node tools/staging/levantar.mjs --herr /home/claude/herr
 # 4. Pruebas
-CITALY_FIREBASE_SDK=/home/claude/herr/node_modules/firebase node --test tools/staging/pruebas/aislamiento.test.mjs
+CITALY_FIREBASE_SDK=/home/claude/herr/node_modules/firebase node --test tools/staging/pruebas/*.test.mjs
 CITALY_FIREBASE_SDK=/home/claude/herr/node_modules/firebase node tools/staging/pruebas/vivo.mjs --json /tmp/vivo.json
 ```
 
-Siempre armar (paso 2) **antes** de levantar (paso 3): si se rearma con Wrangler corriendo, se pierde `_headers`.
+Siempre armar (paso 2) **antes** de levantar (paso 3). Levantar verifica el sello de lo armado: si la salida cambió, no arranca.
+
+**Tipografías e imágenes externas** (Google Fonts, Unsplash, miniaturas de YouTube, mapas): en staging se bloquean, así que el
+sitio se ve con letras del sistema. `armado.json → externos.faltan` lista cada recurso con su clave. Con una carpeta de copias
+organizada por esas claves, `--recursos <carpeta>` las sirve en local (el CSS de Google Fonts se reescribe para pedir sus
+archivos también en local). Las miniaturas y mosaicos que arma el guion en el momento no se pueden copiar de antemano.
 
 ## Controles de aislamiento
 
@@ -31,5 +36,10 @@ Siempre armar (paso 2) **antes** de levantar (paso 3): si se rearma con Wrangler
 4. `guardia.js` se carga primero en cada página: bloquea fetch, XHR, beacon, WebSocket, EventSource, ventanas, enlaces y formularios hacia fuera, y obliga a Firebase a usar los emuladores (lanza error si el proyecto no es `demo-`).
 5. CSP en `_headers` solo permite `self` y los puertos locales; `noindex`, `no-store` y `robots.txt` que bloquea todo.
 6. `levantar.mjs` arranca cada proceso con un entorno limpio (sin tokens ni proxies) y Wrangler con métricas apagadas.
+7. `levantar.mjs` no arranca si algún puerto (8080, 9099, 8788, 8787, 4400, 4500) está ocupado: no interrumpe a quien lo use.
+8. Dice LISTO solo cuando responden Firestore, Auth, el backend simulado y el sitio (con su cabecera de staging). Si uno no
+   responde en 90 s o un proceso se cae, detiene todo y sale con error. Al quedar listo escribe `<salida>-listo.json`.
+9. Una sola salida: `armar.mjs` solo reemplaza una carpeta que no existe, está vacía o creó él mismo (marca
+   `.citaly-staging-salida`), y Wrangler sirve exactamente esa carpeta (su configuración se escribe al levantar).
 
 Los enlaces de WhatsApp, Facebook, Instagram y TikTok quedan como enlaces (no se llaman solos); la guardia impide abrirlos.

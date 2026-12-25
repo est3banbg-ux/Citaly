@@ -1,0 +1,172 @@
+# Despliegue del sitio a Cloudflare Workers (SEC-01). Construye en modo estricto, comprueba y despliega EXACTAMENTE
+# la carpeta comprobada, en el mismo trabajo (sin artefactos ni segunda construcción).
+#
+# - En este parche SOLO se dispara a mano (workflow_dispatch). El parche del corte agrega el push, los bots y su
+#   entrada «por_bot»; CITALY_DESPLIEGUE ya se lee abajo, pero a mano manda siempre el destino escogido.
+# - «solo-construir» no despliega nada: sirve para ver que main construye limpio.
+# - «staging» sube a citaly-web-staging la copia AISLADA de tools/staging/armar.mjs: Firebase de pruebas (demo-),
+#   backend y pagos simulados, CSP sin hosts externos y noindex. No puede leer ni escribir datos reales.
+# - «produccion» sube a citaly-web. Ese Worker no tiene dirección pública (workers_dev = false, sin rutas): el dominio
+#   se conecta a mano en el corte. Desplegar NO cambia lo que ven los clientes.
+# - El token de Cloudflare solo entra en el paso que despliega, y cada destino usa su propio token limitado a su Worker.
+# - (16 dic, revisión 19 de Codex) Los tokens son secretos de ENTORNO: el trabajo declara el entorno de su destino («staging» o
+#   «produccion»; el de producción con aprobación obligatoria y solo desde main, lo configura Esteban) y los bots ya no heredan
+#   secretos. Que lo llama un bot se dice con la entrada «por_bot», no con el nombre del flujo. Antes de desplegar se revisan el
+#   commit efectivo y la configuración de Wrangler INTERPRETADA (tools/publicar/despliegue.mjs), no un grep sobre el texto.
+name: Desplegar sitio
+on:
+  workflow_dispatch:
+    inputs:
+      destino:
+        description: "Qué hacer"
+        type: choice
+        options: [solo-construir, staging, produccion]
+        default: solo-construir
+permissions:
+  contents: read
+concurrency:
+  group: desplegar-${{ inputs.destino || vars.CITALY_DESPLIEGUE || 'solo-construir' }}
+  cancel-in-progress: false
+jobs:
+  sitio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Los tokens de Cloudflare están SOLO en el entorno de su destino (GitHub › Settings › Environments).
+    environment: ${{ inputs.destino || vars.CITALY_DESPLIEGUE || 'solo-construir' }}
+    env:
+      WRANGLER_VERSION: "4.173.1"
+      FIREBASE_SDK_VERSION: "10.12.2"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # llamado por un bot: el commit nuevo del bot está en main, no en el commit que lo disparó
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Destino
+        id: destino
+        env:
+          ENTRADA: ${{ inputs.destino }}
+          VARIABLE: ${{ vars.CITALY_DESPLIEGUE }}
+          REF: ${{ github.ref }}
+        run: |
+          DESTINO="${ENTRADA:-${VARIABLE:-solo-construir}}"
+          case "$DESTINO" in solo-construir|staging|produccion) ;; *) echo "::error::destino inválido: $DESTINO"; exit 1;; esac
+          if [ "$DESTINO" = "produccion" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::producción solo se despliega desde main (pediste $REF)"; exit 1
+          fi
+          echo "destino=$DESTINO" >> "$GITHUB_OUTPUT"
+
+      - name: Commit efectivo (lo que de verdad se construye y se despliega)
+        id: commit
+        env:
+          POR_BOT: "no"
+          PEDIDO: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          HEAD=$(git rev-parse HEAD)
+          if [ "$POR_BOT" = "no" ]; then
+            [ "$HEAD" = "$PEDIDO" ] || { echo "::error::se sacó $HEAD y se pidió $PEDIDO"; exit 1; }
+          else
+            MAIN=$(gh api "repos/$REPO/commits/main" --jq .sha)
+            [ "$HEAD" = "$MAIN" ] || { echo "::error::main cambió mientras se construía ($HEAD, main ya está en $MAIN): lo publica el próximo disparo"; exit 1; }
+          fi
+          echo "commit=$HEAD" >> "$GITHUB_OUTPUT"
+          echo "Commit efectivo: \`$HEAD\` (por bot: $POR_BOT)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }   # Wrangler 4.173.1 pide Node 22.19 o más: con 20 no arranca
+
+      - name: Pruebas del publicador
+        run: node --test tools/publicar/pruebas/*.test.mjs
+
+      - name: Construir en modo estricto y comprobar
+        id: sello
+        env:
+          CI: "true"
+        run: |
+          node tools/publicar/generar.mjs
+          node tools/publicar/generar.mjs --comprobar
+          SELLO=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(".publicar/manifiesto.json","utf8")).sello)')
+          echo "$SELLO" | grep -Eq '^[0-9a-f]{64}$' || { echo "::error::sello ausente"; exit 1; }
+          echo "sello=$SELLO" >> "$GITHUB_OUTPUT"
+          echo "Sello de la salida: \`$SELLO\` (commit ${GITHUB_SHA})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pruebas críticas (bloquean toda publicación; protocolo de incidentes)
+        run: |
+          node tools/pruebas/criticas-sitio.mjs
+          node tools/pruebas/criticas-sitio.mjs dist
+
+      - name: Herramientas fijas (Wrangler y, para staging, el SDK de Firebase)
+        if: steps.destino.outputs.destino != 'solo-construir'
+        run: |
+          mkdir -p "$RUNNER_TEMP/herr"
+          PAQ="wrangler@$WRANGLER_VERSION"
+          [ "${{ steps.destino.outputs.destino }}" = "staging" ] && PAQ="$PAQ firebase@$FIREBASE_SDK_VERSION"
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/herr" $PAQ
+          "$RUNNER_TEMP/herr/node_modules/.bin/wrangler" --version
+
+      - name: Armar la copia aislada y probarla (staging)
+        if: steps.destino.outputs.destino == 'staging'
+        run: |
+          SDK="$RUNNER_TEMP/herr/node_modules/firebase"
+          node tools/staging/armar.mjs --dist dist --salida "$RUNNER_TEMP/stg/salida" --firebase "$SDK"
+          # (15 dic, revisión de Codex de la 0012) las críticas también sobre lo que de verdad se sube a staging, ya transformado
+          node tools/pruebas/criticas-sitio.mjs "$RUNNER_TEMP/stg/salida"
+          CITALY_FIREBASE_SDK="$SDK" node --test tools/staging/pruebas/*.test.mjs
+          sed "s|^directory = .*|directory = \"$RUNNER_TEMP/stg/salida\"|" tools/staging/wrangler.remoto.toml > "$RUNNER_TEMP/stg/wrangler.toml"
+          node tools/publicar/despliegue.mjs --config "$RUNNER_TEMP/stg/wrangler.toml" --destino staging --directorio "$RUNNER_TEMP/stg/salida" --commit "${{ steps.commit.outputs.commit }}"
+
+      - name: Desplegar a staging (citaly-web-staging)
+        if: steps.destino.outputs.destino == 'staging'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_TOKEN_STAGING }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::falta el secreto CF_TOKEN_STAGING"; exit 1; }
+          "$RUNNER_TEMP/herr/node_modules/.bin/wrangler" deploy --config "$RUNNER_TEMP/stg/wrangler.toml"
+
+      - name: Comprobar otra vez la carpeta justo antes de producción
+        if: steps.destino.outputs.destino == 'produccion'
+        env:
+          SELLO: ${{ steps.sello.outputs.sello }}
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          node tools/publicar/generar.mjs --comprobar
+          AHORA=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(".publicar/manifiesto.json","utf8")).sello)')
+          [ "$AHORA" = "$SELLO" ] || { echo "::error::la salida cambió entre construir y desplegar"; exit 1; }
+          # configuración INTERPRETADA (lector estricto + lista blanca): sin rutas, sin dirección pública, sin código; y el mismo commit
+          node tools/publicar/despliegue.mjs --config wrangler.toml --destino produccion --commit "$COMMIT"
+
+      - name: Desplegar a producción (citaly-web, sin dominio)
+        if: steps.destino.outputs.destino == 'produccion'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_TOKEN_PRODUCCION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::falta el secreto CF_TOKEN_PRODUCCION"; exit 1; }
+          "$RUNNER_TEMP/herr/node_modules/.bin/wrangler" deploy --config wrangler.toml
+
+      - name: Revisar lo publicado (con el dominio ya conectado; solo publicaciones humanas, los bots los cubre la vigilancia)
+        if: steps.destino.outputs.destino == 'produccion' && vars.CITALY_URL_PUBLICA != ''
+        env:
+          URL: ${{ vars.CITALY_URL_PUBLICA }}
+          SELLO: ${{ steps.sello.outputs.sello }}
+        run: |
+          # Lo que de verdad sirve el sitio, no lo que se construyó. Si falla, el flujo queda en rojo (GitHub avisa por correo)
+          # y la vigilancia entra en «recién publicado» al ver la versión nueva. Reversión: GUION_OPERATIVO.md.
+          sleep "${ESPERA_PUBLICACION:-10}"
+          mkdir -p "$RUNNER_TEMP/pub/r"
+          for i in 1 2 3; do curl -fsS --max-time 20 "$URL/r/" -o "$RUNNER_TEMP/pub/r/index.html" && break; sleep 15; done
+          node tools/pruebas/criticas-sitio.mjs "$RUNNER_TEMP/pub"
+          for ruta in / /app/ /cfg.js; do
+            curl -fsS --max-time 20 -o /dev/null "$URL$ruta" || { echo "::error::$ruta no responde después de publicar"; exit 1; }
+          done
+          # La app de Android lo lee: 200 sin redirección, como JSON y con su paquete. Si no, abre con barra de navegador.
+          AL="$RUNNER_TEMP/pub/assetlinks.json"
+          TIPO=$(curl -fsS --max-time 20 -o "$AL" -w '%{http_code} %{content_type}' "$URL/.well-known/assetlinks.json") || TIPO="no responde"
+          case "$TIPO" in "200 application/json"*) ;; *) echo "::error::assetlinks.json no sale como JSON con 200 (salió: $TIPO)"; exit 1;; esac
+          node -e 'const a=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!Array.isArray(a)||!a.some(x=>x&&x.target&&x.target.package_name==="com.citalyapp.app"))process.exit(1)' "$AL" || { echo "::error::assetlinks.json no trae la app de Android"; exit 1; }

@@ -1,0 +1,15 @@
+# Staging REAL de Citaly en Cloudflare: Worker propio, separado de producción (decisión del 14 dic).
+# - Solo lo despliega .github/workflows/desplegar.yml con destino «staging», con un token limitado a ESTE Worker.
+# - Sirve la copia aislada de tools/staging/armar.mjs (Firebase demo-, backend y pagos simulados, CSP sin hosts externos,
+#   noindex). `directory` lo reemplaza el flujo con la salida recién armada y probada.
+# - La dirección workers.dev se protege con Cloudflare Access ANTES del primer despliegue (lo configura Esteban; ver la guía).
+#   Sin Access no se despliega.
+# - Nunca lleva rutas ni dominio propio.
+name = "citaly-web-staging"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "REEMPLAZADO_POR_EL_FLUJO"
+not_found_handling = "404-page"

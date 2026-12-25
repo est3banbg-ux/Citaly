@@ -3,10 +3,19 @@
 // que solo habla con servicios locales: emuladores de Firebase (proyecto demo-*), un backend simulado y nada más.
 // No despliega, no usa cuentas y no hace llamadas de red.
 //
-//   node tools/staging/armar.mjs --dist dist --salida /tmp/citaly-staging [--firebase node_modules/firebase]
+//   node tools/staging/armar.mjs --dist dist --salida /tmp/citaly-staging [--firebase node_modules/firebase] [--recursos <carpeta>]
 //
 // Falla (código 2) si: hay credenciales de producción en el entorno, el proyecto no es demo-*, falta el SDK local,
-// o la salida conserva algún identificador de producción (fuera del SDK copiado).
+// la salida conserva algún identificador de producción (fuera del SDK copiado), o la carpeta de salida ya existe y no la
+// creó esta herramienta (nunca borra una carpeta ajena).
+//
+// La salida lleva un SELLO (huella de todos sus archivos) en staging-local/armado.json: levantar.mjs solo sirve una salida
+// cuyo sello coincide, así lo que se sirve es exactamente lo que se comprobó.
+//
+// --recursos: tipografías e imágenes externas (Google Fonts, Unsplash, miniaturas de YouTube, mapas) se bloquean en staging.
+// Si se da una carpeta con copias, organizadas por clave (ver claveExterna), se sirven en local; las que falten quedan
+// listadas en armado.json → externos.faltan, con su clave, para que alguien con red las baje.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
@@ -20,6 +29,10 @@ const PROYECTO = arg("--proyecto", "demo-citaly-staging");
 const BACK = arg("--backend", "http://127.0.0.1:8788");
 const SITIO = arg("--sitio", "http://127.0.0.1:8787");
 const SDK = "10.12.2";
+const RECURSOS = arg("--recursos", "");
+export const MARCA = ".citaly-staging-salida"; // la deja armar.mjs en su salida: solo esa carpeta se puede reemplazar
+// Hosts de recursos que se ven (tipografías e imágenes). Se sirven en local si hay copia; si no, la guardia y la CSP los bloquean.
+export const RECURSOS_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com", "images.unsplash.com", "i.ytimg.com", "tile.openstreetmap.org"];
 
 export const CREDENCIALES = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "CF_API_TOKEN", "CF_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
   "FIREBASE_TOKEN", "RESEND_API_KEY", "POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET", "WHATSAPP_TOKEN", "WA_TOKEN", "META_ACCESS_TOKEN",
@@ -34,6 +47,37 @@ export const PROHIBIDOS = ["workers.dev", "buy.polar.sh", "polar.sh/", "connect.
 export const ENLACES = ["wa.me/", "api.whatsapp.com", "facebook.com/", "instagram.com/", "tiktok.com/", "m.me/"];
 
 function falla(m) { console.error("STAGING_NO: " + m); process.exit(2); }
+
+// Clave estable de un recurso externo: host/ruta, y si trae consulta (como el CSS de Google Fonts), un sufijo con su huella.
+export function claveExterna(u) {
+  const x = new URL(u);
+  const limpio = (x.hostname + x.pathname).replace(/[^A-Za-z0-9._/-]/g, "_").replace(/\.\.+/g, ".");
+  const q = x.search ? "__q" + crypto.createHash("sha256").update(x.search).digest("hex").slice(0, 12) : "";
+  return (limpio.endsWith("/") ? limpio + "index" : limpio) + q;
+}
+const RE_EXT = new RegExp("https://(?:" + RECURSOS_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|") + ")[^\"'\\s)<>]*", "g");
+
+// Huella de una carpeta: ruta y SHA-256 de cada archivo, en orden (sin armado.json, que la guarda).
+export function selloDe(dir) {
+  const h = crypto.createHash("sha256");
+  for (const rel of [...archivos(dir)].sort()) {
+    if (rel === "staging-local/armado.json") continue;
+    h.update(rel + "\0" + crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, rel))).digest("hex") + "\n");
+  }
+  return h.digest("hex");
+}
+
+// La salida solo se reemplaza si no existe, si está vacía o si la creó esta herramienta (tiene MARCA). Nunca una carpeta ajena.
+export function salidaPermitida(sal, dist) {
+  const r = path.resolve(sal);
+  if (r.split(path.sep).filter(Boolean).length < 2) return "la salida tiene que ser una carpeta de al menos dos niveles: " + r;
+  if (r === path.resolve(dist) || r.startsWith(path.resolve(dist) + path.sep)) return "la salida no puede estar dentro de dist/";
+  if (path.resolve(dist).startsWith(r + path.sep)) return "la salida no puede contener a dist/";
+  if (!fs.existsSync(r)) return null;
+  if (!fs.statSync(r).isDirectory()) return "la salida existe y no es una carpeta: " + r;
+  if (fs.readdirSync(r).length === 0 || fs.existsSync(path.join(r, MARCA))) return null;
+  return "la carpeta de salida ya existe y no la creó armar.mjs (falta " + MARCA + "): no se borra. Elige otra o vacíala a mano: " + r;
+}
 const TEXTO = /\.(html|js|json|xml|txt|css|webmanifest)$/i;
 function* archivos(dir, base = dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -62,14 +106,17 @@ function principal() {
   if (sdk.some((p) => !fs.existsSync(p))) falla("falta el SDK de Firebase " + SDK + " local (npm i firebase@" + SDK + ")");
   const vFB = JSON.parse(fs.readFileSync(path.join(FB, "package.json"), "utf8")).version;
   if (vFB !== SDK) falla("el SDK local es " + vFB + " y las páginas usan " + SDK);
-  if (path.resolve(SAL) === path.resolve(DIST) || SAL.startsWith(DIST + path.sep)) falla("la salida no puede estar dentro de dist/");
+  const noSal = salidaPermitida(SAL, DIST);
+  if (noSal) falla(noSal);
+  if (RECURSOS && !fs.existsSync(RECURSOS)) falla("no existe la carpeta de recursos: " + RECURSOS);
 
   // Valores reales que no deben sobrevivir (se leen, no se escriben en ningún informe)
   const cfg0 = fs.readFileSync(path.join(DIST, "cfg.js"), "utf8");
   const reales = ["apiKey", "projectId", "authDomain", "appId", "messagingSenderId"].map((k) => (cfg0.match(new RegExp(k + ':\\s*"([^"]+)"')) || [])[1]);
 
-  fs.rmSync(SAL, { recursive: true, force: true });
+  fs.rmSync(SAL, { recursive: true, force: true }); // permitido arriba: no existe, está vacía o es una salida anterior de esta herramienta
   fs.cpSync(DIST, SAL, { recursive: true });
+  fs.writeFileSync(path.join(SAL, MARCA), "Salida de tools/staging/armar.mjs. Se puede reemplazar con otra corrida.\n");
   const L = path.join(SAL, "staging-local");
   fs.mkdirSync(path.join(L, "firebasejs", SDK), { recursive: true });
   for (const p of sdk) fs.copyFileSync(p, path.join(L, "firebasejs", SDK, path.basename(p)));
@@ -78,6 +125,22 @@ function principal() {
 
   const cfgStaging = `fb: { apiKey: "staging-sin-clave", authDomain: "127.0.0.1", projectId: "${PROYECTO}", storageBucket: "${PROYECTO}.local", messagingSenderId: "0", appId: "1:0:web:staging" }`;
   let cambios = 0;
+  // Recursos externos: con copia local se sirven desde /staging-local/ext/<clave>; sin copia quedan como están (bloqueados).
+  const ext = { total: 0, locales: 0, faltan: {} };
+  const copiar = (clave) => {
+    const o = path.join(RECURSOS, clave), d = path.join(L, "ext", clave);
+    if (!RECURSOS || !fs.existsSync(o) || !path.resolve(o).startsWith(path.resolve(RECURSOS) + path.sep)) return false;
+    fs.mkdirSync(path.dirname(d), { recursive: true });
+    let b = fs.readFileSync(o);
+    if (/\.css$|__q/.test(clave)) b = Buffer.from(String(b).replace(RE_EXT, (u) => externo(u))); // el CSS de Google Fonts nombra sus archivos
+    fs.writeFileSync(d, b); return true;
+  };
+  function externo(u) {
+    ext.total++;
+    const clave = claveExterna(u);
+    if (copiar(clave)) { ext.locales++; return "/staging-local/ext/" + clave; }
+    ext.faltan[u] = clave; return u;
+  }
   const rep = (t, a, b) => { const n = t.split(a).length - 1; cambios += n; return n ? t.split(a).join(b) : t; };
   for (const rel of archivos(SAL)) {
     if (!/\.(html|js|json)$/i.test(rel) || rel.startsWith("staging-local/")) continue;
@@ -92,6 +155,7 @@ function principal() {
     t = rep(t, "https://www.gstatic.com/firebasejs/", "/staging-local/firebasejs/");
     t = t.replace(/https:\/\/connect\.facebook\.net\/[a-zA-Z_]+\/fbevents\.js/g, "/staging-local/stub-fbevents.js");
     t = rep(t, "https://firestore.googleapis.com", "http://127.0.0.1:8080");
+    t = t.replace(RE_EXT, (u) => externo(u));
     if (/\.html$/i.test(rel) && !t.includes("/staging-local/guardia.js")) {
       const tag = '<script src="/staging-local/guardia.js"></script>';
       t = /<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, (m) => m + tag) : tag + t;
@@ -106,9 +170,13 @@ function principal() {
   fs.writeFileSync(path.join(SAL, "robots.txt"), "User-agent: *\nDisallow: /\n");
 
   const { hallazgos, enlaces } = revisar(SAL, reales);
-  const informe = { proyecto: PROYECTO, backend: BACK, sitio: SITIO, reemplazos: cambios, prohibidos: hallazgos.length, enlacesBloqueadosPorGuardia: enlaces };
+  const nf = Object.keys(ext.faltan).length;
+  const informe = { proyecto: PROYECTO, backend: BACK, sitio: SITIO, reemplazos: cambios, prohibidos: hallazgos.length, enlacesBloqueadosPorGuardia: enlaces,
+    externos: { apariciones: ext.total, servidasEnLocal: ext.locales, distintosSinCopia: nf, faltan: ext.faltan } };
+  informe.sello = selloDe(SAL);
   fs.writeFileSync(path.join(L, "armado.json"), JSON.stringify(informe, null, 1));
   if (hallazgos.length) { console.error(JSON.stringify(hallazgos.slice(0, 20), null, 1)); falla(hallazgos.length + " identificadores de producción en la salida de staging"); }
-  console.log(JSON.stringify(informe));
+  const { faltan, ...resumen } = informe.externos;
+  console.log(JSON.stringify({ ...informe, externos: resumen }));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) principal();
