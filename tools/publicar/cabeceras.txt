@@ -1,0 +1,6 @@
+# Cabeceras de la salida pública. Se copia tal cual como dist/_headers.
+# Solo se admiten reglas por anfitrión de workers.dev: las direcciones de
+# prueba no deben aparecer en buscadores y el dominio de producción no hereda
+# nada de aquí. Esta cabecera no protege el acceso: solo pide no indexar.
+https://:version.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex

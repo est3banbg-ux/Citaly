@@ -1,3 +1,8 @@
 *.pyc
 __pycache__/
 tools/.og-jobs.json
+
+# Salida pública generada y carpeta de trabajo de tools/publicar
+/dist/
+/.publicar/
+/.wrangler/

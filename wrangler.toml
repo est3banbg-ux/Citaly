@@ -1,0 +1,16 @@
+# Sitio público de Citaly como Worker de solo archivos estáticos.
+#
+# - No es el Worker del backend: tiene otro nombre, no lleva código ("main")
+#   y no comparte variables ni secretos con él.
+# - Solo sirve lo que el generador deja en dist/ (tools/publicar/generar.mjs).
+# - Este archivo no despliega nada por sí solo y no lleva datos de la cuenta.
+# - Las direcciones alternas (workers.dev y vistas previas) quedan apagadas:
+#   encenderlas para pruebas es una decisión aparte y va con control de acceso.
+name = "citaly-web"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"

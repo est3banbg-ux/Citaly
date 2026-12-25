@@ -15,6 +15,8 @@ JOBS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RAIZ, "tools", ".og-jo
 HASHES = os.path.join(RAIZ, "tools", "og-hash.json")
 FUENTE = os.path.join(RAIZ, "tools", "fonts", "DMSans.ttf")
 W, H, M = 1200, 630, 68
+# Imagen general de Citaly: último recurso para que ninguna página quede con la vista previa rota
+RESPALDO = os.path.join(RAIZ, "img", "og-citaly.png")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")
 
 
@@ -219,6 +221,15 @@ def tarjeta(j):
     return im.convert("RGB")
 
 
+def respaldo():
+    """La imagen general de Citaly en 1200×630, o None si no se puede leer."""
+    try:
+        return ImageOps.fit(Image.open(RESPALDO).convert("RGB"), (W, H))
+    except Exception as e:
+        print("AVISO sin imagen de respaldo", repr(e))
+        return None
+
+
 def main():
     jobs = json.load(open(JOBS, encoding="utf-8"))
     viejos = json.load(open(HASHES, encoding="utf-8")) if os.path.exists(HASHES) else {}
@@ -243,7 +254,13 @@ def main():
             nuevos.pop(slug, None)  # se reintenta en la próxima corrida
             if os.path.exists(destino):
                 continue
-            im = tarjeta({"slug": slug, "name": j.get("name"), "color": j.get("color")})  # tarjeta simple
+            try:
+                im = tarjeta({"slug": slug, "name": j.get("name"), "color": j.get("color")})  # tarjeta simple
+            except Exception as e2:  # ni la simple salió: va la imagen general de Citaly y se reintenta después
+                print("AVISO vista previa de respaldo", slug, repr(e2))
+                im = respaldo()
+                if im is None:
+                    continue
         im.save(destino, "JPEG", quality=86, optimize=True, progressive=True)
         hechos += 1
         print("vista previa:", slug)

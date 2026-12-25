@@ -1,0 +1,2 @@
+/* staging: sustituto del píxel de Meta. No carga nada ni manda nada; solo anota las llamadas. */
+(function(w){var q=w.__PIXEL=w.__PIXEL||[];var f=function(){q.push([].slice.call(arguments))};if(!w.fbq||!w.fbq.callMethod){f.callMethod=f;f.queue=[];f.loaded=true;f.version="staging";w.fbq=w._fbq=f}else{var g=w.fbq;g.callMethod=f;(g.queue||[]).forEach(function(a){q.push(a)});g.queue=[];g.loaded=true}})(window);

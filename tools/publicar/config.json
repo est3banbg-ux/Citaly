@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "sitio": "https://citalyapp.com",
+  "lista": "tools/publicar/permitidos.txt",
+  "cabeceras": "tools/publicar/cabeceras.txt",
+  "negocios": {
+    "manifiesto": "tools/seo-slugs.json",
+    "patron": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+    "archivos": ["index.html", "og.jpg", "reservar.html"],
+    "opcionales": ["og.jpg"],
+    "reservados": ["app", "admin", "r", "w", "demo", "www", "api", "citaly", "ayuda", "precios", "login", "privacidad", "terminos", "img", "docs", "eliminar-datos", "webhook", "404", "tools", "para", "descargar", "android", "blog", "herramientas"]
+  },
+  "internos": [
+    ".github/",
+    ".gitignore",
+    ".nojekyll",
+    "CLAUDE.md",
+    "CNAME",
+    "README.md",
+    "docs/",
+    "firestore.rules",
+    "tools/",
+    "webhook/",
+    "wrangler.toml"
+  ],
+  "extensiones": ["css", "html", "jpg", "js", "json", "png", "svg", "txt", "webp", "xml"],
+  "nombres_prohibidos": [
+    "(^|/)\\.(?!well-known/)",
+    "(^|/)_",
+    "(^|/)node_modules(/|$)",
+    "(^|/)(package|package-lock|firebase|tsconfig)\\.json$",
+    "(^|/)wrangler\\.",
+    "\\.(md|rules|py|mjs|cjs|ts|yml|yaml|map|jks|keystore|env|pem|key|p12|pfx|sh|toml|lock|log|bak|orig|sql|sqlite|zip|gz|tar|apk|aab|csv|xls|xlsx|doc|docx|pdf|swp|tmp)$",
+    "~$",
+    "(secret|credential|keystore|service-?account|private-?key|backup|respaldo)"
+  ],
+  "requeridos": [
+    ".well-known/assetlinks.json",
+    "404.html",
+    "admin/index.html",
+    "app/index.html",
+    "app/manifest.json",
+    "app/sw.js",
+    "cfg.js",
+    "index.html",
+    "r/index.html",
+    "robots.txt",
+    "sitemap.xml",
+    "w/index.html"
+  ],
+  "centinelas": [
+    { "archivo": "firestore.rules", "texto": "rules_version" },
+    { "archivo": "CLAUDE.md", "texto": "## 6. Reglas que no se rompen" },
+    { "archivo": "tools/gen-seo.mjs", "texto": "const RESERVED = new Set(" },
+    { "archivo": ".github/workflows/seo.yml", "texto": "runs-on: ubuntu-latest" },
+    { "archivo": "webhook/worker.js", "texto": "async scheduled(" }
+  ],
+  "limites": { "archivos": 20000, "bytes_por_archivo": 26214400 },
+  "revisar_referencias": ["css", "html", "js", "json", "svg", "txt", "xml"],
+  "referencias_exentas": []
+}
