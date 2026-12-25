@@ -14,6 +14,9 @@ concurrency:
 jobs:
   generar:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      cambio: ${{ steps.subir.outputs.cambio }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,9 +25,11 @@ jobs:
       - name: Generar novedades desde los commits
         run: python3 tools/gen_novedades.py --ref main
       - name: Commit y push si cambió
+        id: subir
         run: |
           if git diff --quiet -- app/novedades-auto.js && [ -z "$(git ls-files --others --exclude-standard -- app/novedades-auto.js)" ]; then
             echo "Sin cambios en novedades."
+            echo "cambio=no" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -32,7 +37,20 @@ jobs:
           git add app/novedades-auto.js
           git commit -m "Novedades: actualización automática [skip ci]"
           for i in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            git pull --rebase origin main && git push origin HEAD:main && echo "cambio=si" >> "$GITHUB_OUTPUT" && exit 0
             sleep 5
           done
           exit 1
+  desplegar:
+    # Solo si este flujo confirmó algo: el sitio se vuelve a construir y, según CITALY_DESPLIEGUE, se despliega.
+    needs: generar
+    if: needs.generar.outputs.cambio == 'si'
+    uses: ./.github/workflows/desplegar.yml
+    # «por_bot» dice de forma explícita que lo llama un bot (antes se deducía del nombre del flujo).
+    with:
+      por_bot: true
+    # (25 dic) Un flujo llamado no recibe los secretos si el que llama no se los pasa. Van solo estos dos, por su nombre: nunca
+    # «secrets: inherit». Si además existe uno igual en el entorno de GitHub, manda el del entorno.
+    secrets:
+      CF_TOKEN_STAGING: ${{ secrets.CF_TOKEN_STAGING }}
+      CF_TOKEN_PRODUCCION: ${{ secrets.CF_TOKEN_PRODUCCION }}

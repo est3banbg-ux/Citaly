@@ -1,20 +1,32 @@
 # Despliegue del sitio a Cloudflare Workers (SEC-01). Construye en modo estricto, comprueba y despliega EXACTAMENTE
 # la carpeta comprobada, en el mismo trabajo (sin artefactos ni segunda construcción).
 #
-# - En este parche SOLO se dispara a mano (workflow_dispatch). El parche del corte agrega el push, los bots y su
-#   entrada «por_bot»; CITALY_DESPLIEGUE ya se lee abajo, pero a mano manda siempre el destino escogido.
+# - Se dispara a mano, con cada push a main y cuando los bots de SEO y novedades confirman algo (los llaman con
+#   workflow_call: un push hecho con el token de Actions no dispara otros flujos). En los disparos automáticos el destino
+#   sale de la variable del repo CITALY_DESPLIEGUE (staging | produccion); sin ella solo construye.
 # - «solo-construir» no despliega nada: sirve para ver que main construye limpio.
 # - «staging» sube a citaly-web-staging la copia AISLADA de tools/staging/armar.mjs: Firebase de pruebas (demo-),
 #   backend y pagos simulados, CSP sin hosts externos y noindex. No puede leer ni escribir datos reales.
 # - «produccion» sube a citaly-web. Ese Worker no tiene dirección pública (workers_dev = false, sin rutas): el dominio
 #   se conecta a mano en el corte. Desplegar NO cambia lo que ven los clientes.
 # - El token de Cloudflare solo entra en el paso que despliega, y cada destino usa su propio token limitado a su Worker.
-# - (16 dic, revisión 19 de Codex) Los tokens son secretos de ENTORNO: el trabajo declara el entorno de su destino («staging» o
-#   «produccion»; el de producción con aprobación obligatoria y solo desde main, lo configura Esteban) y los bots ya no heredan
-#   secretos. Que lo llama un bot se dice con la entrada «por_bot», no con el nombre del flujo. Antes de desplegar se revisan el
+# - Los tokens pueden ser secretos del repo o del ENTORNO de su destino («staging» o «produccion», que el trabajo declara). Con
+#   GitHub gratis y el repo privado, los del entorno no sirven. Los bots pasan solo esos dos, por su nombre: no heredan los demás.
+#   (16 dic, revisión 19 de Codex) Que lo llama un bot se dice con la entrada «por_bot», no con el nombre del flujo. Antes de desplegar se revisan el
 #   commit efectivo y la configuración de Wrangler INTERPRETADA (tools/publicar/despliegue.mjs), no un grep sobre el texto.
 name: Desplegar sitio
 on:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      por_bot:
+        description: "Lo llama un bot (seo.yml o novedades.yml): construye lo último de main"
+        type: boolean
+        default: false
+    secrets:
+      CF_TOKEN_STAGING: { required: false }
+      CF_TOKEN_PRODUCCION: { required: false }
   workflow_dispatch:
     inputs:
       destino:
@@ -31,7 +43,7 @@ jobs:
   sitio:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Los tokens de Cloudflare están SOLO en el entorno de su destino (GitHub › Settings › Environments).
+    # Si el token está en el entorno de su destino (GitHub › Settings › Environments), manda sobre el del repo.
     environment: ${{ inputs.destino || vars.CITALY_DESPLIEGUE || 'solo-construir' }}
     env:
       WRANGLER_VERSION: "4.173.1"
@@ -41,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # llamado por un bot: el commit nuevo del bot está en main, no en el commit que lo disparó
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.por_bot && 'main' || github.sha }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -50,7 +62,7 @@ jobs:
         env:
           ENTRADA: ${{ inputs.destino }}
           VARIABLE: ${{ vars.CITALY_DESPLIEGUE }}
-          REF: ${{ github.ref }}
+          REF: ${{ inputs.por_bot && 'refs/heads/main' || github.ref }}
         run: |
           DESTINO="${ENTRADA:-${VARIABLE:-solo-construir}}"
           case "$DESTINO" in solo-construir|staging|produccion) ;; *) echo "::error::destino inválido: $DESTINO"; exit 1;; esac
@@ -62,7 +74,7 @@ jobs:
       - name: Commit efectivo (lo que de verdad se construye y se despliega)
         id: commit
         env:
-          POR_BOT: "no"
+          POR_BOT: ${{ inputs.por_bot && 'si' || 'no' }}
           PEDIDO: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -151,7 +163,7 @@ jobs:
           "$RUNNER_TEMP/herr/node_modules/.bin/wrangler" deploy --config wrangler.toml
 
       - name: Revisar lo publicado (con el dominio ya conectado; solo publicaciones humanas, los bots los cubre la vigilancia)
-        if: steps.destino.outputs.destino == 'produccion' && vars.CITALY_URL_PUBLICA != ''
+        if: steps.destino.outputs.destino == 'produccion' && vars.CITALY_URL_PUBLICA != '' && !inputs.por_bot
         env:
           URL: ${{ vars.CITALY_URL_PUBLICA }}
           SELLO: ${{ steps.sello.outputs.sello }}

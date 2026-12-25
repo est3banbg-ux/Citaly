@@ -11,6 +11,9 @@ permissions:
 jobs:
   gen:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      cambio: ${{ steps.subir.outputs.cambio }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +24,26 @@ jobs:
       - run: node tools/gen-seo.mjs
       - run: python3 tools/gen-og.py
       - name: Subir cambios
+        id: subir
         run: |
           git config user.name "citaly-bot"; git config user.email "bot@citalyapp.com"
           git add -A
-          git diff --cached --quiet || (git commit -m "SEO: páginas de negocios y sitemap" && git pull --rebase -q && git push)
+          if git diff --cached --quiet; then echo "cambio=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Uno por renglón: unidos con «&&», si fallaba el commit o el pull el paso seguía en verde y llamaba al despliegue sin haber subido nada
+          git commit -m "SEO: páginas de negocios y sitemap"
+          git pull --rebase -q
+          git push
+          echo "cambio=si" >> "$GITHUB_OUTPUT"
+  desplegar:
+    # Solo si este flujo confirmó algo: el sitio se vuelve a construir y, según CITALY_DESPLIEGUE, se despliega.
+    needs: gen
+    if: needs.gen.outputs.cambio == 'si'
+    uses: ./.github/workflows/desplegar.yml
+    # «por_bot» dice de forma explícita que lo llama un bot (antes se deducía del nombre del flujo).
+    with:
+      por_bot: true
+    # (25 dic) Un flujo llamado no recibe los secretos si el que llama no se los pasa. Van solo estos dos, por su nombre: nunca
+    # «secrets: inherit». Si además existe uno igual en el entorno de GitHub, manda el del entorno.
+    secrets:
+      CF_TOKEN_STAGING: ${{ secrets.CF_TOKEN_STAGING }}
+      CF_TOKEN_PRODUCCION: ${{ secrets.CF_TOKEN_PRODUCCION }}

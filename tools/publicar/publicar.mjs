@@ -1078,7 +1078,15 @@ function carpetaRealDentro(raizReal, nombre) {
   }
   if (st.isSymbolicLink()) return "es un enlace simbólico";
   if (!st.isDirectory()) return "no es una carpeta";
-  if (path.dirname(fs.realpathSync(abs)) !== raizReal) return "queda fuera de la raíz";
+  let real;
+  try {
+    real = fs.realpathSync(abs);
+  } catch (e) {
+    // Otra construcción la cambió de nombre entre las dos miradas: es lo mismo que no haberla encontrado.
+    if (e.code === "ENOENT") return "ausente";
+    throw e;
+  }
+  if (path.dirname(real) !== raizReal) return "queda fuera de la raíz";
   return "ok";
 }
 

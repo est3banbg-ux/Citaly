@@ -218,6 +218,26 @@ test("un candado abandonado no bloquea para siempre, y uno que no es archivo sí
   });
 });
 
+test("la salida que otra construcción mueve justo mientras se mira cuenta como ausente, no rompe", () => {
+  conArbol({}, (raiz) => {
+    assert.equal(construir({ raiz }).ok, true);
+    const dist = path.join(raiz, SALIDA);
+    const original = fs.realpathSync;
+    let veces = 0;
+    fs.realpathSync = Object.assign((p, ...r) => {
+      if (p === dist && veces++ === 0) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      return original(p, ...r);
+    }, original);
+    try {
+      assert.equal(construir({ raiz }).ok, true);
+    } finally {
+      fs.realpathSync = original;
+    }
+    assert.ok(veces >= 1, "la prueba sí pasó por ahí");
+    assert.deepEqual(comprobarSalida({ raiz }).errores, []);
+  });
+});
+
 test("ocho construcciones lanzadas a la vez dejan una salida coherente", async () => {
   const raiz = crearArbol({});
   try {

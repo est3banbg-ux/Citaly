@@ -14,9 +14,22 @@ const ON = F.on ?? F[true]; // PyYAML lee la clave «on» como booleano
 const PASOS = F.jobs.sitio.steps;
 const paso = (n) => PASOS.find((s) => s.name === n);
 
-test("SOLO se dispara a mano, y ningún otro flujo lo llama; permisos de solo lectura", () => {
-  assert.deepEqual(Object.keys(ON), ["workflow_dispatch"]);
-  for (const f of fs.readdirSync(path.join(RAIZ, ".github/workflows"))) assert.doesNotMatch(fs.readFileSync(path.join(RAIZ, ".github/workflows", f), "utf8"), /uses:.*desplegar\.yml/, f);
+test("se dispara a mano, con push a main y llamado por los bots; permisos de solo lectura", () => {
+  assert.deepEqual(Object.keys(ON).sort(), ["push", "workflow_call", "workflow_dispatch"]);
+  assert.deepEqual(ON.workflow_call.inputs.por_bot, { description: ON.workflow_call.inputs.por_bot.description, type: "boolean", default: false });
+  assert.deepEqual(ON.push.branches, ["main"]);
+  // los bots solo lo llaman cuando confirmaron algo; dicen que son un bot y NO heredan los secretos: pasan solo los dos de Cloudflare.
+  // (25 dic) Sin pasarlos, el flujo llamado los recibe vacíos y el despliegue de los bots se queda en «falta el secreto».
+  const PASA = { CF_TOKEN_STAGING: "${{ secrets.CF_TOKEN_STAGING }}", CF_TOKEN_PRODUCCION: "${{ secrets.CF_TOKEN_PRODUCCION }}" };
+  assert.deepEqual(Object.keys(ON.workflow_call.secrets).sort(), Object.keys(PASA).sort());
+  for (const [f, j] of [[".github/workflows/seo.yml", "gen"], [".github/workflows/novedades.yml", "generar"]]) {
+    const w = lee(f), d = w.jobs.desplegar;
+    assert.equal(d.uses, "./.github/workflows/desplegar.yml"); assert.deepEqual(d.secrets, PASA, f + ": pasa los dos tokens por su nombre, sin «inherit»");
+    assert.deepEqual(d.with, { por_bot: true });
+    assert.equal(d.if, `needs.${j}.outputs.cambio == 'si'`); assert.equal(w.jobs[j].outputs.cambio, "${{ steps.subir.outputs.cambio }}");
+    assert.equal(w.jobs[j]["timeout-minutes"], 10);
+  }
+  assert.equal(lee(".github/workflows/seo.yml").jobs.gen["runs-on"], "ubuntu-latest", "centinela del publicador");
   assert.deepEqual(ON.workflow_dispatch.inputs.destino.options, ["solo-construir", "staging", "produccion"]);
   assert.equal(ON.workflow_dispatch.inputs.destino.default, "solo-construir");
   assert.deepEqual(F.permissions, { contents: "read" });
@@ -62,9 +75,10 @@ test("destino: valores válidos pasan; producción solo desde main; lo demás se
   assert.equal(destino("solo-construir", "refs/heads/main", "produccion").salida, "destino=solo-construir", "lo manual manda sobre la variable");
   assert.notEqual(destino("", "refs/heads/main", "cualquier-cosa").code, 0);
 });
-test("a mano construye el commit desde el que se disparó", () => {
-  assert.equal(PASOS[0].with.ref, "${{ github.sha }}");
-  assert.equal(paso("Destino").env.REF, "${{ github.ref }}");
+test("llamado por un bot construye lo último de main, no el commit que lo disparó", () => {
+  // (16 dic) por la entrada explícita «por_bot», no por el nombre del flujo (que en un llamado es el del que llama)
+  assert.equal(PASOS[0].with.ref, "${{ inputs.por_bot && 'main' || github.sha }}");
+  assert.equal(paso("Destino").env.REF, "${{ inputs.por_bot && 'refs/heads/main' || github.ref }}");
   assert.doesNotMatch(JSON.stringify(F), /github\.workflow/, "ya nada depende del nombre del flujo");
 });
 test("configuraciones de Wrangler: producción sin dirección pública ni rutas; staging en su propio Worker", () => {
@@ -127,4 +141,24 @@ test("después de publicar: assetlinks.json tiene que salir con 200, como JSON y
   assert.deepEqual([revisa([200, J, bueno]).code, revisa([200, J + "; charset=utf-8", bueno]).code], [0, 0]);
   for (const [al, que] of [[[200, "text/html", bueno], /no sale como JSON/], [[200, "application/octet-stream", bueno], /no sale como JSON/], [[301, J, bueno], /no sale como JSON/], [[404, J, bueno], /no responde/],
     [[200, J, "<html>"], /no trae la app/], [[200, J, "[]"], /no trae la app/], [[200, J, "{}"], /no trae la app/]]) { const r = revisa(al); assert.notEqual(r.code, 0, JSON.stringify(al).slice(0, 60)); assert.match(r.txt, que); }
+});
+// (25 dic, dictamen fdfe190) Corre el paso «subir» de los bots tal como está, con un git de mentira que falla donde se le diga.
+test("si el bot no logra subir, su paso queda en rojo y no llama al despliegue", () => {
+  for (const [f, j] of [["seo.yml", "gen"], ["novedades.yml", "generar"]]) {
+    const run = lee(".github/workflows/" + f).jobs[j].steps.find((s) => s.id === "subir").run;
+    for (const falla of ["nada", "sin-cambios", "commit", "pull", "push"]) {
+      const d = fs.mkdtempSync("/tmp/cz-bot-"), sal = path.join(d, "sal"), reg = path.join(d, "reg"); fs.mkdirSync(path.join(d, "bin")); fs.writeFileSync(sal, ""); fs.writeFileSync(reg, "");
+      fs.writeFileSync(path.join(d, "bin/git"), `#!/bin/bash
+echo "$1" >> "${reg}"
+[ "$1" != diff ] || { [ "${falla}" = sin-cambios ]; exit; }
+[ "$1" != "${falla}" ]
+`, { mode: 0o755 });
+      fs.writeFileSync(path.join(d, "bin/sleep"), "#!/bin/bash\n", { mode: 0o755 });
+      const r = spawnSync("bash", ["-e", "-c", run], { cwd: d, encoding: "utf8", env: { PATH: path.join(d, "bin") + ":" + process.env.PATH, GITHUB_OUTPUT: sal } }), dijo = fs.readFileSync(sal, "utf8").trim(), hizo = fs.readFileSync(reg, "utf8");
+      const espera = { nada: [0, "cambio=si"], "sin-cambios": [0, "cambio=no"] }[falla] || [1, ""];
+      assert.deepEqual([r.status, dijo], espera, `${f}, falla ${falla}`);
+      if (falla !== "nada" && falla !== "push") assert.doesNotMatch(hizo, /^push$/m, `${f}, falla ${falla}: no sube`);
+      fs.rmSync(d, { recursive: true, force: true });
+    }
+  }
 });
