@@ -22,6 +22,13 @@ test("con la clave: el mismo archivo, sin indexar, sin guardar y de solo leer; t
   for (const p of ["/", "/cfg.js", "/no-existe"]) { const r = await ir(env(), p, basic(CLAVE, "cualquiera")); assert.equal(await r.text(), A[p] ?? "no"); assert.equal(r.status, p in A ? 200 : 404); assert.match(r.headers.get("x-robots-tag"), /noindex/); assert.equal(r.headers.get("cache-control"), "private, no-store");
     assert.equal(connect(r), "connect-src 'self' https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/"); }
 });
+test("una redirección sale como en producción: la hace el navegador, no el Worker por dentro", async () => {
+  // Como Cloudflare: «/app» manda a «/app/». Quien pide con «follow» recibe la página directa, y ahí la app se ve sin su diseño.
+  const pedidos = [], e = env({ ASSETS: { fetch: async (q) => { const u = new URL(q.url); pedidos.push(q.redirect); if (u.pathname !== "/app") return new Response("?"); return q.redirect === "manual" ? new Response(null, { status: 307, headers: { location: "/app/" + u.search } }) : new Response(A["/app/"], { headers: { "content-type": "text/html" } }); } } });
+  for (const method of ["GET", "HEAD"]) { const r = await ir(e, "/app?login=1", basic(CLAVE), { method }); assert.equal(r.status, 307); assert.equal(r.headers.get("location"), "/app/?login=1"); assert.equal(await r.text(), ""); assert.match(r.headers.get("x-robots-tag"), /noindex/); assert.ok(connect(r)); }
+  assert.deepEqual(pedidos, ["manual", "manual"]);
+  assert.equal((await ir(e, "/app")).status, 401); assert.equal(pedidos.length, 2); // sin clave no dice ni que redirige
+});
 test("la cabecera no deja pasar el píxel, ni instalar la app", async () => { const c = (await ir(env(), "/", basic(CLAVE))).headers.get("content-security-policy"); assert.doesNotMatch(c, /connect\.facebook|identitytoolkit|workers\.dev|unsafe-eval|script-src[^;]* https:(;| )/); assert.match(c, /worker-src 'none'/); });
 test("por http no pide la clave: manda a https", async () => { const r = await W.fetch(new Request(U.replace("https", "http") + "/r/?n=x", { headers: basic(CLAVE) }), env()); assert.equal(r.status, 308); assert.equal(r.headers.get("location"), U + "/r/?n=x"); });
 test("solo se mira: POST no llega a los archivos", async () => { const e = env(); assert.equal((await ir(e, "/", basic(CLAVE), { method: "POST", body: "x" })).status, 405); assert.deepEqual(e.vistos, []); });

@@ -50,7 +50,7 @@ export default {
     const dada = claveDe(req);
     if (dada === null || !(await igual(dada, buena))) return aviso(401, "Vista previa privada de Citaly.", { "www-authenticate": 'Basic realm="Vista previa de Citaly", charset="UTF-8"' });
     if (req.method !== "GET" && req.method !== "HEAD") return aviso(405, "Aquí solo se mira.", { allow: "GET, HEAD" });
-    const r = await env.ASSETS.fetch(new Request(u, { method: req.method, headers: req.headers })), h = sello(new Headers(r.headers));
+    const r = await env.ASSETS.fetch(new Request(u, { method: req.method, headers: req.headers, redirect: "manual" })), h = sello(new Headers(r.headers));
     return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
   },
 };
