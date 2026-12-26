@@ -1,0 +1,53 @@
+# Vista previa protegida del sitio, para verlo antes del corte. SOLO A MANO. Sube los mismos archivos de «Desplegar sitio» a un
+# Worker aparte (citaly-web-previa) que pide una clave y solo deja leer (tools/previa/worker.mjs). No toca citaly-web ni el dominio.
+# Secretos del repo, los crea Esteban: CF_TOKEN_PREVIA (token de Cloudflare solo para citaly-web-previa) y CLAVE_PREVIA (20 letras o más).
+# El «Sello de la salida» del resumen tiene que ser el mismo que dé «Desplegar sitio»: así se sabe que son los mismos archivos.
+name: Vista previa del sitio
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: previa
+jobs:
+  previa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_VERSION: "4.173.1"
+      WRANGLER_SEND_METRICS: "false"
+      URL_PREVIA: https://citaly-web-previa.citalyapp-cr.workers.dev
+    steps:
+      - name: Solo desde main
+        env: { REF: "${{ github.ref }}" }
+        run: '[ "$REF" = "refs/heads/main" ] || { echo "::error::solo desde main"; exit 1; }'
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Construir igual que producción, revisar y probar
+        run: |
+          node --test tools/previa/previa.test.mjs
+          node tools/publicar/generar.mjs --estricto
+          node tools/publicar/generar.mjs --comprobar
+          node tools/pruebas/criticas-sitio.mjs dist
+          node tools/previa/previa.mjs config
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/herr" "wrangler@$WRANGLER_VERSION"
+      - name: Subir a citaly-web-previa, con su clave
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_TOKEN_PREVIA }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+          CLAVE_PREVIA: ${{ secrets.CLAVE_PREVIA }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::falta el secreto CF_TOKEN_PREVIA"; exit 1; }
+          [ "${#CLAVE_PREVIA}" -ge 20 ] || { echo "::error::falta el secreto CLAVE_PREVIA, o tiene menos de 20 letras"; exit 1; }
+          umask 077; SEC="$RUNNER_TEMP/sec.json"; trap 'rm -f "$SEC"' EXIT
+          node -e 'require("fs").writeFileSync(process.argv[1],JSON.stringify({CLAVE_PREVIA:process.env.CLAVE_PREVIA}))' "$SEC"
+          "$RUNNER_TEMP/herr/node_modules/.bin/wrangler" deploy --config tools/previa/wrangler.toml --secrets-file "$SEC"
+      - name: Comprobar que pide la clave y que los archivos son los mismos
+        env:
+          CLAVE_PREVIA: ${{ secrets.CLAVE_PREVIA }}
+        run: |
+          set -o pipefail   # sin esto, «tee» taparía un fallo
+          node tools/previa/previa.mjs sitio --base "$URL_PREVIA" | tee "$RUNNER_TEMP/r.txt"
+          { echo "Commit: \`$(git rev-parse HEAD)\`"; cat "$RUNNER_TEMP/r.txt"; } >> "$GITHUB_STEP_SUMMARY"
