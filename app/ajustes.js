@@ -49,3 +49,33 @@
   res.addEventListener("click",function(e){var b=e.target.closest("[data-n]");if(!b)return;var x=shown[+b.dataset.n];if(x)x.r.click()});
   window.AJ={open:open,close:function(){shut(false)},cur:function(){return cur}};
 })();
+/* ---------- Asistente de WhatsApp en el número del negocio (26 dic) ----------
+   Apagado de fábrica: un negocio sin subs.asist no tiene fila, ni sale en el buscador ni en los atajos, y no se baja nada.
+   subs/ lo escribe solo el admin: el dueño no puede prendérselo. En true, la fila sale. En false (se lo quitaron), la fila sigue
+   y dice «Apagado», para que el dueño lo sepa y pueda desconectar su número. El equipo no la ve.
+   Todo lo demás vive en app/asistente.js y app/asistente.css, que se bajan solo al abrir la pantalla.
+   Va aquí, y no en index.html, para no tocar ningún archivo que cambia la noche de cobros. */
+(function(){
+  if(typeof render!=="function"||typeof openSet!=="function")return;
+  var carga=null;
+  window.awaOn=function(){return !!(SUB&&SUB.asist===true&&ROL!=="equipo")};
+  window.awaOff=function(){return !!(SUB&&SUB.asist===false&&ROL!=="equipo")};
+  function fila(){var r=document.querySelector('.set[data-s="awa"]'),AL=window.SET_AL||{};
+    if(!awaOn()&&!awaOff()){if(r)r.remove();delete AL.awa;return}
+    AL.awa="asistente whatsapp bot automatico contestar responder preguntas clientes conectar numero pendientes";
+    if(!r){var w=document.querySelector('.set[data-s="waa"]');if(!w)return;
+      r=document.createElement("button");r.className="set";r.dataset.s="awa";r.innerHTML='<span class="ic">💬</span><span class="m"><b>Asistente de WhatsApp</b><span></span></span>›';
+      r.onclick=function(){openSet("awa")};w.parentNode.insertBefore(r,w.nextSibling)}
+    var t=awaOn()?"Contesta en tu número lo que te preguntan":"Apagado por ahora",s=r.querySelector(".m>span");if(s.textContent!==t)s.textContent=t}
+  window.awaOpen=function(){if(window.AWA){window.AWA.open();return}if(carga)return;
+    if(!document.getElementById("awaCss")){var l=document.createElement("link");l.id="awaCss";l.rel="stylesheet";l.href="asistente.css?v=1";document.head.appendChild(l)}
+    carga=document.createElement("script");carga.src="asistente.js?v=2";
+    carga.onload=function(){carga=null;if(window.AWA)window.AWA.open();else toast("No se pudo abrir. Probá otra vez.")};
+    carga.onerror=function(){carga.remove();carga=null;toast("Sin conexión. Probá otra vez.")};document.body.appendChild(carga)};
+  /* El aviso «Tu asistente necesita una respuesta» abre /app/?asistente=1 */
+  function aviso(){if(!SUB||!B||!/[?&]asistente=1(&|$)/.test(location.search))return;try{history.replaceState(null,"",location.pathname)}catch(e){}
+    if((awaOn()||awaOff())&&subValid())setTimeout(awaOpen,300);else if(ROL==="equipo"&&SUB.asist===true)toast("Esa pregunta la contesta el dueño del negocio")}
+  var _abre=openSet;openSet=function(s){if(s==="awa"){awaOpen();return}return _abre.apply(this,arguments)};
+  var _dib=render;render=function(){var r=_dib.apply(this,arguments);try{fila();aviso()}catch(e){console.error(e)}return r};
+  if(B&&SUB){fila();aviso()}
+})();

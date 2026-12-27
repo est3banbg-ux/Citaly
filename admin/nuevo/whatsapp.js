@@ -116,3 +116,52 @@ var WAD=(function(){
   return {pinta:pinta,load:load,plan:plan};
 })();
 var _renderWa=render;render=function(){_renderWa();try{WAD.pinta()}catch(e){console.error(e)}};
+/* Asistente de WhatsApp en el número del negocio (subs.asist, 26 dic 2026). Viene apagado: lo prende solo Esteban, negocio por negocio, desde la
+   ficha → «Plan y cobros». Escribe solo ese campo. Va aquí, y no en ui.js ni extra.js, para no tocar los archivos que cambia la noche de cobros. */
+(function(){
+  /* Extras de respuestas del asistente (subs.asistMas), de +300 cada uno (contrato 2, punto 11). El plan dice cuántos cuentan, igual que en el
+     Worker, y lo guardado de más no cuenta. El plan sale de ESTP.tierDe = tier() de la app; aquí la prueba va aparte, sin extras. */
+  var MAX={arranque:2,turbo:1,nitro:0};
+  function tope(s){return !s||s.status==="trial"?0:MAX[ESTP.tierDe(s)]||0}
+  function guardo(s){var n=s&&s.asistMas;return typeof n==="number"&&n%1===0&&n>0?n:0}
+  function mas(s){return Math.min(guardo(s),tope(s))}
+  function nEx(n){return n===1?"1 extra":n?n+" extras":"sin extras"}
+  function enlaceSeguro(s){
+    if(s==="")return true;
+    try{var u=new URL(s);return s.normalize("NFKC")===s&&!/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/.test(s)&&s.length<=200&&/^https:\/\/[^\s<>"'\\]+$/i.test(s)&&!/[\x00-\x1f\x7f]/.test(s)&&u.protocol==="https:"&&!u.username&&!u.password}
+    catch(e){return false}
+  }
+  document.addEventListener("click",function(e){
+    if(!e.target.closest("#fPlan [data-reserva-asis]")||!E||!E.id)return;
+    var id=E.id,s=SUBS[id];if(!s||s.demo)return;
+    var v=prompt("Enlace de reservas exclusivo de este negocio. Dejá vacío para usar Citaly.",typeof s.asistReserva==="string"?s.asistReserva:"");
+    if(v===null)return;
+    v=v.trim();
+    if(!enlaceSeguro(v))return toast("Usá una dirección HTTPS sin usuario ni clave, de hasta 200 caracteres.");
+    if(!E||E.id!==id||!confirm("¿Guardar para "+((BIZ[id]||{}).name||"este negocio")+"?\\n"+(v||"Usar la agenda de Citaly")))return;
+    db.doc("subs/"+id).set({asistReserva:v},{merge:true}).then(function(){toast("Guardado. Abrí el panel del asistente para actualizarlo.")},function(){toast("No se pudo guardar el enlace")})
+  });
+  function pon(){var c=$("fPlan");if(!c||typeof E==="undefined"||!E||!E.id)return;var s=SUBS[E.id],o=c.querySelector("#fAsis"),b=c.querySelector("[data-asis]"),T=tope(s),k=mas(s),g=guardo(s),pr=!!(s&&s.asist===true);
+    var reserva=c.querySelector("[data-reserva-asis]");
+    if(!s||s.demo){if(reserva)reserva.remove();if(o)o.remove();if(b)b.remove();bot(c,null,0,0);return}
+    if(!o){var w=c.querySelector("#fWaa");if(!w)return;w.insertAdjacentHTML("afterend",'<div class="a-ln" id="fAsis"><span style="text-align:left">Asistente de WhatsApp en su número</span><span></span></div>');o=c.querySelector("#fAsis")}
+    o.lastChild.innerHTML=(pr?"<b>prendido</b>":"apagado")+(k?" · extra de respuestas: "+k+" de "+T:"")+(g>k?" · tiene "+nEx(g)+" guardado"+(g>1?"s":"")+" y "+(k?"solo "+(k>1?"cuentan ":"cuenta ")+k:"en este plan no cuenta"+(g>1?"n":""))+(k?"; lo demás no cuenta":""):"");
+    if(!b){var x=c.querySelector('[data-u="waa"]');if(!x)return;x.insertAdjacentHTML("afterend",'<button type="button" class="a-b" data-asis="1"></button>');b=c.querySelector("[data-asis]")}
+    b.textContent=pr?"Quitar asistente":"Prender asistente";
+    if(!reserva){b.insertAdjacentHTML("afterend",'<button type="button" class="a-b" data-reserva-asis></button>');reserva=c.querySelector("[data-reserva-asis]")}
+    reserva.textContent=s.asistReserva?"Revisar enlace propio":"Enlace de reservas";
+    bot(c,b,pr&&k<T,k>0)}
+  /* Los dos botones del extra, en orden después de «Prender asistente»: poner otro y quitar uno */
+  function bot(c,b,poner,quitar){[["-1",quitar,"Quitar extra +300"],["1",poner,"Extra +300 respuestas"]].forEach(function(x){var m=c.querySelector('[data-asismas="'+x[0]+'"]');
+    if(!x[1]){if(m)m.remove();return}if(!m)b.insertAdjacentHTML("afterend",'<button type="button" class="a-b" data-asismas="'+x[0]+'">'+x[2]+'</button>')})}
+  document.addEventListener("click",function(e){var x=e.target.closest&&e.target.closest("#fPlan [data-asismas]");if(!x||!E||!E.id)return;var id=E.id,s=SUBS[id],b=BIZ[id]||{},d=+x.dataset.asismas;if(!s||s.demo)return;var n=mas(s)+d,q=b.name||"este negocio";if(n<0||n>tope(s))return;
+    if(!confirm(d>0?"¿Ponerle a "+q+" 300 respuestas más al mes en el asistente?\n\nQueda con "+nEx(n)+" de "+tope(s)+". Esto no le cobra nada: el cobro va aparte. Cuenta desde la próxima vez que el dueño abra el panel del asistente.":"¿Quitarle a "+q+" un extra de 300 respuestas del asistente?\n\nQueda "+(n?"con ":"")+nEx(n)+". Si este mes ya pasó el cupo que le queda, el asistente se detiene hasta el mes que viene."))return;
+    if(n>tope(SUBS[id])){toast("El plan cambió mientras tanto: revisá la ficha");return}
+    db.doc("subs/"+id).set({asistMas:n},{merge:true}).then(function(){toast(d>0?"Extra puesto ✓":"Extra quitado")},function(er){toast(er.message)})});
+  document.addEventListener("click",function(e){if(!(e.target.closest&&e.target.closest("#fPlan [data-asis]"))||!E||!E.id)return;var id=E.id,s=SUBS[id],b=BIZ[id]||{};if(!s||s.demo)return;var pr=s.asist===true;
+    if(!confirm((pr?"¿Quitarle":"¿Prenderle")+" a "+(b.name||"este negocio")+" el asistente de WhatsApp?"+(pr?"\n\nDeja de contestar, pero su número sigue conectado: si se lo volvés a prender, sigue como estaba. A los 30 días apagado se borra el permiso y tendría que conectarlo otra vez.":"\n\nAl dueño le sale en Ajustes → Avisos y conexiones → Asistente de WhatsApp, y ahí conecta su número.")))return;
+    db.doc("subs/"+id).set({asist:!pr},{merge:true}).then(function(){toast(pr?"Asistente quitado":"Asistente prendido ✓")},function(er){toast(er.message)})});
+  function va(){try{pon()}catch(e){console.error(e)}}
+  var _e=edRender;edRender=function(){var r=_e.apply(this,arguments);va();return r};
+  var _r=render;render=function(){var r=_r.apply(this,arguments);va();return r};
+})();

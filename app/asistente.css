@@ -1,0 +1,38 @@
+/* === Asistente de WhatsApp (app/asistente.js; se baja con él, solo al abrirlo) === (26 dic 2026) Solo formas; los colores salen de las variables del tema. */
+#awa .awL{list-style:none;margin:10px 0 4px;padding:0}
+#awa .awL li{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--ios-sep,var(--line));font-size:15px;line-height:1.4}
+#awa .awL li:first-child{border-top:0}
+#awa .awL .ic{flex:none;width:26px;text-align:center}
+#awa .awCk{display:flex;align-items:flex-start;gap:10px;margin:10px 0 4px;min-height:44px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer}
+#awa .awCk input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--acc)}
+#awa .awCk span{padding-top:2px}
+#awa .awH{margin:20px 0 8px}
+#awa .card{border:1px solid var(--line)}
+#awa .awC,#awa #awMeta,#awa #awMot,#awa #awLi{margin:0 0 12px}
+#awa .awT{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#awa .awT b{min-width:0;overflow-wrap:anywhere}
+#awa .awT .small{flex:none}
+#awa .awQ{margin:6px 0 10px;font-size:16px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+#awa .awV{margin:0 0 10px}
+#awa .awV small{display:block;color:var(--mute);margin:0 0 6px}
+#awa .waB{white-space:pre-wrap;overflow-wrap:anywhere}
+#awa .awB2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#awa .awB2 .btn{margin:0}
+#awa .awDel{display:block;min-height:44px;margin:4px 0 0;padding:8px 0;border:0;background:none;color:var(--bad);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+#awa .awDel:disabled{opacity:.5}
+#awa .awG{padding-top:0;padding-bottom:4px}
+#awa .awG .waRw:first-child{border-top:0}
+#awa .awS{border-top:1px solid var(--ios-sep,var(--line))}
+#awa .awS summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;cursor:pointer;list-style:none}
+#awa .awS summary::-webkit-details-marker{display:none}
+#awa .awS summary b{font-weight:500}
+#awa .awS summary .small{text-align:right}
+#awa .awIn{padding:0 0 16px}
+#awa .awFx{padding:10px 0;border-top:1px solid var(--ios-sep,var(--line));overflow-wrap:anywhere}
+#awa .awFx:first-child{border-top:0}
+#awa .awFx textarea{margin-top:8px}
+#awa .awIn .btn,#awa .awC .awCk+.btn,#awa .awC .err+.btn{margin-top:12px}
+#awa .awV .awN{margin:0 0 8px;color:var(--bad);font-size:14px;font-weight:600}
+#awa #awCo{margin:10px 0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:.16em;text-align:center;font-variant-numeric:tabular-nums;user-select:all;-webkit-user-select:all}
+#awa #awPd{margin:12px 0 0}
+#awa #awAv .warnbox+.warnbox{margin-top:12px}
