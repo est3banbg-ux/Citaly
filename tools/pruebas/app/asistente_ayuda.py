@@ -3,7 +3,7 @@
 - META_SDK / META_VENTANA: el programa de Meta de mentira y la ventana del registro, que contesta desde https://www.facebook.com de verdad
   (la dirección la atiende el banco, nada sale a internet).
 - abrir(...): la app con el negocio prendido, los ajustes puestos y las dos cosas de mentira conectadas."""
-import json, os, subprocess, sys, urllib.request
+import json, os, re, subprocess, sys, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comun.base import CHROME  # noqa: E402
@@ -56,11 +56,11 @@ class WorkerMentira:
 
 
 def ajustes(url="", appId="111122223333444", configId="555566667777888"):
-    """app/asistente.js con los tres ajustes puestos (de fábrica vienen vacíos). El archivo no trae ninguna puerta para las pruebas: se llena al servirlo."""
+    """app/asistente.js con los tres ajustes puestos (vacíos o con los de verdad: la prueba nunca llama al Worker real). El archivo no trae ninguna puerta para las pruebas: se llena al servirlo."""
     t = open(os.path.join(AQUI, "..", "..", "..", "app", "asistente.js"), encoding="utf8").read()
     for k, v in (("url", url), ("appId", appId), ("configId", configId)):
-        assert t.count(k + ':"",') == 1, k
-        t = t.replace(k + ':"",', k + ":" + json.dumps(v) + ",")
+        t, n = re.subn(r'(?m)^(\s+)' + k + r':"[^"]*",', lambda m: m.group(1) + k + ":" + json.dumps(v) + ",", t)  # vacíos o ya con los datos de verdad
+        assert n == 1, k
     return t
 
 
@@ -84,8 +84,8 @@ def abrir(b, w, plan="turbo", asist=True, ruta="/app/", puesto=True, llenos=None
     mas.setdefault("sin_sw", True)  # el service worker pide asistente.js por su cuenta y se saltaría los ajustes puestos
     p = b.abrir(ruta, d, usuario or u, espera=0, ancho=ancho, antes=VIGIA + antes, **mas)
     p.meta = []
-    if puesto:
-        p.route("**/app/asistente.js*", lambda r: r.fulfill(body=ajustes(**(llenos or {"url": w.url})), content_type="text/javascript"))
+    vacios = {"url": "", "appId": "", "configId": ""}
+    p.route("**/app/asistente.js*", lambda r: r.fulfill(body=ajustes(**((llenos or {"url": w.url}) if puesto else vacios)), content_type="text/javascript"))
     p.route("**/*", lambda r: (r.continue_() if r.request.url.startswith(w.url) else r.fallback()))
     if meta:
         p.route("https://connect.facebook.net/es_LA/sdk.js", lambda r: (p.meta.append(r.request.url), r.fulfill(body=META_SDK, content_type="text/javascript", headers={"access-control-allow-origin": "*"})))

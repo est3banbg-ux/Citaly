@@ -6,7 +6,7 @@
 5. Cerrar, cancelar, fallar, tardar o recibir mensajes falsos: nada a medias, y se puede intentar otra vez.
 6. Nada de esto se escribe en Firebase, en el teléfono ni en la consola.
 7. Si se lo quitaron (subs.asist en false), la fila sigue, dice «Apagado» y no ofrece conectar."""
-import os, sys
+import re, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from asistente_ayuda import *
 
@@ -33,7 +33,8 @@ with WorkerMentira() as w, Banco() as b:
     # 2. prendido, ajustes vacíos
     p = abrir(b, w, puesto=False)
     de = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "app", "asistente.js"), encoding="utf8").read()
-    b.ok("De fábrica, los ajustes de Meta vienen vacíos", all(k + ':"",' in de for k in ("url", "appId", "configId")))
+    b.ok("Los tres datos públicos están puestos: el Worker de negocios, la app de Meta y su configuración, y nada que parezca un secreto",
+         all(k in de for k in ('url:"https://citaly-asistente-negocios.citalyapp-cr.workers.dev",', 'appId:"2114379555874946",', 'configId:"2399225227495709",')) and not re.search(r"[0-9a-f]{32}|sk-ant|EAA[A-Za-z0-9]{20}", de))
     b.ok("Prendido: la fila sale en Avisos y conexiones, y hay buscador", p.evaluate("()=>{var r=document.querySelector('.set[data-s=\"awa\"]');return !!r&&r.closest('.ajPg').id==='ajPg-avi'}") and p.evaluate(JS) == [], p.evaluate(JS))
     panel(p)
     b.ok("Ajustes vacíos: dice «Próximamente», sin botón y sin llamar a nadie", "Próximamente" in p.evaluate(VISTA) and not p.query_selector("#awGo") and w.pedidos() == [] and p.meta == [], p.evaluate(VISTA))

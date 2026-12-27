@@ -11,9 +11,9 @@
      Los tres son públicos (viajan en la página de quien conecta). El secreto de la app de Meta NO va aquí: vive solo en el Worker del asistente.
      Al llenarlos, subir el número de asistente.js?v= en ajustes.js. */
   var CFG={
-    url:"",        // dirección del Worker del asistente, sin nada al final
-    appId:"",      // identificador de la app de Meta
-    configId:"",   // identificador de la configuración de «Inicio de sesión con Facebook para empresas»
+    url:"https://citaly-asistente-negocios.citalyapp-cr.workers.dev",        // dirección del Worker del asistente, sin nada al final
+    appId:"2114379555874946",      // identificador de la app de Meta
+    configId:"2399225227495709",   // identificador de la configuración de «Inicio de sesión con Facebook para empresas»
     graph:"v25.0"  // versión de la API de Meta
   };
   var CF=function(){return CFG};
