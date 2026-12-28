@@ -130,6 +130,31 @@ with Banco() as b:
     b.ok("Al cerrar sesión aparece la pantalla de entrar, sin tocar nada", p.evaluate(ENT) and p.evaluate(EST) == "entrar" and p.evaluate(LISTO) and p.is_visible("#aGo") and p.evaluate(TAPADOS, "#auth") == [] and not p.errs, [p.evaluate(EST), p.errs[:2]])
     p.context.close()
 
+    # 10. Entrada corta al abrir la app con sesión (pedido de Esteban, 27 dic, 6:27 p. m.)
+    CAP = "()=>document.documentElement.classList.contains('entCap')"
+    TOCA = "()=>{var e=document.elementFromPoint(innerWidth/2,innerHeight/2);return !!e&&!!e.closest('#main')}"
+    datos, dueno = negocio()
+    p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=600, sin_sw=True)
+    b.ok("Con sesión sale la entrada corta encima de la agenda", p.evaluate(CAP) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).display") == "block" and p.evaluate("()=>document.getElementById('main').classList.contains('on')"), p.errs[:2])
+    b.ok("Mientras sale no estorba: los toques pasan a la agenda", p.evaluate(TOCA) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).pointerEvents") == "none")
+    p.wait_for_timeout(1500)
+    b.ok("A los 2 segundos ya se quitó sola y la app queda como siempre", not p.evaluate(CAP) and not p.evaluate(ENT) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).display") == "none" and p.evaluate(TOCA) and p.evaluate("()=>!!B&&B.name") == "Taller Prueba" and not p.errs, p.errs[:2])
+    p.reload(); p.wait_for_timeout(500)
+    b.ok("Al recargar en la misma apertura no vuelve a salir", not p.evaluate(CAP) and not p.evaluate(ENT) and p.evaluate("()=>getComputedStyle(document.body).visibility") == "visible", p.errs[:2])
+    p.context.close()
+    p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=450)
+    antes = p.evaluate(CAP); p.mouse.click(195, 300); p.wait_for_timeout(450)
+    b.ok("Un toque la quita de una vez", antes and not p.evaluate(CAP) and not p.errs, [antes, p.errs[:2]])
+    p.context.close()
+    p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=500, reducir=True)
+    b.ok("Con «reducir movimiento» no sale", not p.evaluate(CAP) and p.evaluate("()=>document.getElementById('main').classList.contains('on')") and not p.errs, p.errs[:2])
+    p.context.close()
+    p = b.abrir("/app/?entrada=1", datos, dueno, ancho=1280, alto=800, espera=600, movil=False)
+    ok = p.evaluate(CAP) and p.evaluate("()=>{var r=document.getElementById('entF').getBoundingClientRect();return r.width>=innerWidth-1&&r.height>=innerHeight-1}")
+    p.wait_for_timeout(1500)
+    b.ok("En computadora cubre toda la pantalla y se quita igual", ok and not p.evaluate(CAP) and not p.errs, [ok, p.errs[:2]])
+    p.context.close()
+
 # 8. Si entrada.js no llega, la app se ve como hoy (se sirve una copia del sitio sin ese archivo)
 import tempfile
 from comun.base import RAIZ

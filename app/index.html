@@ -24,7 +24,7 @@
 <script src="../cfg.js?v=20261211b"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261209a"></script><script src="frases.js?v=20261124a"></script>
 <style>
 .screen{display:none}.screen.on{display:block}
-html.ent:not(.entok):not(:has(#main.on)){background:#6a4bff}html.ent:not(.entok):not(:has(#main.on)) body{visibility:hidden} /* ?entrada=1: mientras llega app/entrada.js, como mucho 1,5 s y nunca con la agenda ya abierta */
+html.ent:not(.entok){background:#6a4bff}html.ent:not(.entok) body{visibility:hidden} /* ?entrada=1: el fondo de la entrada mientras llega app/entrada.js, como mucho 1,5 s y una vez por apertura */
 /* auth */
 .hero{padding:34px 4px 18px;text-align:center}
 .hero .logo{font-size:30px}.hero .logo img{width:44px;height:44px;border-radius:13px}
@@ -714,7 +714,7 @@ function errEs(e){var c=e&&e.code||"";return ERR[c]!=null?ERR[c]:"Algo salió ma
 var ACC1=false;try{var aQ=new URLSearchParams(location.search).getAll("acceso");ACC1=aQ.length===1&&aQ[0]==="1"}catch(e){}
 /* Entrada animada, en prueba: solo con ?entrada=1 (una vez y con valor 1). Sin eso no se baja nada ni cambia nada. Todo vive en app/entrada.js. */
 var ENT1=false;try{var eQ=new URLSearchParams(location.search).getAll("entrada");ENT1=eQ.length===1&&eQ[0]==="1"}catch(e){}
-if(ENT1){document.documentElement.classList.add("ent");(function(){var s=document.createElement("script");s.src="entrada.js?v=1";s.onerror=function(){document.documentElement.classList.remove("ent")};document.head.appendChild(s);setTimeout(function(){var h=document.documentElement;if(!h.classList.contains("entok"))h.classList.remove("ent")},1500)})()}
+if(ENT1){var eYa=false;try{eYa=sessionStorage.getItem("citaly_ent")==="1"}catch(e){}if(!eYa)document.documentElement.classList.add("ent");(function(){var s=document.createElement("script");s.src="entrada.js?v=1";s.onerror=function(){document.documentElement.classList.remove("ent")};document.head.appendChild(s);setTimeout(function(){var h=document.documentElement;if(!h.classList.contains("entok"))h.classList.remove("ent")},1500)})()}
 try{firebase.initializeApp(ACC1?Object.assign({},C.fb,{authDomain:"auth.citalyapp.com"}):C.fb);auth=firebase.auth();db=firebase.firestore()}catch(e){document.body.innerHTML='<div class="wrap"><div class="card">No se pudo cargar Citaly. Revisa tu conexión y recarga.</div></div>'}
 if(auth)auth.getRedirectResult().catch(function(e){var m=errEs(e);if(m){show("auth");$("aErr").textContent=m}});
 var NUEVO=/[?&]nuevo=1/.test(location.search),CREATING=false;

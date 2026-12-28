@@ -15,10 +15,11 @@ function fija(n, a, b) { return Math.min(b, Math.max(a, n)) }
 var css = D.createElement("style"); css.id = "entCss";
 css.textContent = [
 "html.ent{background:#0f0822}html.ent body{background:#0f0822;overflow:hidden;min-height:0}",
-"#entF{display:none}html.ent #entF{display:block;position:fixed;left:var(--ex);top:var(--ey);width:var(--ew);height:var(--eh);z-index:40;overflow:hidden;overflow:clip;background:#6a4bff;border-radius:var(--er);--u:1vw;--alto:100vh;--y:50vh;--se:1;--sc:1;--sn:.8;--lejos:calc(var(--alto)*.4194 + var(--u)*190);--b2:200ms;font-family:Figtree,system-ui,-apple-system,sans-serif}",
+"#entF{display:none}html.ent #entF,html.entCap #entF{display:block;position:fixed;left:var(--ex);top:var(--ey);width:var(--ew);height:var(--eh);z-index:40;overflow:hidden;overflow:clip;background:#6a4bff;border-radius:var(--er);--u:1vw;--alto:100vh;--y:50vh;--se:1;--sc:1;--sn:.8;--lejos:calc(var(--alto)*.4194 + var(--u)*190);--b2:200ms;font-family:Figtree,system-ui,-apple-system,sans-serif}",
+"html.entCap #entF{z-index:60;pointer-events:none;transition:opacity .34s ease-out}html.entCap #entF.fuera{opacity:0}",
 "html.ent.entMarco #entF{box-shadow:0 0 0 10px #05030d,0 0 0 11.5px #2c2447,0 40px 90px rgba(0,0,0,.55)}",
 "html[data-ent=splash] #entF{--ns:calc(var(--lejos)*-1);--fx:calc(var(--u)*17.2 - var(--alto)*.4568);--fy:calc(var(--u)*106.5 + var(--alto)*.7034);--fr:33deg;--fs:1;--abre:2.6deg}",
-"html[data-ent=entrar] #entF{--ns:0px;--fx:calc(var(--u)*(100 - 35*var(--se)));--fy:calc(var(--u)*35*var(--se));--fr:45deg;--fs:var(--se);--abre:0deg}",
+"html[data-ent=entrar] #entF,html[data-ent=sale] #entF{--ns:0px;--fx:calc(var(--u)*(100 - 35*var(--se)));--fy:calc(var(--u)*35*var(--se));--fr:45deg;--fs:var(--se);--abre:0deg}",
 "html[data-ent=crear] #entF{--ns:var(--lejos);--fx:calc(var(--u)*(100 - 25*var(--sc)));--fy:calc(var(--y) - var(--u)*(2 + 43*var(--sc)));--fr:120.2deg;--fs:var(--sc);--abre:-2deg}",
 "html[data-ent=negocio] #entF{--ns:var(--lejos);--fx:calc(var(--u)*(100 - 25*var(--sn)));--fy:calc(var(--y) - var(--u)*(2 + 43*var(--sn)));--fr:120.2deg;--fs:var(--sn);--abre:-2deg}",
 "html.entIntro #entF{--b2:520ms}",
@@ -235,11 +236,14 @@ new MutationObserver(function () { if (/^Falta tu país/.test($("suErr").textCon
 new MutationObserver(function () { if (signup.classList.contains("on")) ponPaso(pasoN, true) }).observe($("suG"), { attributes: true, attributeFilter: ["hidden"] });
 
 /* ---------- Medidas y momentos ---------- */
+var T0 = Date.now(), cap = false, YA = false; try { YA = sessionStorage.getItem("citaly_ent") === "1" } catch (e) {}
+function yaSalio() { try { sessionStorage.setItem("citaly_ent", "1") } catch (e) {} }
 var activa = false, estado = "", revelada = false, logoListo = false, pendiente = "", relojes = [], escribe = false, relojFoco = 0, yAhora = null;
 function en(ms, f) { relojes.push(setTimeout(f, ms)) }
 function hojaDe(e) { return e === "entrar" ? auth : signup }
-function medir() {
-  var W = innerWidth, A = innerHeight, marco = W >= 720 && A >= 560, w = marco ? fija((A - 56) * .462, 360, 390) : Math.min(W, 520), h = marco ? Math.min(844, A - 56) : A, st = H.style;
+function medir(pleno) {
+  var W = innerWidth, A = innerHeight, marco = !pleno && W >= 720 && A >= 560;
+  var w = pleno ? W : marco ? fija((A - 56) * .462, 360, 390) : Math.min(W, 520), h = marco ? Math.min(844, A - 56) : A, st = H.style;
   H.classList.toggle("entMarco", marco); H.classList.toggle("entBajo", h < 700);
   st.setProperty("--ex", (W - w) / 2 + "px"); st.setProperty("--ey", (A - h) / 2 + "px"); st.setProperty("--ew", w + "px"); st.setProperty("--eh", h + "px"); st.setProperty("--er", marco ? "46px" : "0px"); st.setProperty("--u", w / 100 + "px");
   F.style.setProperty("--u", w / 100 + "px"); F.style.setProperty("--alto", h + "px"); F.style.setProperty("--tope", marco ? "14px" : "0px");
@@ -284,16 +288,31 @@ function apaga() {   // ya entró: la app queda como siempre
   H.classList.remove("ent", "entok", "entIntro", "entListo", "entEspera", "entQuieto", "entMarco", "entBajo"); H.removeAttribute("data-ent"); paraPlaceholders(false);
   estado = ""; yAhora = null; revelada = true; escribe = false;
 }
+/* Con sesión abierta: entrada corta encima de la agenda. La agenda ya está debajo y no espera; esta capa no recibe toques. */
+function quitaCap() { cap = false; relojes.forEach(clearTimeout); relojes = []; H.classList.remove("entCap", "entIntro"); H.removeAttribute("data-ent"); F.classList.remove("fuera"); estado = "" }
+function corta() {
+  var t = Date.now() - T0; relojes.forEach(clearTimeout); relojes = [];
+  activa = false; revelada = true; logoListo = true; cap = true; yaSalio();
+  H.classList.remove("ent", "entok", "entEspera", "entMarco", "entBajo"); H.classList.add("entok", "entCap"); paraPlaceholders(false);
+  H.classList.add("entQuieto"); medir(true); void F.offsetWidth; H.classList.remove("entQuieto");
+  M.classList.add("arma");
+  var tn = Math.max(t, 520), ts = Math.max(t + 200, 1050);
+  en(tn - t, function () { M.classList.add("nombre") });
+  en(ts - t, function () { H.classList.add("entIntro"); H.setAttribute("data-ent", "sale") });
+  en(ts - t + 220, function () { F.classList.add("fuera") });
+  en(ts - t + 580, quitaCap);
+}
 function quieta(e) {   // sin entrada: ya puesta en su lugar
   H.classList.add("entQuieto"); H.classList.remove("entIntro", "entEspera"); M.classList.add("arma", "nombre", "hecho");
   revelada = true; pon(e, false); void F.offsetWidth; H.classList.remove("entQuieto"); H.classList.add("entListo");
 }
 function revela() {   // el barrido: la noche cruza, las cintas vuelan y sube la hoja
-  if (revelada || !pendiente) return; revelada = true;
+  if (revelada || !pendiente) return; revelada = true; yaSalio();
   H.classList.remove("entEspera"); H.classList.add("entIntro"); pon(pendiente, false, true);
   en(1600, function () { H.classList.remove("entIntro"); H.classList.add("entListo") });
 }
 function adelanta() {   // un toque durante la entrada: lo que falta corre cuatro veces más rápido
+  if (cap) { relojes.forEach(clearTimeout); relojes = []; F.classList.add("fuera"); en(240, quitaCap); return }
   if (!activa || H.classList.contains("entListo") || quieto) return;
   relojes.forEach(clearTimeout); relojes = []; logoListo = true; M.classList.add("arma", "nombre");
   if (!revelada && pendiente) { revelada = true; H.classList.remove("entEspera"); H.classList.add("entIntro"); pon(pendiente, false, true) }
@@ -304,7 +323,11 @@ function adelanta() {   // un toque durante la entrada: lo que falta corre cuatr
 /* Qué pantalla prendió la app. De aquí sale todo: este archivo no llama a show() ni a signup(). */
 function mira() {
   var a = auth.classList.contains("on"), s = signup.classList.contains("on"), l = load.classList.contains("on");
-  if (!a && !s && !l) { apaga(); return }
+  if (!a && !s && !l) {
+    if (activa && estado === "splash" && !revelada && !quieto && !cap && $("main") && $("main").classList.contains("on")) corta(); else if (!cap) apaga();
+    return;
+  }
+  if (cap) quitaCap();
   if (l) { if (!activa && revelada) return; return }      // esperando: se queda como está
   prende();
   if (s) { signup.classList.toggle("entSolo", conSesion()); if (conSesion()) { pasoN = 2; teniaSesion = true } else if (teniaSesion) { pasoN = 1; teniaSesion = false } signup.classList.toggle("entP1", pasoN === 1 && !conSesion()); signup.classList.toggle("entP2", pasoN === 2 || conSesion()); $("entPasoN").textContent = conSesion() ? "Falta un paso" : "Paso " + pasoN + " de 2"; $("entPasoT").textContent = signup.classList.contains("entP1") ? "Tu cuenta" : "Tu negocio"; marcaTipos() }
@@ -315,7 +338,7 @@ function mira() {
 }
 [auth, signup, load].concat([].slice.call(D.querySelectorAll(".screen"))).forEach(function (sc, i, t) { if (t.indexOf(sc) === i) new MutationObserver(mira).observe(sc, { attributes: true, attributeFilter: ["class"] }) });
 
-addEventListener("resize", function () { if (!activa) return; H.classList.add("entQuieto"); if (estado === "splash" || !estado) medir(); else acomoda(false); void F.offsetWidth; H.classList.remove("entQuieto") });
+addEventListener("resize", function () { if (cap) { medir(true); return } if (!activa) return; H.classList.add("entQuieto"); if (estado === "splash" || !estado) medir(); else acomoda(false); void F.offsetWidth; H.classList.remove("entQuieto") });
 D.addEventListener("pointerdown", adelanta, true);
 if (dedo) {   // en el teléfono, al escribir, la hoja sube para que el teclado no tape el campo
   D.addEventListener("focusin", function (e) { if (activa && e.target.matches && e.target.matches("#auth input,#signup input")) { clearTimeout(relojFoco); if (!escribe) { escribe = true; acomoda(true) } } });
@@ -325,7 +348,10 @@ if (dedo) {   // en el teléfono, al escribir, la hoja sube para que el teclado 
 /* ---------- Arranque ---------- */
 var enCarga = load.classList.contains("on") || (!auth.classList.contains("on") && !signup.classList.contains("on") && !D.querySelector(".screen.on"));
 var tarde = !H.classList.contains("ent");   // index.html ya se cansó de esperar este archivo y enseñó la pantalla de siempre
-if (!enCarga && !auth.classList.contains("on") && !signup.classList.contains("on")) { H.classList.remove("ent"); H.classList.add("entok"); revelada = true; logoListo = true; return }   // ya está adentro de la app: no hay nada que vestir. Si después cierra sesión, sale puesta y sin entrada
+if (YA) { revelada = true; logoListo = true; H.classList.remove("ent"); H.classList.add("entok"); mira(); return }   // en esta apertura ya salió: no se repite al recargar
+if (!enCarga && !auth.classList.contains("on") && !signup.classList.contains("on")) {
+  if (!tarde && !YA && !quieto && $("main") && $("main").classList.contains("on")) { H.setAttribute("data-ent", "splash"); estado = "splash"; T0 = Date.now(); corta(); return }   // la agenda ya abrió y este archivo llegó a tiempo: entrada corta
+  H.classList.remove("ent"); H.classList.add("entok"); revelada = true; logoListo = true; return }   // ya está adentro de la app: no hay nada que vestir. Si después cierra sesión, sale puesta y sin entrada
 if (tarde) { revelada = true; logoListo = true; H.classList.add("entok"); mira(); return }   // llegó tarde: se pone quieta, sin entrada
 prende();
 if (quieto) { revelada = false; logoListo = true; H.setAttribute("data-ent", "splash"); M.classList.add("arma", "nombre", "hecho"); mira(); return }
