@@ -7,8 +7,6 @@ var APA=(function(){
   var ACC=["#6c4cf5","#2f6df6","#0ea5c6","#12a05c","#f08a1c","#e5484d","#e0388f","#8a5a2b","#334155","#d4a017"];
   /* colores de la app de antes (biz.uiTh / citaly_theme) → el color que hoy les corresponde */
   var VIEJO={violeta:"#623df5",azul:"#196bf0",cielo:"#0a8ab8",verde:"#1a935b",naranja:"#eb640a",rojo:"#e31c2d",rosa:"#e7238e",grafito:"#4a5059"};
-  /* en oscuro esos colores iban más claros (como los ponía la app antes): con el tono de claro casi no se leían (dictamen a8073e0, punto 2) */
-  var VIEJO_OSC={violeta:"#876bfa",azul:"#5996f8",cielo:"#12baf8",verde:"#20d580",naranja:"#fa8c42",rojo:"#ee5864",rosa:"#f15fb0",grafito:"#8a94a6"};
   function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
   function lss(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
   function lsr(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -19,13 +17,22 @@ var APA=(function(){
       var lim=JSON.stringify(st);if(raw!==lim)lss(K,lim)}catch(e){}}
     lsr(K+"_foto");lsr("citaly_pmok")}
   function oscuro(){return typeof isDark==="function"?isDark():R.getAttribute("data-mode")==="dark"}
-  function color(){if(st.acc)return st.acc;var t=lsg("citaly_theme")||"";if(!Object.prototype.hasOwnProperty.call(VIEJO,t))return "";return oscuro()?VIEJO_OSC[t]:VIEJO[t]}
+  function color(){if(st.acc)return st.acc;var t=lsg("citaly_theme")||"";return Object.prototype.hasOwnProperty.call(VIEJO,t)?VIEJO[t]:""}
   function rgb(h){var n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]}
   function lum(c){var a=c.map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*a[0]+.7152*a[1]+.0722*a[2]}
+  /* modo oscuro: el gris, el café o el azul marino de un logo no se leen sobre lo oscuro. El mismo color va en dos tonos:
+     --acc (letras, íconos, marcas y gráficos) se aclara SOLO lo que falta para leerse sobre --soft (#241d45, contraste 4.5), y
+     --accf (lo que va relleno con letra blanca encima: botones, tarjeta de hoy…) queda tal cual; solo uno casi negro sube a 2.2 para que el botón se distinga.
+     Qué va relleno se dice en ios.css, bloque «Color en modo oscuro». El color guardado no cambia. En claro no se toca nada. */
+  function claro(h,min){var v=rgb(h),k=lum([36,29,69])+.05,i=0;while((lum(v)+.05)/k<min&&i++<60)v=v.map(function(x){return Math.min(255,Math.floor(x+(255-x)*.04+1))});
+    return "#"+v.map(function(x){return(x<16?"0":"")+x.toString(16)}).join("")}
+  function delNegocio(){try{return typeof B!=="undefined"&&B?hex(B.color):""}catch(e){return ""}}
   function apply(){
     var m=lsg("citaly_mode");if(m==="light"||m==="dark")R.setAttribute("data-mode",m);else R.removeAttribute("data-mode");
-    var c=color();
-    if(c){R.style.setProperty("--acc",c);R.style.setProperty("--accink",lum(rgb(c))>.5?"#1a1530":"#fff")}else R.style.removeProperty("--accink")}
+    var c=color(),f="";
+    if(oscuro()){f=c||delNegocio();if(f){c=claro(f,4.5);f=claro(f,2.2)}}
+    if(f){R.style.setProperty("--accf",f);R.style.setProperty("--acct",c);R.setAttribute("data-accf","")}else{R.style.removeProperty("--accf");R.style.removeProperty("--acct");R.removeAttribute("data-accf")}
+    if(c){R.style.setProperty("--acc",c);R.style.setProperty("--accink",lum(rgb(f||c))>.5?"#1a1530":"#fff")}else R.style.removeProperty("--accink")}
   function ap2(){if(typeof applyTheme==="function")applyTheme();else apply()}
   function save(){
     lss(K,JSON.stringify(st));lss("citaly_theme","neg");
