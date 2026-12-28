@@ -6,15 +6,16 @@ los animados, el vidrio y Laca/Perla.
 - Lo que un negocio traía guardado de antes NO rompe nada ni se reescribe al abrir: se ve el diseño base y se
   conserva su color (el acento que había elegido o el «color de la app» de antes).
 - En modo oscuro TODO color se lee (28 dic): los que se escogen, el del negocio y los de antes. Las letras y marcas llevan
-  el color aclarado solo lo que falta (--acc) y lo relleno con letra blanca, el de siempre (--accf). Lo guardado no cambia
-  y en claro el color sale tal cual.
-- No se piden los archivos retirados y no queda rastro de sus clases."""
+  el color aclarado solo lo que falta (--acc) y lo relleno, el de siempre (--accf). Lo guardado no cambia.
+- Un color CLARO (la letra blanca encima no llega a 3: naranja, mostaza, celeste, un amarillo o un pastel de marca) se lee en
+  los DOS modos: letra oscura en botones y chips, tarjeta de hoy más honda (--acch) y, en claro, letras del color más hondas.
+  Con los demás colores, en claro el color sale tal cual."""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, html_mal, esperar, ultima
 
 EST = r"""()=>{var r=document.documentElement,c=getComputedStyle(r);return {cl:(r.className.match(/\b(tm-\S*|glass|hasbg|fx-\S*|thx|p-in)\b/g)||[]).join(' '),modo:r.getAttribute('data-mode'),
-  acc:r.style.getPropertyValue('--acc').trim(),rel:r.style.getPropertyValue('--accf').trim(),ink:r.style.getPropertyValue('--accink').trim(),bg:r.style.getPropertyValue('--bg'),
+  acc:r.style.getPropertyValue('--acc').trim(),rel:r.style.getPropertyValue('--accf').trim(),hon:r.style.getPropertyValue('--acch').trim(),dos:r.hasAttribute('data-accf'),ink:r.style.getPropertyValue('--accink').trim(),bg:r.style.getPropertyValue('--bg'),
   bgx:!!document.getElementById('bgx'),ap:localStorage.getItem('citaly_ap'),foto:localStorage.getItem('citaly_ap_foto'),
   ancho:r.scrollWidth-innerWidth,prem:typeof PREM,packs:typeof CITALY_PACKS}}"""
 VIEJOS = [
@@ -59,14 +60,15 @@ def tono(h):
 LEE = r"""()=>{var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none';
   d.innerHTML='<div class="card" id="zT"><button class="link">x</button><button class="btn alt">x</button><button class="fe">x</button><div class="linkbox">x</div><div class="cl"><div class="ini">x</div></div><a href="#">x</a><span class="pill">x</span><div id="mdC"><button class="chip" aria-pressed="true">x</button></div><div class="ntb"><button role="tab" aria-selected="true">x</button></div><div id="nCmp"><div class="stat big"><b>9</b></div></div></div><nav class="tabs" style="position:static"><button aria-current="page">x</button></nav>'
     +'<span class="toggle"><input type="checkbox" checked><span></span></span><div class="bars"><i></i></div><div class="ntr"><i></i></div>'
-    +'<button class="btn">x</button><div class="chips"><button class="chip" aria-pressed="true">x</button></div><div class="ntabs"><button class="chip" aria-selected="true">x</button></div><div class="top"><div class="av">x</div></div><div class="nban"><button class="nbv">x</button></div><div class="ibar"><button class="go">x</button></div><div class="hpq">x</div><button class="fab" style="position:static">x</button><div class="week"><button aria-pressed="true"><b>1</b></button></div><div class="mgrid"><button aria-pressed="true">1</button></div><div class="hero">x<button class="btn alt">x</button></div>';
+    +'<button class="btn">x</button><div class="chips"><button class="chip" aria-pressed="true">x</button></div><div class="ntabs"><button class="chip" aria-selected="true">x</button></div><div class="top"><div class="av">x</div></div><div class="nban"><button class="nbv">x</button></div><div class="ibar"><button class="go">x</button></div><div class="hpq">x</div><button class="fab" style="position:static">x</button><div class="week"><button aria-pressed="true"><b>1</b></button></div><div class="mgrid"><button aria-pressed="true">1</button></div><div class="hero">x<button class="btn alt">x</button></div><div class="stat big zB">9</div><nav class="tabs" style="position:static"><div class="side"><button class="sbtn ai">x</button></div></nav>';
   document.body.appendChild(d);[].forEach.call(d.querySelectorAll('*'),function(x){x.style.transition='none'});
   var cs=function(q){return getComputedStyle(d.querySelector(q))},r=getComputedStyle(document.documentElement),o={letra:{},marca:{},relleno:{}};
   ['.link','#zT>.btn.alt','.fe','.linkbox','.ini','a','.pill','#mdC .chip','[role=tab]','#nCmp b','nav.tabs button','.hero .btn.alt'].forEach(function(q){o.letra[q]=cs(q).color});
   ['.toggle span','.bars i','.ntr i'].forEach(function(q){o.marca[q]=cs(q).backgroundColor});
   ['.btn:not(.alt)','.chips .chip','.ntabs .chip','.av','.nbv','.go','.hpq','.fab','.week b','.mgrid button'].forEach(function(q){o.relleno[q]=[cs(q).backgroundColor,cs(q).color]});
-  o.hoy=cs('.hero').backgroundImage;d.remove();return o}"""
+  o.hoy=cs('.hero').backgroundImage;o.hondo=['.hero','.zB','.sbtn.ai'].map(function(q){return cs(q).getPropertyValue('--acc').trim()});d.remove();return o}"""
 CARD, SOFT = "#1a1630", "#241d45"
+SOFT_CL, BLANCO, TINTA = "#efeafe", "#ffffff", "#1a1530"  # modo claro: botón suave; letra de encima, blanca u oscura
 
 
 def abrir_hoja(p):
@@ -107,12 +109,12 @@ def main(b):
     # 3. color: se pone, se guarda como {acc} y «El de mi negocio» lo quita
     p.click('#acC [data-ac="#d4a017"]'); p.wait_for_timeout(250)
     e = p.evaluate(EST); ui = ultima(b, p, "biz/U1", "uiAp") or {}
-    b.ok("Elegir un color: se pone, con la letra de encima que se lee", e["acc"] == "#d4a017" and e["ink"] == "#fff", e)
+    b.ok("Elegir un color: se pone, con la letra de encima que se lee", e["rel"] == "#d4a017" and e["ink"] == TINTA and contraste(e["rel"], TINTA) >= 4.5 and contraste(e["acc"], SOFT_CL) >= 3, e)
     b.ok("Elegir un color: queda en el teléfono y en el negocio como {acc}, sin nada más", json.loads(e["ap"]) == {"acc": "#d4a017"} and ui.get("uiAp") == {"acc": "#d4a017"}, (e["ap"], ui.get("uiAp")))
     b.ok("Elegir un color: la hoja lo marca", p.evaluate("""()=>document.querySelector('#acC [data-ac="#d4a017"]').getAttribute('aria-pressed')""") == "true")
     p.click('#acC [data-ac=""]'); p.wait_for_timeout(250)
     e = p.evaluate(EST)
-    b.ok("«El de mi negocio»: vuelve el color del negocio", e["acc"] == "#0e7c66" and e["ink"] == "" and json.loads(e["ap"]) == {"acc": ""}, e)
+    b.ok("«El de mi negocio»: vuelve el color del negocio", e["acc"] == "#0e7c66" and e["ink"] == "" and json.loads(e["ap"]) == {"acc": ""} and not (e["rel"] or e["hon"] or e["dos"]), e)
     b.ok("Con todo eso, sin errores de JS ni HTML roto", not p.errs and not html_mal(p), (p.errs, html_mal(p)))
     p.close()
 
@@ -171,7 +173,7 @@ def main(b):
     # color claro elegido con el selector: la letra de encima va oscura
     p.evaluate("()=>{var i=document.getElementById('acCu');i.value='#ffe066';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}"); p.wait_for_timeout(300)
     e = p.evaluate(EST)
-    b.ok("Otro color, claro: se pone y la letra de encima va oscura", e["acc"] == "#ffe066" and e["ink"] == "#1a1530" and json.loads(e["ap"]) == {"acc": "#ffe066"}, e)
+    b.ok("Otro color, claro: se pone y la letra de encima va oscura", e["rel"] == "#ffe066" and e["ink"] == TINTA and contraste(e["acc"], SOFT_CL) >= 3 and json.loads(e["ap"]) == {"acc": "#ffe066"}, e)
     b.ok("Otro color: el selector queda marcado", p.evaluate("()=>document.querySelector('#acC .apCu').getAttribute('data-on')") == "1")
     p.evaluate("()=>closeSheet()"); p.wait_for_timeout(300)
     # el día elegido de la semana se marca con el color (regla que antes iba con html:not(.tm-prem))
@@ -185,7 +187,8 @@ def main(b):
     b.ok("En automático, al pasar el teléfono a oscuro y volver, el color sigue puesto", (claro["acc"], osc["rel"], vuelve["acc"], vuelve["rel"]) == ("#196bf0", "#196bf0", "#196bf0", "") and contraste(osc["acc"], SOFT) >= 4.5, (claro, osc, vuelve))
     p.close()
 
-    # 5b. modo oscuro: los 10 colores que se escogen, los 8 con que nace un negocio y los casos extremos se leen; en claro salen tal cual
+    # 5b. los 10 colores que se escogen, los 8 con que nace un negocio, los de antes y los casos extremos se leen en los dos modos;
+    #     en claro, los que no son claros salen tal cual
     cfg = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "cfg.js"), encoding="utf-8").read()
     neg = json.loads("[" + cfg.split("colors: [", 1)[1].split("]", 1)[0] + "]")
     ap = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "app", "apariencia.js"), encoding="utf-8").read()
@@ -194,8 +197,8 @@ def main(b):
         dd, uu = negocio(color="#0e7c66")
         p = abrir_app(b, dd, uu, "arranque", ancho=390, antes="try{localStorage.setItem('citaly_mode','%s')}catch(e){};" % modo)
         esc = p.evaluate("()=>{APA.sheet();var x=[].map.call(document.querySelectorAll('#acC [data-ac]'),x=>x.dataset.ac).filter(Boolean);document.getElementById('shC').innerHTML='';return x}")
-        casos = [("escogido", c) for c in esc] + [("del negocio", c) for c in neg] + [("del negocio", c) for c in ("#000000", "#0b1e3f", "#ffe066", "#ffffff")] + [("de antes", c) for c in viejos]
-        malos, movidos, letras = [], [], 0
+        casos = [("escogido", c) for c in esc] + [("del negocio", c) for c in neg] + [("del negocio", c) for c in ("#000000", "#0b1e3f", "#ffe066", "#ffffff", "#f5c518", "#ffb6c1", "#d8b4fe", "#a7f3d0", "#c0ff00")] + [("de antes", c) for c in viejos]
+        malos, movidos, letras, claros = [], [], 0, 0
         for quien, c in casos:
             p.evaluate("([q,c])=>{var s=APA.st();s.acc=q==='escogido'?c:'';B.color=q==='del negocio'?c:'#0e7c66';localStorage.setItem('citaly_theme',q==='de antes'?c:'neg');applyTheme()}", [quien, c]); p.wait_for_timeout(30)
             if quien == "de antes": c = re.search(r'\b%s:"(#[0-9a-f]{6})"' % c, ap).group(1)
@@ -203,8 +206,20 @@ def main(b):
             letras += len(x["letra"])
             if len(rel) != 1 or len(let) != 1: malos.append((quien, c, "no todo lleva el mismo tono", x)); continue
             rel, let = rel.pop(), let.pop()
+            cl = contraste(c, BLANCO) < 3; claros += cl
+            tinta = {hexde(v[1]) for v in x["relleno"].values()}; hoy = hexde(x["hoy"][x["hoy"].index("rgb("):].split(")")[0] + ")")
+            if tinta != {TINTA if cl else BLANCO}: malos.append((quien, c, "letra de encima", tinta))
+            if set(x["hondo"]) != {hoy} or contraste(hoy, BLANCO) < 3: malos.append((quien, c, "letra blanca de la tarjeta de hoy, el total o Asistente IA", hoy, x["hondo"]))
+            if not cl and hoy != rel: movidos.append((quien, c, "la tarjeta de hoy no tenía que cambiar", hoy))
+            for t in (rel, let, hoy):
+                if tono(c) is not None and tono(t) is not None and min(abs(tono(c) - tono(t)), 360 - abs(tono(c) - tono(t))) > 12: movidos.append(("otro color", c, t))
             if modo == "light":
-                if (rel, let) != (c, c) or p.evaluate(EST)["rel"]: movidos.append((quien, c, rel, let))
+                if not cl:
+                    if (rel, let) != (c, c) or p.evaluate(EST)["dos"]: movidos.append((quien, c, rel, let))
+                    continue
+                if contraste(let, SOFT_CL) < 3 or contraste(let, SOFT_CL) > 3.4: malos.append((quien, c, "letra del color", let, round(contraste(let, SOFT_CL), 2)))
+                if contraste(rel, BLANCO) < 1.25: malos.append((quien, c, "el botón no se distingue", rel))
+                if contraste(c, BLANCO) >= 1.25 and rel != c: movidos.append((quien, c, "el relleno no tenía que cambiar", rel))
                 continue
             if contraste(let, SOFT) < 4.5 or contraste(let, CARD) < 4.5: malos.append((quien, c, "letra", let, round(contraste(let, SOFT), 2)))
             if contraste(c, SOFT) >= 4.5 and let != c: movidos.append((quien, c, "la letra ya se leía", let))
@@ -212,14 +227,12 @@ def main(b):
             if contraste(rel, SOFT) < 2.2: malos.append((quien, c, "el botón no se distingue", rel))
             for q, v in x["relleno"].items():
                 if contraste(rel, hexde(v[1])) < min(4.5, contraste(c, "#ffffff")): malos.append((quien, c, q, "letra de encima", hexde(v[1])))
-            if hexde(x["hoy"][x["hoy"].index("rgb("):].split(")")[0] + ")") != rel: malos.append((quien, c, "tarjeta de hoy", x["hoy"][:80]))
-            for t in (rel, let):
-                if tono(c) is not None and tono(t) is not None and min(abs(tono(c) - tono(t)), 360 - abs(tono(c) - tono(t))) > 12: movidos.append(("otro color", c, t))
         if modo == "dark":
             b.ok("Oscuro: los %d colores se leen, en letras, marcas, botones y la tarjeta de hoy" % len(casos), len(esc) == 10 and len(neg) == 8 and len(viejos) == 8 and letras == 12 * len(casos) and not malos, malos)
             b.ok("Oscuro: botones y tarjetas conservan su color; las letras se aclaran solo si hace falta y sin cambiar de color", not movidos, movidos)
         else:
-            b.ok("Claro: ningún color cambia, sale tal cual en letras y botones (%d colores)" % len(casos), len(esc) == 10 and not movidos and not malos, (movidos, malos))
+            b.ok("Claro: los %d colores se leen, también los %d claros (letra oscura encima y letras del color más hondas)" % (len(casos), claros), len(esc) == 10 and claros >= 10 and not malos, malos)
+            b.ok("Claro: los que no son claros salen tal cual, y los claros conservan su color en los botones", not movidos, movidos)
         b.ok("[%s] sin errores al pasar por todos" % modo, not p.errs, p.errs)
         p.close()
     # lo que se guarda es lo que se escogió, no el tono aclarado; y la hoja marca el que es
@@ -233,6 +246,18 @@ def main(b):
          and p.evaluate("""()=>document.querySelector('#acC [data-ac="#334155"]').getAttribute('aria-pressed')""") == "true", (e, ui.get("uiAp")))
     p.click("#mdC [data-md=light]"); p.wait_for_timeout(250); e = p.evaluate(EST)
     b.ok("Al pasar a claro vuelve el gris escogido, tal cual, sin restos del oscuro", e["acc"] == "#334155" and e["ink"] == "#fff" and not e["rel"] and not p.evaluate("()=>document.documentElement.hasAttribute('data-accf')"), e)
+    p.close()
+
+    # 5c. color claro en modo claro: se guarda el escogido, no quedan restos al cambiar y no se escribe nada al abrir
+    dd, uu = negocio(color="#ffb6c1")
+    p = abrir_app(b, dd, uu, "arranque", ancho=390, antes="try{localStorage.setItem('citaly_mode','light')}catch(e){};")
+    e = p.evaluate(EST); escr = [w for w in b.escrituras(p, "biz/U1") if w[1] == "biz/U1" and w[2] and ("uiAp" in w[2] or "color" in w[2])]
+    b.ok("Marca rosado pastel, en claro: el botón conserva el color, todo se lee y no se escribe nada", e["rel"] == "#ffb6c1" and e["ink"] == TINTA and contraste(e["acc"], SOFT_CL) >= 3 and contraste(e["hon"], BLANCO) >= 3 and not escr, (e, escr))
+    abrir_hoja(p); p.click('#acC [data-ac="#f08a1c"]'); p.wait_for_timeout(300); e = p.evaluate(EST); ui = ultima(b, p, "biz/U1", "uiAp") or {}
+    b.ok("Escoger Naranja: se guarda ese naranja, no el más hondo, y la hoja lo marca", json.loads(e["ap"]) == {"acc": "#f08a1c"} and ui.get("uiAp") == {"acc": "#f08a1c"} and e["rel"] == "#f08a1c"
+         and p.evaluate("""()=>document.querySelector('#acC [data-ac="#f08a1c"]').getAttribute('aria-pressed')""") == "true", (e, ui.get("uiAp")))
+    p.click('#acC [data-ac="#2f6df6"]'); p.wait_for_timeout(300); e = p.evaluate(EST)
+    b.ok("Pasar de Naranja a Azul, en claro: el azul sale tal cual y no quedan restos", e["acc"] == "#2f6df6" and e["ink"] == "#fff" and not (e["rel"] or e["hon"] or e["dos"]), e)
     p.close()
 
     # 6. no se pide nada de lo retirado

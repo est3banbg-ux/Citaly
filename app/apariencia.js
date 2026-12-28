@@ -23,16 +23,26 @@ var APA=(function(){
   /* modo oscuro: el gris, el café o el azul marino de un logo no se leen sobre lo oscuro. El mismo color va en dos tonos:
      --acc (letras, íconos, marcas y gráficos) se aclara SOLO lo que falta para leerse sobre --soft (#241d45, contraste 4.5), y
      --accf (lo que va relleno con letra blanca encima: botones, tarjeta de hoy…) queda tal cual; solo uno casi negro sube a 2.2 para que el botón se distinga.
-     Qué va relleno se dice en ios.css, bloque «Color en modo oscuro». El color guardado no cambia. En claro no se toca nada. */
-  function claro(h,min){var v=rgb(h),k=lum([36,29,69])+.05,i=0;while((lum(v)+.05)/k<min&&i++<60)v=v.map(function(x){return Math.min(255,Math.floor(x+(255-x)*.04+1))});
-    return "#"+v.map(function(x){return(x<16?"0":"")+x.toString(16)}).join("")}
+     Qué va relleno se dice en ios.css, bloque «Color en modo oscuro, y colores claros». El color guardado no cambia. */
+  function hx(v){return "#"+v.map(function(x){return(x<16?"0":"")+x.toString(16)}).join("")}
+  function claro(h,min){var v=rgb(h),k=lum([36,29,69])+.05,i=0;while((lum(v)+.05)/k<min&&i++<60)v=v.map(function(x){return Math.min(255,Math.floor(x+(255-x)*.04+1))});return hx(v)}
+  /* color CLARO: la letra blanca encima no llega a 3 (naranja, mostaza y celeste de la hoja; un amarillo, un pastel o un blanco de marca). Solo a esos, en los dos modos:
+     - la letra de encima de botones y chips va oscura, y el botón conserva su color (solo uno casi blanco baja a 1.25 contra la tarjeta, para que se distinga);
+     - --acch: la tarjeta de hoy, el total del mes y Asistente IA siempre llevan letra blanca, así que ahí el color baja lo justo para que se lea (3);
+     - en modo claro, además, las letras del color bajan lo justo para leerse sobre --soft (#efeafe, 3).
+     Con cualquier otro color, en claro no se toca nada. */
+  /* resta parejo: conserva el tono y no lo apaga (multiplicando, un amarillo salía verde oliva) */
+  function hondo(h,max){var v=rgb(h),i=0;while(lum(v)+.05>max&&i++<64)v=v.map(function(x){return Math.max(0,x-4)});return hx(v)}
+  function esClaro(h){return 1.05/(lum(rgb(h))+.05)<3}
   function delNegocio(){try{return typeof B!=="undefined"&&B?hex(B.color):""}catch(e){return ""}}
   function apply(){
     var m=lsg("citaly_mode");if(m==="light"||m==="dark")R.setAttribute("data-mode",m);else R.removeAttribute("data-mode");
-    var c=color(),f="";
-    if(oscuro()){f=c||delNegocio();if(f){c=claro(f,4.5);f=claro(f,2.2)}}
-    if(f){R.style.setProperty("--accf",f);R.style.setProperty("--acct",c);R.setAttribute("data-accf","")}else{R.style.removeProperty("--accf");R.style.removeProperty("--acct");R.removeAttribute("data-accf")}
-    if(c){R.style.setProperty("--acc",c);R.style.setProperty("--accink",lum(rgb(f||c))>.5?"#1a1530":"#fff")}else R.style.removeProperty("--accink")}
+    var c=color(),b=c||delNegocio(),cl=!!b&&esClaro(b),f="";
+    if(b&&oscuro()){c=claro(b,4.5);f=claro(b,2.2)}
+    else if(cl){c=hondo(b,(lum([239,234,254])+.05)/3);f=hondo(b,1.05/1.25)}
+    if(f){R.style.setProperty("--accf",f);R.style.setProperty("--acct",c);R.style.setProperty("--acch",cl?hondo(f,.35):f);R.setAttribute("data-accf","")}
+    else{["--accf","--acct","--acch"].forEach(function(v){R.style.removeProperty(v)});R.removeAttribute("data-accf")}
+    if(c){R.style.setProperty("--acc",c);R.style.setProperty("--accink",cl?"#1a1530":"#fff")}else R.style.removeProperty("--accink")}
   function ap2(){if(typeof applyTheme==="function")applyTheme();else apply()}
   function save(){
     lss(K,JSON.stringify(st));lss("citaly_theme","neg");

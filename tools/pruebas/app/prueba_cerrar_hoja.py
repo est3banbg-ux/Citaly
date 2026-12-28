@@ -66,7 +66,7 @@ with Banco() as b:
     b.ok("Tocar el fondo: cierra y se ve bajar", not e["on"] and e["off"], e)
     p.wait_for_timeout(500)
     b.ok("…y queda escondida sin fondo pegado", estado(p)["display"] == "none")
-    b.ok("Con la hoja ya cerrada, la barra de abajo responde (nada encima)", p.evaluate("()=>{var t=document.querySelector('nav.tabs button[data-v=clientes]'),r=t.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!h&&!!h.closest('nav.tabs')}"))
+    b.ok("Con la hoja ya cerrada, la barra de abajo responde (nada encima)", p.evaluate("()=>{var t=document.querySelector('.mb-mi[data-i=\"1\"]')||document.querySelector('nav.tabs button[data-v=clientes]'),r=t.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!h&&!!h.closest('nav.tabs')}"))
 
     # 5) abrir/cerrar muy rápido
     for i in range(6):  # toques seguidos (~80 ms entre uno y otro)

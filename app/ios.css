@@ -858,12 +858,16 @@ html:root #nCmp .stat.big b{color:var(--acc)}
 :root .ntl.ntap{cursor:pointer}
 :root .ntl.ntap:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
-/* === Color en modo oscuro === (28 dic 2026)
-   En oscuro apariencia.js pone data-accf en <html> y dos tonos del mismo color: --acc (letras, íconos y marcas: aclarado lo justo
-   para leerse; --acct es el mismo, para volver a él) y --accf (el de siempre, para lo que va RELLENO con letra blanca encima). Aquí se dice qué va relleno.
-   Algo nuevo relleno con var(--acc) y letra blanca: agregarlo a esta lista. En claro este bloque no hace nada. */
-:root[data-accf] :is(.btn:not(.alt),.chip[aria-pressed=true],.ntabs .chip[aria-selected=true],.week button[aria-pressed=true],.mgrid button[aria-pressed=true],.fab,.hero,.stat.big,.top .av,.nban .nbv,.ibar button.go,.hpq,.iaU,.iaI .go,.iaI .mic[aria-pressed=true]),
-:root[data-accf] nav.tabs .side .sbtn.ai{--acc:var(--accf)}
+/* === Color en modo oscuro, y colores claros === (28 dic 2026)
+   Con data-accf en <html>, apariencia.js pone el mismo color en tres tonos: --acc (letras, íconos y marcas: aclarado u oscurecido lo justo
+   para leerse; --acct es el mismo, para volver a él), --accf (el de siempre, para lo que va RELLENO con letra --accink encima) y
+   --acch (para lo que lleva letra BLANCA fija: el de siempre, y más hondo solo si el color es claro). Aquí se dice qué va con cuál.
+   data-accf está siempre en modo oscuro; en claro, solo con un color claro (amarillo, naranja, celeste, un pastel). Sin él este bloque no hace nada.
+   Algo nuevo relleno con var(--acc): agregarlo a la primera lista, y a la de la letra si no usa var(--accink). */
+:root[data-accf] :is(.btn:not(.alt),.chip[aria-pressed=true],.ntabs .chip[aria-selected=true],.week button[aria-pressed=true],.mgrid button[aria-pressed=true],.fab,.top .av,.nban .nbv,.ibar button.go,.hpq,.iaU,.iaI .go,.iaI .mic[aria-pressed=true]){--acc:var(--accf)}
+:root[data-accf] :is(.fab,.top .av,.nban .nbv,.ibar button.go,.hpq){color:var(--accink)}
+:root[data-accf] :is(.hero,.stat.big),
+:root[data-accf] nav.tabs .side .sbtn.ai{--acc:var(--acch)}
 /* parecidos que NO van rellenos (letra del color sobre la tarjeta) o que pueden caer dentro de uno relleno */
 :root[data-accf] :is(#mdC .chip[aria-pressed=true],#nCmp .stat.big,.btn.alt){--acc:var(--acct)}
 

@@ -1,20 +1,27 @@
-/* Citaly · Menú de abajo (opción; apagada de fábrica). 27 dic 2026.
+/* Citaly · Menú de abajo. 27 dic 2026; encendido para todos el 28 dic 2026.
    La barra «Píldora líquida» con el «+» al centro (Cita, Cliente y Gasto), para el teléfono. Tiempos, curvas y rebotes medidos cuadro por cuadro (30 por segundo)
    contra el video de referencia; son los mismos de la muestra «Citaly más sencilla».
-   - Se enciende SOLO con el enlace de prueba /app/?menu=liquida.
-     Sin ese enlace este archivo ni se baja y la app queda idéntica.
+   - ENCENDIDO DE FÁBRICA en el teléfono. Para APAGARLO para todos: DEFECTO="" aquí abajo y subir menus.js?v= en index.html.
+     Un solo teléfono puede ver la barra de antes con el enlace /app/?menu=normal (vale mientras esa página esté abierta).
+     Si este archivo no carga, o el teléfono es viejo y no conoce color-mix(), queda la barra de siempre.
    - No toca datos, reglas, textos ni ids. Esconde los cuatro botones de siempre (siguen ahí y son los que cambian
      de sección) y dibuja la barra animada. En compu (1024 px o más) no hace nada.
    - Dentro de nav.tabs NO se usan div ni button: la app tiene reglas para «nav.tabs div» y «nav.tabs button», y go(v)
      les quita aria-current a todos los button de la barra. Por eso las piezas son span con role="button".
-   - Colores: solo variables del tema y color-mix() de ellas (regla 17).
+   - Colores: solo variables del tema y color-mix() de ellas (regla 17). Lo relleno usa --accf (el tono para letra blanca encima en
+     modo oscuro; ver «Color en modo oscuro» en ios.css) y, si no está, --acc.
+   - El abanico («+» abierto) se cierra solo si algo se abre encima (hoja, buscador, Studio) y con el botón «atrás» del teléfono.
    - Las posiciones van en «columnas», no en px: la barra cambia de ancho
      durante .32 s cuando el «+» se esconde en Números y Ajustes, a la vez que la animación.
    - Con «reducir movimiento», todo salta a su lugar. */
 (function(){
 "use strict";
-var TIPOS=["liquida"],TIPO=(/[?&]menu=([a-z]+)(?:&|$)/.exec(location.search)||[])[1];
+var DEFECTO="liquida",TIPOS=["liquida"],TIPO=(/[?&]menu=([a-z]+)(?:&|$)/.exec(location.search)||[])[1];
+if(TIPO!=="normal"&&TIPOS.indexOf(TIPO)<0)TIPO=DEFECTO;       /* un valor que no existe cuenta como si no viniera */
 if(TIPOS.indexOf(TIPO)<0||window.CITALY_MENU)return;
+/* Teléfonos sin color-mix() (iPhone con iOS 16.1 o menos, Chrome anterior al 111): ahí el «+» saldría blanco sobre blanco, así que
+   se quedan con la barra de siempre. Tiene que decir window.CSS: más abajo este archivo tiene su propia variable CSS. */
+try{if(!window.CSS.supports("color","color-mix(in srgb, red 50%, blue)"))return}catch(e){return}
 
 /* ---------- movimiento ---------- */
 function clamp(x,a,b){return Math.min(b===undefined?1:b,Math.max(a===undefined?0:a,x))}
@@ -74,7 +81,7 @@ function hacer(host,o){
   function abanico(){pl.style.transform="rotate("+n2(ang)+"deg)";
     ops.forEach(function(b,k){var s=q[k];b.style.transform="translate("+n2(ABANICO[k][0]*s-20)+"px, "+n2(ABANICO[k][1]*s-20)+"px) scale("+n2(.35+.65*Math.min(s,1.06))+")";
       b.style.opacity=n2(cerrando?clamp((s-.3)/.45):clamp(s*3));b.firstChild.style.opacity=n2(clamp((s-.75)*4));b.style.pointerEvents=abierto&&s>.8?"auto":"none"})}
-  function estado(si){abierto=si;cb.setAttribute("aria-expanded",si);root.classList.toggle("mb-abierto",si);ops.forEach(function(b){b.tabIndex=si?0:-1});o.onAbre&&o.onAbre(si)}
+  function estado(si,elegida){abierto=si;cb.setAttribute("aria-expanded",si);root.classList.toggle("mb-abierto",si);ops.forEach(function(b){b.tabIndex=si?0:-1});o.onAbre&&o.onAbre(si,elegida)}
   function todo(v){for(var k=0;k<q.length;k++)q[k]=v}
   fan.style.visibility="hidden";       /* cerrado, el abanico no existe para el lector de pantalla ni para el teclado */
   var api={
@@ -90,9 +97,9 @@ function hacer(host,o){
       paraF=corre(function(t){ang=a0+(135-a0)*resorte(t/1000);
         q.forEach(function(_,k){var tt=t-SALE[k];q[k]=tt<=0?q0[k]:q0[k]+(1-q0[k])*resorte(tt/1000,17,.52)});abanico();
         if(t>1100){ang=135;todo(1);abanico();return false}})},
-    cerrar:function(){if(!abierto)return;if(eligiendo){eligiendo();eligiendo=null}
+    cerrar:function(elegida){if(!abierto)return;if(eligiendo){eligiendo();eligiendo=null}
       if(fan.contains(document.activeElement))cb.focus();       /* el foco no se queda en una opción que ya no se ve */
-      estado(false);cerrando=true;paraF&&paraF();var q0=q.slice(),a0=ang;
+      estado(false,elegida===true);cerrando=true;paraF&&paraF();var q0=q.slice(),a0=ang;
       function limpia(){ang=0;todo(0);cerrando=false;ops.forEach(function(b){b.classList.remove("mb-pr")});abanico();fan.style.visibility="hidden"}
       if(quieto()){limpia();return}
       paraF=corre(function(t){ang=a0*(1-outCubic(clamp(t/310)));
@@ -100,7 +107,7 @@ function hacer(host,o){
         if(t>315){limpia();return false}})},
     /* la opción se marca un instante, el abanico se recoge y pasa lo que se eligió; un segundo toque no cuenta, y cerrar antes lo cancela */
     elige:function(k){if(!abierto||eligiendo)return;ops[k].classList.add("mb-pr");
-      eligiendo=luego(function(){eligiendo=null;api.cerrar();o.onPlus&&o.onPlus(k)},quieto()?0:130)}};
+      eligiendo=luego(function(){eligiendo=null;api.cerrar(true);o.onPlus&&o.onPlus(k)},quieto()?0:130)}};
   host.addEventListener("click",function(e){var t=e.target.closest(".mb-cb,.mb-op");if(!t)return;if(t===cb){abierto?api.cerrar():api.abrir()}else api.elige(+t.getAttribute("data-op"))});
   return api}
 
@@ -126,15 +133,17 @@ function crea(host,tipo,o){
 var CSS=".mbh,.mb-velo{display:none}\n@media (max-width:1023px){\n"+
 "html.mb-on nav.tabs>.mb-orig{display:none}\n"+
 "html.mb-on nav.tabs{padding:0;align-items:center;right:16px;background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}\nhtml.mb-on .fab{display:none}\n"+
+/* la caja mide 64 px y la barra 50: la franja transparente de arriba y abajo no se traga el toque */
+"html.mb-on nav.tabs{pointer-events:none}\nhtml.mb-on nav.tabs>.mbh{pointer-events:auto}\n"+
 /* el «+» sobresale de la barra: el acceso del asistente y el aviso de novedades suben */
 "html.mb-on #iaPill,html.mb-on .nban{bottom:calc(112px + env(safe-area-inset-bottom,0px))}\n"+
 "html.mb-on nav.tabs>.mbh{display:block;flex:1 1 0;min-width:0;position:relative}\n"+
 /* abanico abierto: el velo y la barra pasan por encima del acceso del asistente (capa 31) */
-"html.mb-on .mb-velo{display:block;position:fixed;top:0;right:0;bottom:0;left:0;z-index:33;background:color-mix(in srgb,#000 58%,transparent);opacity:0;pointer-events:none;transition:opacity .2s ease-out}\n"+
+"html.mb-on .mb-velo{display:block;position:fixed;top:0;right:0;bottom:0;left:0;z-index:33;background:color-mix(in srgb,#000 58%,transparent);opacity:0;pointer-events:none;touch-action:none;transition:opacity .2s ease-out}\n"+
 "html.mb-on .mb-velo.mb-ve{opacity:1;pointer-events:auto}\nhtml.mb-abre nav.tabs{z-index:34}\n"+
 /* los avisos de novedades y de versión nueva van en capas 40 y 41: con el abanico abierto se esconden para no taparlo */
 "html.mb-abre .nban{visibility:hidden}\n"+
-".mbh .mb{display:block;position:relative;width:100%;height:50px;font-family:inherit;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;--g1:color-mix(in srgb,var(--acc) 80%,#000);--g2:var(--acc);--g3:color-mix(in srgb,var(--acc) 80%,#fff)}\n"+
+".mbh .mb{display:block;position:relative;width:100%;height:50px;font-family:inherit;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;--mbf:var(--accf,var(--acc));--g1:color-mix(in srgb,var(--mbf) 80%,#000);--g2:var(--mbf);--g3:color-mix(in srgb,var(--mbf) 80%,#fff)}\n"+
 ".mbh svg{display:block}\n.mbh [role=button]{cursor:pointer;-webkit-touch-callout:none}\n.mbh [role=button]:focus{outline:none}\n"+
 ".mbh .mb-goo{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}\n.mbh .mb-bar{fill:var(--card);stroke:color-mix(in srgb,var(--ink) 10%,transparent);stroke-width:1}\n"+
 ".mbh .mb-som{position:absolute;left:8px;right:8px;top:14px;bottom:2px;border-radius:16px;box-shadow:0 10px 30px -12px color-mix(in srgb,var(--ink) 35%,transparent)}\n"+
@@ -143,13 +152,15 @@ var CSS=".mbh,.mb-velo{display:none}\n@media (max-width:1023px){\n"+
 ".mbh .mb-mi svg{width:22px;height:22px;stroke-width:1.8}\n.mbh .mb-mi.mb-act{color:var(--accink,#fff)}\n.mbh .mb-mi.mb-act svg{stroke-width:2.2}\n"+
 ".mbh .mb-mi:focus-visible{outline:2px solid var(--acc);outline-offset:-8px;border-radius:14px}\n"+
 ".mbh .mb-gl{position:absolute;left:calc(50% + 5px);top:calc(50% - 20px);z-index:2;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--acc2);color:#fff;font-size:10px;line-height:16px;font-weight:700;font-family:inherit;font-style:normal;text-align:center}\n.mbh .mb-gl[hidden]{display:none}\n"+
-".mbh .mb-cb{position:absolute;left:50%;top:-1px;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(140deg,color-mix(in srgb,var(--acc) 84%,#fff),var(--acc));color:var(--accink,#fff);box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 45%,transparent);transition:transform .16s cubic-bezier(.23,1,.32,1)}\n"+
+".mbh .mb-cb{position:absolute;left:50%;top:-1px;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(140deg,color-mix(in srgb,var(--mbf) 84%,#fff),var(--mbf));color:var(--accink,#fff);box-shadow:0 6px 18px color-mix(in srgb,var(--mbf) 45%,transparent);transition:transform .16s cubic-bezier(.23,1,.32,1)}\n"+
 ".mbh .mb-cb:active{transform:scale(.94)}\n.mbh .mb-cb:focus-visible,.mbh .mb-op:focus-visible{outline:2px solid var(--acc);outline-offset:3px}\n"+
 ".mbh .mb-pl{display:grid}\n.mbh .mb-pl svg{width:20px;height:20px;stroke-width:2.6}\n.mbh .mb-fan{position:absolute;left:50%;top:-1px;z-index:2;width:0;height:0}\n"+
 ".mbh .mb-op{position:absolute;left:0;top:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 10%,transparent),0 6px 14px color-mix(in srgb,#000 30%,transparent);opacity:0;pointer-events:none;transition:background .13s,color .13s}\n"+
 ".mbh .mb-op svg{width:18px;height:18px;stroke-width:1.9}\n"+
 ".mbh .mb-ol{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);font-size:12px;font-weight:600;white-space:nowrap;color:#fff;text-shadow:0 1px 3px color-mix(in srgb,#000 55%,transparent);opacity:0}\n"+
-".mbh .mb-op.mb-pr{background:var(--acc);color:var(--accink,#fff)}\n}";
+/* las opciones se ven de 40 px y se tocan de 48 */
+".mbh .mb-op::after{content:'';position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%}\n"+
+".mbh .mb-op.mb-pr{background:var(--mbf);color:var(--accink,#fff)}\n}";
 
 /* ---------- montaje dentro de la app ---------- */
 function monta(){
@@ -168,13 +179,30 @@ function monta(){
   host.className="mbh";velo.className="mb-velo";caja.classList.add("mb-orig");
   nav.appendChild(host);nav.parentNode.appendChild(velo);       /* el velo va al final: entre #fab y nav.tabs rompería «.fab[hidden]+nav.tabs» */
   R.classList.add("mb-on");
+  /* «Atrás» del teléfono cierra el abanico, igual que cierra una hoja. Al escoger una opción, la entrada del historial se le pasa a
+     la hoja que se abre (sheet() no agrega otra si ya hay {sh:1}); así «atrás» nunca queda con un toque de más. */
+  var dePop=false;
+  function estH(k){try{return!!(history.state&&history.state[k])}catch(e){return false}}
+  function hojaAbierta(){var s=document.getElementById("sh");return!!(s&&s.classList.contains("on"))}
+  function hist(si,elegida){try{if(si){if(!estH("mb"))history.pushState({mb:1},"")}
+    else if(!dePop&&estH("mb")){if(elegida)history.replaceState({sh:1},"");else history.back()}}catch(e){}}
+  window.addEventListener("popstate",function(){if(menu.abierto()&&!estH("mb")){dePop=true;menu.cerrar();dePop=false}
+    else if(!menu.abierto()&&estH("mb"))history.back()});       /* quedó debajo de una hoja que abrió la app sola: se salta */
+  /* si algo se abre encima (hoja, buscador, editor de Studio), el abanico no se queda abierto detrás */
+  function tapado(){var s=document.getElementById("srch");return hojaAbierta()||!!(s&&!s.hidden)||!!(stu&&stu.isConnected&&!stu.hidden)}
+  var stu=null,ojo=new MutationObserver(function(){var e=document.getElementById("stuEd");
+    if(e&&e!==stu){stu=e;ojo.observe(e,{attributes:true,attributeFilter:["hidden"]})}       /* el editor se arma escondido y se muestra después */
+    if(menu.abierto()&&tapado())menu.cerrar()});
+  ojo.observe(document.body,{childList:true});["sh","srch"].forEach(function(i){var e=document.getElementById(i);if(e)ojo.observe(e,{attributes:true,attributeFilter:["class","hidden"]})});
   function activa(){for(var k=0;k<bots.length;k++)if(bots[k].getAttribute("aria-current")==="page")return k;return-1}
   var menu=crea(host,TIPO,{i:Math.max(0,activa()),items:items,plus:plus,
     onGo:function(i){bots[i].click()},
-    onPlus:function(k){plus[k].run()},
-    onAbre:function(si){velo.classList.toggle("mb-ve",si);if(si)R.classList.add("mb-abre");else luego(function(){if(!menu.abierto())R.classList.remove("mb-abre")},quieto()?0:330)}});
+    onPlus:function(k){plus[k].run();if(estH("sh")&&!hojaAbierta())history.back()},
+    onAbre:function(si,elegida){hist(si,elegida);velo.classList.toggle("mb-ve",si);if(si)R.classList.add("mb-abre");else luego(function(){if(!menu.abierto())R.classList.remove("mb-abre")},quieto()?0:330)}});
   velo.addEventListener("click",function(){menu.cerrar()});
-  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&menu.abierto())menu.cerrar()});
+  document.addEventListener("keydown",function(e){if(!menu.abierto())return;if(e.key==="Escape"){menu.cerrar();return}
+    /* con el abanico abierto, Tab da la vuelta entre el «+» y sus opciones */
+    if(e.key==="Tab"){var L=[$(".mb-cb",host)].concat($$(".mb-op",host)),k=Math.max(0,L.indexOf(document.activeElement));e.preventDefault();L[(k+(e.shiftKey?L.length-1:1))%L.length].focus()}});
   /* si la app cambia de sección por otro lado (buscador, atajos, avisos), la barra la sigue */
   new MutationObserver(function(){var k=activa();if(k>=0)menu.go(k,false)}).observe(caja,{attributes:true,attributeFilter:["aria-current"],subtree:true});
   /* los globitos de pendientes de los botones de siempre se copian a la barra nueva */
@@ -183,5 +211,5 @@ function monta(){
   globos();new MutationObserver(globos).observe(caja,{attributes:true,attributeFilter:["hidden"],childList:true,characterData:true,subtree:true});
   window.CITALY_MENU={tipo:TIPO,menu:menu,reloj:reloj,tic:tic};
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",monta);else monta();
+monta();       /* este archivo va al final de index.html: la barra ya existe y así nunca se ve la de antes por un instante */
 })();
