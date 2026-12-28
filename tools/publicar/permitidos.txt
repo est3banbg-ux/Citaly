@@ -21,6 +21,7 @@ app/ajustes.js
 app/apariencia.js
 app/asistente.css
 app/asistente.js
+app/entrada.js
 app/frases.js
 app/ia.js
 app/index.html
