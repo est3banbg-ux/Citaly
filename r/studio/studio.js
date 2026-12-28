@@ -71,6 +71,28 @@ function foto(o, D) {
   if (o.foto) { const [u, m] = o.foto.split(" "); return `<img src="${esc(u)}"${m ? ` style="-webkit-mask:url(${esc(m)}) 0 0/100% 100% no-repeat"` : ""} alt="" decoding="sync" draggable="false">` }
   return `<svg viewBox="0 0 400 500" aria-hidden="true"><g fill="${mezcla(colorDe(D, o), "#ffffff", .4)}"><path d="M166 168c0 34-8 47-34 57-64 25-98 78-98 275h332c0-197-34-250-98-275-26-10-34-23-34-57z"/><ellipse cx="200" cy="116" rx="68" ry="78"/></g><text x="200" y="119" font-size="92" font-weight="800" font-family="Onest,sans-serif" text-anchor="middle" dominant-baseline="central" fill="${mezcla(colorDe(D, o), "#16121f", .25)}">${esc((o.n.replace(/^(dra?|licd?a?|don|doña)\.?\s+/i, "").trim()[0] || "?").toUpperCase())}</text></svg>`;
 }
+/* la orilla izquierda de la silueta, en 50 renglones: en el encabezado, el nombre y su etiqueta terminan antes de ella, sea pelo corto o suelto */
+const SILUETA = new Map();
+async function mideSilueta(o) {
+  let L = null; try { const [u, m] = o.foto.split(" "), i = new Image(); i.src = m || u; await i.decode(); const c = document.createElement("canvas"); c.width = 40; c.height = 50; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 40, 50); const d = x.getImageData(0, 0, 40, 50).data; L = Array.from({ length: 50 }, (_, y) => { let k = 0; while (k < 40 && d[(y * 40 + k) * 4 + 3] < 110) k++; return k / 40 }); if (!L[0]) L = null } catch { }      // de otro servidor no se deja medir, y una foto con fondo no tiene silueta
+  SILUETA.set(o.foto, L);
+}
+/* El nombre y la etiqueta del encabezado. En compu y en celular acostado la foto llena la columna: el nombre va encima de ella, sobre su sombra.
+   En celular los dos terminan antes de la foto. El nombre va en un renglón; si así queda chico, en dos o tres. La etiqueta larga se hace más pequeña antes de quitarle alto al nombre */
+function encaja(h, o) {
+  const W = h.clientWidth, H = h.clientHeight, f = h.querySelector(".px"), t = h.querySelector(".t"), [b, s] = t.children, mar = f.matches(".mar");
+  if (W < h.parentNode.clientWidth) { const an = W * (H > W ? .86 : .5); cabeEn(b, an); if (letraDe(b) < 20) cabeNombre(b, () => an, H / 3, 18); if (mar && !/^(cuadros|tarjetas|franjas)$/.test(D.tema)) b.style.color = paleta(D).cl; return }      // la sombra es negra: letra clara, aunque su color pida oscura
+  const L = !mar && SILUETA.get(o.foto), pie = t.offsetTop + t.offsetHeight, q = D.tema === "portada" ? .86 : 1, r = y => Math.min(49, Math.max(0, Math.floor((y - f.offsetTop) / f.offsetHeight * 50)));
+  const campo = (y0, y1) => Math.max(96, f.offsetLeft + (L ? Math.min(...L.slice(r(y0), r(y1) + 1)) : mar ? 0 : .33) * f.offsetWidth - 28);      // lo que hay entre la orilla y la foto a esa altura
+  b.style.fontSize = ""; const bien = Math.max(18, .4 * letraDe(b));
+  const pone = (fs, an, k = 1) => {                        // la etiqueta de ese tamaño y ancho, y el nombre en lo que queda, sin llegar a «Cambiar». k = cuánto se deja pasar de la orilla de la foto. Devuelve la letra del nombre
+    s.style.fontSize = fs + "px"; h.style.setProperty("--anc", Math.max(an, campo(pie - 2.5 * fs, pie)) + "px"); const y = pie - (s.offsetHeight && s.offsetHeight + 7), alto = Math.min((y - 44) / q, 3.7 * bien);
+    cabeNombre(b, x => x > alto ? 0 : Math.min((k > 1 ? .58 : .5) * W, k * campo(y - x * q, y)), alto, bien); return letraDe(b);
+  };
+  let m = 0, van; for (const [fs, an, re] of [[15, 96, 2], [13, 96, 3], [13, 120, 3], [13, 150, 2]]) { const n = pone(fs, an); if (s.offsetHeight > re * fs * 1.25 + 2) continue; if (n > m * 1.15) { m = n; van = [fs, an] } if (m >= 18) break }
+  if (m >= 14) pone(...van); else [1.1, 1.25, 1.45, 9].some(k => pone(13, 150, k) >= 14);      // menos de 14 no se lee: ahí sí, encima de la foto, y solo lo que haga falta
+  if (o.foto && !mar && !SILUETA.has(o.foto)) mideSilueta(o).then(() => f.isConnected && encaja(h, o));
+}
 const px = (o, D, id = "") => `<div class="px${o.foto && o.marco ? " mar" : ""}"${id ? ` id="${id}"` : ""}>${foto(o, D)}</div>`;
 
 /* ---------- dónde va cada quien en cada tema ----------
@@ -247,11 +269,12 @@ function acomoda(E) {
   if (E._m === "piedras") { if (m === 2) { l = r = 84; max = W - 172 } else if (m === 1) { r = 84; max = W - 104 } else { max = W - 40; b = m ? Math.min(62, (W - 28 - 9 * (m - 1)) / m) + 10 : 12 } }
   if (E._m === "carpetas") { l = r = 30; max = W - 96; b = m * [0, 50, 50, 40, 33, 29][m] + 18 }
   if (E._m === "letrero") { l = g.x + g.pb; r = W - g.x - g.w + 4; b = H - g.y - g.h + 16 }
-  B.style.cssText = `left:${l}px;right:${r}px;bottom:${b}px`; cabeEn(B.querySelector("b"), max);
+  B.style.cssText = `left:${l}px;right:${r}px;bottom:${b}px`; const N = B.querySelector("b"); cabeEn(N, max); N.style.paddingBottom = cola(N) + "px";
 }
 
 /* portada: el nombre llena el ancho y la cabeza le tapa un poquito */
 const lienzo = document.createElement("canvas").getContext("2d");
+const cola = e => { const c = getComputedStyle(e); lienzo.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; const M = lienzo.measureText(e.textContent); return Math.max(0, Math.ceil(M.actualBoundingBoxDescent - (letraDe(e) - M.fontBoundingBoxAscent + M.fontBoundingBoxDescent) / 2)) };      // lo que una «g» o una «y» se sale por debajo de su renglón: sin ese campo, la etiqueta le tapaba la punta
 function gigante(g, W, y, tope, aire = 12) {               // ajusta el texto al ancho; devuelve el alto que ocupa. Una tilde más alta que «aire» lo baja, para que no se monte en lo de arriba
   const b = g.firstChild, R = b.textContent.toUpperCase().split("\n"), r = R.length - 1; g.style.fontSize = "100px"; const an = b.offsetWidth || 1; lienzo.font = '100px PortadaL,Impact,sans-serif'; const M = lienzo.measureText("H"), alto = t => lienzo.measureText(t).actualBoundingBoxAscent / 100, cap = alto("H"), asc = M.fontBoundingBoxAscent / 100, des = M.fontBoundingBoxDescent / 100;
   const L = r ? alto(R[1]) + .11 : 1, fs = Math.min(100 * (W - 26) / an, tope / (cap + r * L)), baja = g._b = Math.max(0, (alto(R[0]) - cap) * fs - aire);
@@ -477,7 +500,7 @@ function oyeEscoger() {
 /* ---------- servicio y hora. Lo escogido vive en el estado de la página: S.who, S.pick, S.cars, S.day y S.t ---------- */
 const paso = k => { S.step = STEPS.indexOf(k) }, faltaEn = k => STEPS.includes(k) ? conS({ step: STEPS.indexOf(k) }, missing) : "";
 const arriba = i => $(i).classList.contains("up");
-const pintaHero = () => { const o = V[quien], h = $("hero"); h.innerHTML = `${px(o, D)}<button id="bk">Cambiar</button><div class="t"><b>${esc(o.n)}</b><small>${esc(o.x)}</small></div>`; cabeEn(h.querySelector("b"), h.clientWidth * (h.clientHeight > h.clientWidth ? .86 : .5)); $("bk").onclick = () => { suena("pasa", .7); vuelveEscoger() } };
+const pintaHero = () => { const o = V[quien], h = $("hero"); h.innerHTML = `${px(o, D)}<button id="bk">Cambiar</button><div class="t"><b>${esc(o.n)}</b><small>${esc(o.x)}</small></div>`; encaja(h, o); $("bk").onclick = () => { suena("pasa", .7); vuelveEscoger() } };
 function vuelveEscoger() { sala = false; $("book").classList.remove("up"); if (D.tema === "portada") ponHoja(E, quien); botonEsc(); llegaDe(E.querySelector(".marco"), { opacity: 0, transform: `translateX(${-E.clientWidth * .15}px)` }); entran([...E.querySelectorAll(".cabe>*,.o,.caras,.cta")], 40); foco(E.querySelector("h1")) }
 const choque = t => { const c = $("choque"); c.textContent = t || ""; c.hidden = !t };
 let cat = "";

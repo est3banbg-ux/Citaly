@@ -54,7 +54,7 @@ var CITALY = {
   // Un negocio solo la ve si además la encendió (pub.web.studio.on), su plan está en planes y su tipo en tipos. Nada de carros.
   // abierto: true = el editor sale en la app de todos esos negocios. En false (piloto) solo sale donde el admin encendió el módulo «studio».
   // v: súbalo cuando cambie algo en r/studio/ o en app/studio/ (es el ?v= de esos archivos).
-  studio: { on: true, abierto: true, v: 3, planes: ["turbo", "nitro"], tipos: ["barberia", "salon", "unas", "spa", "tatuajes", "salud"] },
+  studio: { on: true, abierto: true, v: 4, planes: ["turbo", "nitro"], tipos: ["barberia", "salon", "unas", "spa", "tatuajes", "salud"] },
   // Módulos que se encienden por negocio desde el admin. Para agregar uno nuevo:
   // 1) se registra aquí, 2) se programa en la app/página revisando modOn(B, "clave").
   mods: {

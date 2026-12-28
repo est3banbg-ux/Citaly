@@ -52,6 +52,19 @@ def persona(p, n):
     return ok
 
 
+R = "document.getElementById('cstudio').shadowRoot"
+
+
+def toca(p, t, n):
+    """Lo mismo que `persona`, sin esperar: para llevar varias páginas a la vez."""
+    p.evaluate("([s,n])=>[...%s.querySelectorAll(s)].find(x=>(x.getAttribute('aria-label')||'').startsWith(n)).click()" % R, [".caras button" if t in ("portada", "letrero") else ".pole>.st", n])
+
+
+def ya(p, listo):
+    """Espera a que los servicios terminen de abrir (True) o de cerrar (False)."""
+    p.wait_for_function("k=>{const r=%s;return r.getElementById('book').classList.contains('up')===k&&!r.getElementById('barre').classList.contains('ve')}" % R, arg=listo, timeout=15000)
+
+
 def cta(p):
     return p.inner_text(Q + "#pick .pie>.cta").replace("\xa0", " ")
 
