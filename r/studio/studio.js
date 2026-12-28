@@ -325,7 +325,7 @@ function pasaHoja(E, a) {
 }
 function ponFrase(L, abajo = 0) {                            // letras del panel: gigantes en Portada, con la letra del tema en los demás. «abajo» guarda campo para lo que va debajo
   const T = $("barre").querySelector(".txt"), W = T.clientWidth, H = T.clientHeight, po = D.tema === "portada"; T.style.paddingBottom = abajo + "px"; T.innerHTML = L.map(x => `<div class="${po ? "gig" : "ln"}"><b>${esc(x)}</b></div>`).join(""); const G = [...T.children]; let fin = H / 2;
-  if (po) { const c = G.map(g => gigante(g, W - 22, 0, H * .2)), tot = c.reduce((a, b) => a + b) + 22 * (G.length - 1); let y = (H - tot - abajo) / 2; G.forEach((g, i) => { gigante(g, W - 22, y, H * .2); y += c[i] + 22 }); fin = y } else { G.forEach(g => cabeEn(g.firstChild, W - 56)); fin = Math.max(...G.map(g => g.offsetTop + g.offsetHeight)) + 14 }
+  if (po) { const c = G.map(g => gigante(g, W - 22, 0, H * .2)), tot = c.reduce((a, b) => a + b) + 22 * (G.length - 1); let y = (H - tot - abajo) / 2; G.forEach((g, i) => { gigante(g, W - 22, y, H * .2); y += c[i] + 22 }); fin = y } else { G.forEach(g => cabeEn(g.firstChild, W - 56)); fin = Math.max(...G.map(g => g.offsetTop + g.offsetHeight)) + Math.max(14, letraDe(G[G.length - 1].firstChild) * .12) }
   return [G.map(g => g.firstChild), fin];
 }
 const quitaPanel = () => { const B = $("barre"); B.getAnimations({ subtree: true }).forEach(x => x.cancel()); B.classList.remove("ve", "tapa"); B.style.cssText = "" };
