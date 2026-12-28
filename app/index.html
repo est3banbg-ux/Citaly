@@ -29,6 +29,7 @@ html.ent:not(.entok){background:#6a4bff}html.ent:not(.entok) body{visibility:hid
 .hero{padding:34px 4px 18px;text-align:center}
 .hero .logo{font-size:30px}.hero .logo img{width:44px;height:44px;border-radius:13px}
 .hero p{margin:10px auto 0;max-width:330px}
+#auth .hero .logo,#auth .hero p{color:#fff}/* el inicio de sesión va sobre el mismo fondo de color que la tarjeta de hoy: letra blanca, no la de la página */
 .gbtn{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 .gbtn svg{width:20px;height:20px}
 @media(max-width:345px){.gbtn{font-size:14px;padding-left:10px;padding-right:10px}} /* «Iniciar sesión con Facebook» en una sola línea en celulares angostos */
@@ -236,7 +237,7 @@ nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--
 .hero{position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:16px;margin-bottom:12px;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 55%,#120c2e));box-shadow:0 16px 34px -18px var(--acc)}
 .hero::after{content:"";position:absolute;top:-50%;bottom:-50%;width:45%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);transform:skewX(-18deg);animation:sweep 6s ease-in-out infinite;pointer-events:none}
 @keyframes sweep{0%,60%{left:-60%}100%{left:130%}}
-.hg{font-size:13px;opacity:.85}.hn{font:700 17px/1.25 "Bricolage Grotesque",system-ui,sans-serif;margin:4px 0}.hc{font:800 32px/1.1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.5px}.hs{font-size:14px;opacity:.88;margin-top:3px}
+.hg{font-size:13px}.hn{font:700 17px/1.25 "Bricolage Grotesque",system-ui,sans-serif;margin:4px 0}.hc{font:800 32px/1.1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.5px}.hs{font-size:14px;opacity:.88;margin-top:3px}
 .hbar{height:8px;border-radius:99px;background:rgba(255,255,255,.2);margin:12px 0 6px;overflow:hidden}.hbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ffd166,#fff1b8);transition:width 1s cubic-bezier(.2,.8,.2,1)}
 .hero .mapc{border-color:rgba(255,255,255,.25);position:relative;z-index:1}
 .hrow{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;position:relative;z-index:1}
@@ -244,7 +245,7 @@ nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--
 .hfree .hc1,.hfree .hc2{position:absolute;border-radius:50%;border:1.5px solid rgba(255,255,255,.14);pointer-events:none}
 .hfree .hc1{width:210px;height:210px;right:-70px;top:-80px}.hfree .hc2{width:130px;height:130px;right:-20px;top:-30px;border-color:rgba(255,255,255,.1)}
 .hftop{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.hpill{font:700 12.5px Figtree,sans-serif;letter-spacing:.02em;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hpill{font:700 12.5px Figtree,sans-serif;letter-spacing:.02em;padding:6px 12px;border-radius:99px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.12)}/* mismo fondo que .hfst: uno blanco aclara el color y la fecha no se lee */
 .hbadge{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:25px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);box-shadow:0 8px 18px -8px rgba(0,0,0,.35)}
 .hfn{position:relative;z-index:1;font:600 15px/1.2 Figtree,sans-serif;opacity:.88;margin-top:14px}
 .hfc{position:relative;z-index:1;font:800 38px/1.05 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.8px;margin-top:2px}
