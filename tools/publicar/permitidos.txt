@@ -32,6 +32,7 @@ app/novedades-auto.js
 app/novedades.js
 app/numeros.js
 app/recibo.js
+app/sencilla.js
 app/studio/editor.css
 app/studio/editor.js
 app/studio/recorte.js
