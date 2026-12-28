@@ -196,7 +196,7 @@ var tarjeta = signup.querySelector(".card"), paso = D.createElement("div"), tabs
   cont.type = "button"; cont.className = "btn"; cont.id = "entCont"; cont.textContent = "Continuar"; cont.setAttribute("data-e", "1");
   tarjeta.insertBefore(cont, $("suErr").nextSibling);
 })();
-var grupo = 0, grupoTocado = false, pasoN = 1;
+var grupo = 0, grupoTocado = false, pasoN = 1, teniaSesion = false;
 function pintaGrupo() { signup.setAttribute("data-g", grupo); tabs.style.setProperty("--g", grupo); [0, 1, 2].forEach(function (g) { $("entG" + g).setAttribute("aria-selected", g === grupo) }) }
 function marcaTipos() {   // la app dibuja los tipos en tres grupos seguidos; aquí solo se anota a cuál pertenece cada uno
   var g = -1, elegido = -1;
@@ -208,7 +208,8 @@ function marcaTipos() {   // la app dibuja los tipos en tres grupos seguidos; aq
 new MutationObserver(marcaTipos).observe($("suT"), { childList: true });
 function conSesion() { return $("suG").hidden }   // la app esconde esto cuando ya hay sesión (Google): ahí solo falta el negocio
 function ponPaso(n, mover) {
-  if (conSesion()) n = 2;
+  if (conSesion()) { n = 2; teniaSesion = true }
+  else if (teniaSesion) { n = 1; teniaSesion = false }   // salió de Google («Usar otro correo»): crear cuenta vuelve a empezar por el paso 1
   pasoN = n;
   signup.classList.toggle("entP1", n === 1); signup.classList.toggle("entP2", n === 2); signup.classList.toggle("entSolo", conSesion());
   $("entPasoN").textContent = conSesion() ? "Falta un paso" : "Paso " + n + " de 2"; $("entPasoT").textContent = n === 1 ? "Tu cuenta" : "Tu negocio";
@@ -306,7 +307,7 @@ function mira() {
   if (!a && !s && !l) { apaga(); return }
   if (l) { if (!activa && revelada) return; return }      // esperando: se queda como está
   prende();
-  if (s) { signup.classList.toggle("entSolo", conSesion()); if (conSesion()) pasoN = 2; signup.classList.toggle("entP1", pasoN === 1 && !conSesion()); signup.classList.toggle("entP2", pasoN === 2 || conSesion()); $("entPasoN").textContent = conSesion() ? "Falta un paso" : "Paso " + pasoN + " de 2"; $("entPasoT").textContent = signup.classList.contains("entP1") ? "Tu cuenta" : "Tu negocio"; marcaTipos() }
+  if (s) { signup.classList.toggle("entSolo", conSesion()); if (conSesion()) { pasoN = 2; teniaSesion = true } else if (teniaSesion) { pasoN = 1; teniaSesion = false } signup.classList.toggle("entP1", pasoN === 1 && !conSesion()); signup.classList.toggle("entP2", pasoN === 2 || conSesion()); $("entPasoN").textContent = conSesion() ? "Falta un paso" : "Paso " + pasoN + " de 2"; $("entPasoT").textContent = signup.classList.contains("entP1") ? "Tu cuenta" : "Tu negocio"; marcaTipos() }
   var e = a ? "entrar" : signup.classList.contains("entP1") ? "crear" : "negocio";
   if (!revelada) { pendiente = e; H.classList.add("entEspera"); if (quieto) quieta(e); else if (logoListo) revela(); return }
   if (!H.classList.contains("entListo") && !H.classList.contains("entIntro")) { quieta(e); return }
@@ -323,7 +324,9 @@ if (dedo) {   // en el teléfono, al escribir, la hoja sube para que el teclado 
 
 /* ---------- Arranque ---------- */
 var enCarga = load.classList.contains("on") || (!auth.classList.contains("on") && !signup.classList.contains("on") && !D.querySelector(".screen.on"));
-if (!enCarga && !auth.classList.contains("on") && !signup.classList.contains("on")) { H.classList.remove("ent"); H.classList.add("entok"); return }   // ya está adentro de la app: no hay nada que vestir
+var tarde = !H.classList.contains("ent");   // index.html ya se cansó de esperar este archivo y enseñó la pantalla de siempre
+if (!enCarga && !auth.classList.contains("on") && !signup.classList.contains("on")) { H.classList.remove("ent"); H.classList.add("entok"); revelada = true; logoListo = true; return }   // ya está adentro de la app: no hay nada que vestir. Si después cierra sesión, sale puesta y sin entrada
+if (tarde) { revelada = true; logoListo = true; H.classList.add("entok"); mira(); return }   // llegó tarde: se pone quieta, sin entrada
 prende();
 if (quieto) { revelada = false; logoListo = true; H.setAttribute("data-ent", "splash"); M.classList.add("arma", "nombre", "hecho"); mira(); return }
 H.setAttribute("data-ent", "splash"); estado = "splash"; H.classList.add("entQuieto"); medir(); void F.offsetWidth; H.classList.remove("entQuieto");

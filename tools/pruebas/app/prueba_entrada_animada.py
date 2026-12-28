@@ -102,6 +102,34 @@ with Banco() as b:
         p.context.close()
 
 
+    # 9. Lo que encontró el dictamen ab9891c
+    g = {"uid": "UG", "email": "google@ejemplo.test", "emailVerified": True, "displayName": "Ana Google", "providerData": [{"providerId": "google.com"}]}
+    p = b.abrir("/app/?entrada=1", {}, g, ancho=390, alto=844, espera=3900)
+    b.ok("Con Google y sin negocio: solo el paso del negocio, sin pedir correo ni contraseña", p.evaluate(EST) == "negocio" and p.is_visible("#suN") and not p.is_visible("#suE") and not p.is_visible("#suK") and not p.is_visible("#entCont") and not p.is_visible("#entAtras") and p.inner_text("#entPasoN") == "Falta un paso", [p.evaluate(EST), p.errs[:2]])
+    p.click("#suOut"); p.wait_for_timeout(1200)
+    b.ok("«Usar otro correo» deja la pantalla de entrar a la vista", p.evaluate(EST) == "entrar" and p.is_visible("#aGo") and p.evaluate(TAPADOS, "#auth") == [], p.evaluate(EST))
+    p.click("#aNewAcc"); p.wait_for_timeout(1200)
+    b.ok("Y crear cuenta vuelve a abrir en el paso 1", p.evaluate(EST) == "crear" and p.inner_text("#entPasoN") == "Paso 1 de 2" and p.is_visible("#suE") and p.is_visible("#suK") and not p.is_visible("#suGo"), [p.evaluate(EST), p.inner_text("#entPasoN")])
+    b.ok("Sin errores con Google", not p.errs, p.errs[:3])
+    p.context.close()
+
+    p = b.abrir("/app/?nuevo=1&entrada=1", {}, None, ancho=390, alto=844, espera=3900, antes="window.__LOGIN_ERR='auth/email-already-in-use';")
+    p.fill("#suE", "ya@ejemplo.test"); p.fill("#suK", "secreta1"); p.click("#entCont"); p.wait_for_timeout(900)
+    p.click("#suT [data-k=lavacar]"); p.fill("#suN", "Lavacar de Prueba"); p.fill("#suP", "Ana Prueba"); p.fill("#suW", "88887777")
+    p.click("#suGo"); p.wait_for_timeout(1500)
+    b.ok("«Ese correo ya tiene cuenta» regresa al paso 1, con el aviso y sin perder lo escrito", p.evaluate(EST) == "crear" and "ya tiene cuenta" in p.inner_text("#suErr") and p.is_visible("#suE") and p.input_value("#suN") == "Lavacar de Prueba", [p.evaluate(EST), p.inner_text("#suErr")])
+    p.evaluate("()=>{document.getElementById('suErr').textContent='Falta tu país: escogelo en la lista, al lado del WhatsApp.';document.getElementById('suC').value='CR';document.getElementById('suMon').textContent='Costa Rica · tus precios en colones'}")
+    p.wait_for_timeout(200)
+    b.ok("«Falta tu país» no se queda pegado cuando el país ya está", p.inner_text("#suErr") == "", p.inner_text("#suErr"))
+    p.context.close()
+
+    datos, dueno = negocio()
+    p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=2600, lento={"entrada.js": 2500})
+    b.ok("Con sesión y el archivo lento: la agenda no espera", p.evaluate("()=>document.getElementById('main').classList.contains('on')&&getComputedStyle(document.body).visibility==='visible'") and not p.evaluate(ENT), p.errs[:2])
+    p.wait_for_timeout(1500); p.evaluate("()=>auth.signOut()"); p.wait_for_timeout(1300)
+    b.ok("Al cerrar sesión aparece la pantalla de entrar, sin tocar nada", p.evaluate(ENT) and p.evaluate(EST) == "entrar" and p.evaluate(LISTO) and p.is_visible("#aGo") and p.evaluate(TAPADOS, "#auth") == [] and not p.errs, [p.evaluate(EST), p.errs[:2]])
+    p.context.close()
+
 # 8. Si entrada.js no llega, la app se ve como hoy (se sirve una copia del sitio sin ese archivo)
 import tempfile
 from comun.base import RAIZ
