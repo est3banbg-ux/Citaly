@@ -19,7 +19,11 @@ VIEJOS = [
     ("tema con fondo, animación y vidrio", {"pack": "neon", "bg": "volcan", "anim": "estrellas", "glass": 1, "daily": 1}, None, ""),
     ("foto propia de fondo", {"bg": "foto", "dim": 40, "blur": 6}, None, ""),
     ("tema y acento propio", {"pack": "carbono", "acc": "#12A05C"}, None, "#12a05c"),
-    ("color de la app «Azul»", None, "azul", "#196bf0"),
+    ("color de la app «Azul»", None, "azul", ("#196bf0", "#5996f8")),
+    ("color de la app «Rosa»", None, "rosa", ("#e7238e", "#f15fb0")),
+    ("color de la app «Grafito»", None, "grafito", ("#4a5059", "#8a94a6")),
+    ("color de la app con nombre raro", None, "constructor", ""),
+    ("color de la app con nombre raro 2", None, "__proto__", ""),
     ("color de la app «Negro puro»", None, "negro", ""),
     ("guardado dañado", "{no es json", None, ""),
     ("acento que no es un color", {"acc": "red;background:url(x)"}, None, ""),
@@ -96,16 +100,45 @@ def main(b):
             escr = [w for w in b.escrituras(p, "biz/U1") if w[1] == "biz/U1" and w[2] and ("uiAp" in w[2] or "uiTh" in w[2])]
             b.ok("[de antes: %s · %s] abre con el diseño base, sin fondo, sin clases de tema y sin errores" % (nombre, modo),
                  e["modo"] == modo and not e["bgx"] and not e["cl"].strip() and not e["bg"] and e["ancho"] <= 0 and e["foto"] is None and not p.errs and not html_mal(p), (e, p.errs))
-            b.ok("[de antes: %s · %s] conserva su color" % (nombre, modo), e["acc"] == (espera or "#0e7c66"), e["acc"])
+            quiere = (espera[modo == "dark"] if isinstance(espera, tuple) else espera) or "#0e7c66"
+            b.ok("[de antes: %s · %s] conserva su color%s" % (nombre, modo, " (más claro en oscuro, para que se lea)" if isinstance(espera, tuple) and modo == "dark" else ""), e["acc"] == quiere, e["acc"])
+            if isinstance(espera, tuple):
+                cont = p.evaluate("""()=>{function L(c){var m=c.match(/[\\d.]+/g).slice(0,3).map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*m[0]+.7152*m[1]+.0722*m[2]}
+                  var r=getComputedStyle(document.documentElement),d=document.createElement('i');d.style.cssText='color:var(--acc);background:var(--bg)';document.body.appendChild(d);var c=getComputedStyle(d),a=L(c.color),f=L(c.backgroundColor);d.remove();return (Math.max(a,f)+.05)/(Math.min(a,f)+.05)}""")
+                b.ok("[de antes: %s · %s] el color se lee sobre el fondo (contraste de 3 o más)" % (nombre, modo), cont >= 3, round(cont, 2))
             b.ok("[de antes: %s · %s] al abrir no se escribe nada en el negocio" % (nombre, modo), not escr, escr)
             abrir_hoja(p)
             b.ok("[de antes: %s · %s] la hoja abre bien" % (nombre, modo), p.evaluate("()=>document.querySelectorAll('#mdC [data-md]').length") == 3 and not p.errs, p.errs)
             p.close()
 
-    # 5. dispositivo nuevo: toma el color guardado en el negocio (y solo el color)
-    dd, uu = negocio(color="#0e7c66"); dd["biz/U1"]["uiAp"] = {"pack": "laca", "bg": "volcan", "acc": "#e0388f"}
+    # 5. dispositivo nuevo: toma el color guardado en el negocio (y solo el color), sin escribir nada en el negocio
+    dd, uu = negocio(color="#0e7c66"); dd["biz/U1"]["uiAp"] = {"pack": "laca", "bg": "volcan", "acc": "#e0388f"}; dd["biz/U1"]["uiTh"] = "azul"
     p = abrir_app(b, dd, uu, "turbo", ancho=390); p.wait_for_timeout(300); e = p.evaluate(EST)
     b.ok("Teléfono nuevo: toma el color del negocio guardado y nada más", e["acc"] == "#e0388f" and json.loads(e["ap"]) == {"acc": "#e0388f"} and not e["cl"].strip() and not e["bgx"], e)
+    escr = [w for w in b.escrituras(p, "biz/U1") if w[1] == "biz/U1" and w[2] and ("uiAp" in w[2] or "uiTh" in w[2])]
+    b.ok("Teléfono nuevo: al abrir no se escribe nada en el negocio", not escr, escr)
+    # al escoger un color, lo de antes se apaga en el negocio y en el teléfono
+    abrir_hoja(p); p.click('#acC [data-ac="#12a05c"]'); p.wait_for_timeout(300)
+    ui = ultima(b, p, "biz/U1", "uiAp") or {}; th = ultima(b, p, "biz/U1", "uiTh") or {}
+    b.ok("Al escoger un color: el negocio queda con {acc} y el color de antes apagado (uiTh «neg»)", ui.get("uiAp") == {"acc": "#12a05c"} and th.get("uiTh") == "neg", (ui.get("uiAp"), th.get("uiTh")))
+    b.ok("Al escoger un color: en el teléfono también se apaga el de antes", p.evaluate("()=>localStorage.getItem('citaly_theme')") == "neg" and p.evaluate(EST)["acc"] == "#12a05c")
+    p.click('#acC [data-ac=""]'); p.wait_for_timeout(300)
+    b.ok("«El de mi negocio» después de eso: vuelve el color del negocio, no el de antes", p.evaluate(EST)["acc"] == "#0e7c66", p.evaluate(EST)["acc"])
+    # color claro elegido con el selector: la letra de encima va oscura
+    p.evaluate("()=>{var i=document.getElementById('acCu');i.value='#ffe066';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}"); p.wait_for_timeout(300)
+    e = p.evaluate(EST)
+    b.ok("Otro color, claro: se pone y la letra de encima va oscura", e["acc"] == "#ffe066" and e["ink"] == "#1a1530" and json.loads(e["ap"]) == {"acc": "#ffe066"}, e)
+    b.ok("Otro color: el selector queda marcado", p.evaluate("()=>document.querySelector('#acC .apCu').getAttribute('data-on')") == "1")
+    p.evaluate("()=>closeSheet()"); p.wait_for_timeout(300)
+    # el día elegido de la semana se marca con el color (regla que antes iba con html:not(.tm-prem))
+    sem = p.evaluate("""()=>{var b=document.querySelector('.week button[aria-pressed=true] b');if(!b)return null;var c=getComputedStyle(b);return [c.backgroundColor,c.color]}""")
+    b.ok("En la agenda, el día elegido de la semana va marcado con el color", sem is not None and sem[0] == "rgb(255, 224, 102)" and sem[1] == "rgb(26, 21, 48)", sem)
+    p.close()
+    # en automático, si el teléfono pasa solo a oscuro, el color no se pierde
+    dd, uu = negocio(color="#0e7c66")
+    p = abrir_app(b, dd, uu, "arranque", ancho=390, antes="try{localStorage.setItem('citaly_theme','azul')}catch(e){};"); p.wait_for_timeout(200)
+    claro = p.evaluate(EST)["acc"]; p.emulate_media(color_scheme="dark"); p.wait_for_timeout(300); osc = p.evaluate(EST)["acc"]; p.emulate_media(color_scheme="light"); p.wait_for_timeout(300)
+    b.ok("En automático, al pasar el teléfono a oscuro y volver, el color sigue puesto", (claro, osc, p.evaluate(EST)["acc"]) == ("#196bf0", "#5996f8", "#196bf0"), (claro, osc, p.evaluate(EST)["acc"]))
     p.close()
 
     # 6. no se pide nada de lo retirado

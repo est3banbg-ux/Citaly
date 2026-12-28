@@ -7,6 +7,8 @@ var APA=(function(){
   var ACC=["#6c4cf5","#2f6df6","#0ea5c6","#12a05c","#f08a1c","#e5484d","#e0388f","#8a5a2b","#334155","#d4a017"];
   /* colores de la app de antes (biz.uiTh / citaly_theme) → el color que hoy les corresponde */
   var VIEJO={violeta:"#623df5",azul:"#196bf0",cielo:"#0a8ab8",verde:"#1a935b",naranja:"#eb640a",rojo:"#e31c2d",rosa:"#e7238e",grafito:"#4a5059"};
+  /* en oscuro esos colores iban más claros (como los ponía la app antes): con el tono de claro casi no se leían (dictamen a8073e0, punto 2) */
+  var VIEJO_OSC={violeta:"#876bfa",azul:"#5996f8",cielo:"#12baf8",verde:"#20d580",naranja:"#fa8c42",rojo:"#ee5864",rosa:"#f15fb0",grafito:"#8a94a6"};
   function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
   function lss(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
   function lsr(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -16,7 +18,8 @@ var APA=(function(){
       /* limpieza de este dispositivo: lo guardado por los temas de antes ya no sirve (incluida la foto de fondo, que podía pesar megas) */
       var lim=JSON.stringify(st);if(raw!==lim)lss(K,lim)}catch(e){}}
     lsr(K+"_foto");lsr("citaly_pmok")}
-  function color(){return st.acc||VIEJO[lsg("citaly_theme")||""]||""}
+  function oscuro(){return typeof isDark==="function"?isDark():R.getAttribute("data-mode")==="dark"}
+  function color(){if(st.acc)return st.acc;var t=lsg("citaly_theme")||"";if(!Object.prototype.hasOwnProperty.call(VIEJO,t))return "";return oscuro()?VIEJO_OSC[t]:VIEJO[t]}
   function rgb(h){var n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]}
   function lum(c){var a=c.map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*a[0]+.7152*a[1]+.0722*a[2]}
   function apply(){

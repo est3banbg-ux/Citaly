@@ -2821,7 +2821,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 /* ===== Color de la app: el del negocio; si el dueño eligió otro en Ajustes → Apariencia, lo pone apariencia.js encima ===== */
 var THV=["--bg","--card","--ink","--mute","--line","--soft","--acc","--sh"];
 function applyTheme(){var r=document.documentElement;THV.forEach(function(v){r.style.removeProperty(v)});if(typeof B!=="undefined"&&B)r.style.setProperty("--acc",B.color||C.colors[0])}
-try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTheme)}catch(e){}
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){applyTheme()})}catch(e){}
 applyTheme();
 
 /* ===== Atajos que cada quien elige ===== */
@@ -2853,6 +2853,6 @@ function favSheet(){sheet('<div id="fvW"><h2>⭐ Mis atajos</h2><p class="mute s
 if($("favEd"))$("favEd").onclick=favSheet;
 if(typeof B!=="undefined"&&B)renderFavs();
 </script>
-<script src="apariencia.js?v=6"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=3" onload="window.rubListo&&rubListo()"></script>
+<script src="apariencia.js?v=7"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=3" onload="window.rubListo&&rubListo()"></script>
 </body>
 </html>
