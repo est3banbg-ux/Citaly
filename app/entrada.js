@@ -16,7 +16,7 @@ var css = D.createElement("style"); css.id = "entCss";
 css.textContent = [
 "html.ent{background:#0f0822}html.ent body{background:#0f0822;overflow:hidden;min-height:0}",
 "#entF{display:none}html.ent #entF,html.entCap #entF{display:block;position:fixed;left:var(--ex);top:var(--ey);width:var(--ew);height:var(--eh);z-index:40;overflow:hidden;overflow:clip;background:#6a4bff;border-radius:var(--er);--u:1vw;--alto:100vh;--y:50vh;--se:1;--sc:1;--sn:.8;--lejos:calc(var(--alto)*.4194 + var(--u)*190);--b2:200ms;font-family:Figtree,system-ui,-apple-system,sans-serif}",
-"html.entCap #entF{z-index:60;pointer-events:none;transition:opacity .34s ease-out}html.entCap #entF.fuera{opacity:0}",
+"html.entCap #entF{z-index:60;pointer-events:auto;touch-action:none;transition:opacity .34s ease-out}html.entCap #entF.fuera{opacity:0}",
 "html.ent.entMarco #entF{box-shadow:0 0 0 10px #05030d,0 0 0 11.5px #2c2447,0 40px 90px rgba(0,0,0,.55)}",
 "html[data-ent=splash] #entF{--ns:calc(var(--lejos)*-1);--fx:calc(var(--u)*17.2 - var(--alto)*.4568);--fy:calc(var(--u)*106.5 + var(--alto)*.7034);--fr:33deg;--fs:1;--abre:2.6deg}",
 "html[data-ent=entrar] #entF,html[data-ent=sale] #entF{--ns:0px;--fx:calc(var(--u)*(100 - 35*var(--se)));--fy:calc(var(--u)*35*var(--se));--fr:45deg;--fs:var(--se);--abre:0deg}",
@@ -236,7 +236,7 @@ new MutationObserver(function () { if (/^Falta tu país/.test($("suErr").textCon
 new MutationObserver(function () { if (signup.classList.contains("on")) ponPaso(pasoN, true) }).observe($("suG"), { attributes: true, attributeFilter: ["hidden"] });
 
 /* ---------- Medidas y momentos ---------- */
-var T0 = Date.now(), cap = false, YA = false; try { YA = sessionStorage.getItem("citaly_ent") === "1" } catch (e) {}
+var T0 = Date.now(), cap = false, relojPaso = 0, YA = false; try { YA = sessionStorage.getItem("citaly_ent") === "1" } catch (e) {}
 function yaSalio() { try { sessionStorage.setItem("citaly_ent", "1") } catch (e) {} }
 var activa = false, estado = "", revelada = false, logoListo = false, pendiente = "", relojes = [], escribe = false, relojFoco = 0, yAhora = null;
 function en(ms, f) { relojes.push(setTimeout(f, ms)) }
@@ -284,11 +284,13 @@ function pon(e, mover, intro) {
 function paraPlaceholders(si) { for (var k in PH) { var el = $(k); if (!el) continue; if (si) { if (!(k in PH0)) PH0[k] = el.getAttribute("placeholder"); el.setAttribute("placeholder", PH[k]) } else if (k in PH0) { if (PH0[k] == null) el.removeAttribute("placeholder"); else el.setAttribute("placeholder", PH0[k]) } } }
 function prende() { if (activa) return; activa = true; H.classList.add("ent", "entok"); paraPlaceholders(true); medir() }
 function apaga() {   // ya entró: la app queda como siempre
+  clearTimeout(relojPaso); relojPaso = 0;
   if (!activa) return; activa = false; relojes.forEach(clearTimeout); relojes = [];
   H.classList.remove("ent", "entok", "entIntro", "entListo", "entEspera", "entQuieto", "entMarco", "entBajo"); H.removeAttribute("data-ent"); paraPlaceholders(false);
   estado = ""; yAhora = null; revelada = true; escribe = false;
 }
-/* Con sesión abierta: entrada corta encima de la agenda. La agenda ya está debajo y no espera; esta capa no recibe toques. */
+/* Con sesión abierta: entrada corta encima de la agenda. La agenda ya está debajo y no espera. La capa SÍ recibe los toques:
+   el primero solo la quita y no llega a lo que tapa (antes pasaba de largo y confirmaba una cita sin verla; dictamen 16c152d). */
 function quitaCap() { cap = false; relojes.forEach(clearTimeout); relojes = []; H.classList.remove("entCap", "entIntro"); H.removeAttribute("data-ent"); F.classList.remove("fuera"); estado = "" }
 function corta() {
   var t = Date.now() - T0; relojes.forEach(clearTimeout); relojes = [];
@@ -324,9 +326,18 @@ function adelanta() {   // un toque durante la entrada: lo que falta corre cuatr
 function mira() {
   var a = auth.classList.contains("on"), s = signup.classList.contains("on"), l = load.classList.contains("on");
   if (!a && !s && !l) {
-    if (activa && estado === "splash" && !revelada && !quieto && !cap && $("main") && $("main").classList.contains("on")) corta(); else if (!cap) apaga();
+    var enAgenda = !!$("main") && $("main").classList.contains("on");
+    if (activa && estado === "splash" && !revelada && !quieto && !cap) {
+      /* Con internet de verdad la app no salta directo a la agenda: entre el negocio y la mensualidad enseña un instante otra pantalla
+         (la de pago). Antes eso apagaba la entrada y la corta no salía nunca (dictamen 16c152d). Ahora se espera un momento a la agenda. */
+      if (enAgenda) { clearTimeout(relojPaso); relojPaso = 0; corta() }
+      else if (!relojPaso) relojPaso = setTimeout(function () { relojPaso = 0; if (cap || !activa) return; if ($("main") && $("main").classList.contains("on")) corta(); else apaga() }, 900);
+      return;
+    }
+    if (!cap) apaga();
     return;
   }
+  clearTimeout(relojPaso); relojPaso = 0;
   if (cap) quitaCap();
   if (l) { if (!activa && revelada) return; return }      // esperando: se queda como está
   prende();

@@ -136,7 +136,7 @@ with Banco() as b:
     datos, dueno = negocio()
     p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=600, sin_sw=True)
     b.ok("Con sesión sale la entrada corta encima de la agenda", p.evaluate(CAP) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).display") == "block" and p.evaluate("()=>document.getElementById('main').classList.contains('on')"), p.errs[:2])
-    b.ok("Mientras sale no estorba: los toques pasan a la agenda", p.evaluate(TOCA) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).pointerEvents") == "none")
+    b.ok("Mientras sale, la capa recibe los toques: no pasan a la agenda", not p.evaluate(TOCA) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).pointerEvents") == "auto")
     p.wait_for_timeout(1500)
     b.ok("A los 2 segundos ya se quitó sola y la app queda como siempre", not p.evaluate(CAP) and not p.evaluate(ENT) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).display") == "none" and p.evaluate(TOCA) and p.evaluate("()=>!!B&&B.name") == "Taller Prueba" and not p.errs, p.errs[:2])
     p.reload(); p.wait_for_timeout(500)
@@ -146,6 +146,51 @@ with Banco() as b:
     antes = p.evaluate(CAP); p.mouse.click(195, 300); p.wait_for_timeout(450)
     b.ok("Un toque la quita de una vez", antes and not p.evaluate(CAP) and not p.errs, [antes, p.errs[:2]])
     p.context.close()
+    # dictamen 16c152d, 1: el toque para saltársela no aprieta lo que está debajo (confirmaba una cita sin verla)
+    import datetime, json as _j
+    hoy = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-6))).date().isoformat()
+    d2 = _j.loads(_j.dumps(datos)); bid = [k for k in d2 if k.startswith("biz/") and k.count("/") == 1][0]
+    for i, h in (("A", "21:00"), ("B", "22:00")):
+        d2[bid + "/jobs/" + i] = {"id": i, "cli": "Cliente " + i, "tel": "88880001", "items": ["Lavado"], "lines": [{"n": "Lavado", "p": 8000}], "date": hoy, "time": h, "dur": 60, "sub": 8000, "disc": 0, "fee": 0, "total": 8000, "st": "Por confirmar", "web": True, "at": 1, "src": "web"}
+    ESPIA = "window.__AB=[];window.open=function(u){__AB.push('open')};addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#main a,#main button,#fab,nav.tabs button');if(a){__AB.push((a.textContent||a.id).trim().slice(0,24));if(a.href)e.preventDefault()}},true);(function(){var s=document.createElement('style');s.textContent='#onb,.nban{display:none!important}';document.documentElement.appendChild(s)})();"
+    p = b.abrir("/app/", d2, dueno, ancho=390, alto=1500, espera=2500, antes=ESPIA)
+    PUNTOS = p.evaluate("()=>[].slice.call(document.querySelectorAll('#main button,#main a,#fab,nav.tabs button')).filter(function(e){var r=e.getBoundingClientRect();if(!r.width||r.top<0||r.bottom>innerHeight)return false;var t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return t&&e.contains(t)}).map(function(e){var r=e.getBoundingClientRect();return [(e.textContent||e.id).trim().slice(0,24),Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]})")
+    p.context.close()
+    b.ok("Hay botones de verdad debajo para probar el toque (confirmar, rechazar, nueva cita…)", len(PUNTOS) >= 6 and any("Confirmar" in x[0] for x in PUNTOS), [x[0] for x in PUNTOS])
+    mal = []
+    for nom, x, y in PUNTOS[:14]:
+        p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=500, antes=ESPIA)
+        tapado = p.evaluate(CAP); w0 = p.evaluate("()=>__WRITES.length"); p.mouse.click(x, y); p.wait_for_timeout(700)
+        r = [p.evaluate("()=>__AB"), p.evaluate("(n)=>__WRITES.length-n", w0), p.evaluate("()=>!!document.querySelector('.sheet.on')"), p.evaluate(CAP)]
+        if not tapado or r[0] or r[1] or r[2] or r[3] or p.errs:
+            mal.append((nom, tapado, r, p.errs[:1]))
+        p.context.close()
+    b.ok("El toque que quita la entrada corta no aprieta nada de lo que tapa (%d botones)" % len(PUNTOS[:14]), not mal, mal[:3])
+    p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=500, antes=ESPIA)
+    x = [q for q in PUNTOS if "Confirmar" in q[0]][0]; p.mouse.click(x[1], x[2]); p.wait_for_timeout(700); p.mouse.click(x[1], x[2]); p.wait_for_timeout(600)
+    b.ok("Ya sin la capa, el segundo toque sí llega al botón", any("Confirmar" in t for t in p.evaluate("()=>__AB")), p.evaluate("()=>__AB"))
+    p.context.close()
+    # dictamen 16c152d, 2: con la sesión y la mensualidad llegando tarde (como en un teléfono) también sale
+    import comun.base as CB
+    v = "SUBS.push(s);setTimeout(s.fire,0);"; viejo = CB.FALSO
+    b.ok("El Firebase de mentira se deja atrasar (si no, esta parte no prueba nada)", v in CB.FALSO)
+    CB.FALSO = CB.FALSO.replace(v, "SUBS.push(s);setTimeout(s.fire,/^subs\\//.test(p)?(window.__SUBMS||0):0);", 1)
+    VIO = "window.__VIO=0;new MutationObserver(function(){if(document.documentElement.classList.contains('entCap'))window.__VIO=1}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});"
+    for fb, sm in ((0, 0), (30, 0), (300, 0), (300, 150), (800, 300), (1200, 0)):
+        p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=fb + sm + 2600, sin_sw=True, antes=VIO + "window.__AUTH_DELAY=%d;window.__SUBMS=%d;" % (fb, sm))
+        b.ok("Sesión a los %d ms y mensualidad %d ms después: sale la entrada corta, se quita sola y queda la agenda" % (fb, sm),
+             p.evaluate("()=>window.__VIO") == 1 and not p.evaluate(CAP) and not p.evaluate(ENT) and p.evaluate("()=>document.getElementById('main').classList.contains('on')") and p.evaluate(TOCA) and not p.errs, [p.evaluate("()=>window.__VIO"), p.evaluate("()=>document.documentElement.className"), p.errs[:2]])
+        p.context.close()
+    # cuenta pausada de verdad: no hay agenda; la entrada se quita y se ve la pantalla de pago, sin capa encima
+    d3 = _j.loads(_j.dumps(datos))
+    for k in list(d3):
+        if k.startswith("subs/"):
+            d3[k] = {"status": "expired", "until": {"__ts": 1}}
+    p = b.abrir("/app/?entrada=1", d3, dueno, ancho=390, alto=844, espera=3200, sin_sw=True, antes=VIO + "window.__AUTH_DELAY=300;window.__SUBMS=150;")
+    en_pago = p.evaluate("()=>{var s=document.querySelector('.screen.on');return s?s.id:''}")
+    b.ok("Si la cuenta de verdad está pausada, la entrada se quita y queda su pantalla, sin capa", (en_pago == "main" or (not p.evaluate(ENT) and not p.evaluate(CAP) and p.evaluate("()=>getComputedStyle(document.getElementById('entF')).display") == "none")) and not p.errs, [en_pago, p.evaluate("()=>document.documentElement.className"), p.errs[:2]])
+    p.context.close()
+    CB.FALSO = viejo
     p = b.abrir("/app/?entrada=1", datos, dueno, ancho=390, alto=844, espera=500, reducir=True)
     b.ok("Con «reducir movimiento» no sale", not p.evaluate(CAP) and p.evaluate("()=>document.getElementById('main').classList.contains('on')") and not p.errs, p.errs[:2])
     p.context.close()
