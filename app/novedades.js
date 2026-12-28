@@ -9,7 +9,6 @@ var CITALY_NEWS={
   {d:"2026-11-26",ic:"🕐",t:"Horas exactas para reservar",x:"En Reglas de reserva elegí «Solo a las horas que yo elija» y tus clientes solo ven esas horas (por ejemplo 8:00, 10:30, 1:30 y 3:30)."},
   {d:"2026-11-25",ic:"📤",t:"Subí tus contactos",x:"En Clientes podés subir el archivo de contactos (.vcf) de tu celular y agregar varios clientes de un solo golpe."},
   {d:"2026-11-25",ic:"🔁",t:"Mis clientes y clientes fijos",x:"Agregá tus clientes vos mismo, con placa, carro y dónde viven, y marcá cada cuánto vienen (cada semana, 15 o 22 días, cada mes o cada año). También te preguntamos al terminar cada cita. En la agenda te avisamos cuando les toca volver."},
-  {d:"2026-11-24",ic:"🎨",t:"Mi apariencia",x:"Más de 18 temas exclusivos, fondos con escenas, tu propia foto y fondos animados. Lo encontrás en Ajustes → Mi apariencia."},
   {d:"2026-11-24",ic:"🎬",t:"Videos en tu página web",x:"Pegá links de TikTok, Instagram, Facebook o YouTube y se ven junto a tus fotos en «Nuestro trabajo». Según tu plan: 6, 12 o 24 videos."},
   {d:"2026-11-24",ic:"✨",t:"Diseño Pro para tu página",x:"Una página más profesional, con textos ya listos para tu tipo de negocio. Lo elegís en Ajustes → Estilo de tu página."},
   {d:"2026-11-24",ic:"🎨",t:"Colores de tu marca",x:"Subí tu logo y Citaly te propone 3 paletas con sus colores para tu página."},
@@ -92,7 +91,6 @@ var CITALY_NEWS={
   {ic:"🤖",t:"Tu WhatsApp contesta solo",x:"Un asistente con IA les responde precios y horarios a tus clientes y les deja la cita agendada mientras vos trabajás. Como extra aparte.",s:"Más adelante"},
   {ic:"🪄",t:"Tu página hecha con IA",x:"Contale a Citaly de tu negocio y te arma una propuesta de textos, colores y secciones para tu página.",s:"Más adelante"},
   {ic:"🎥",t:"Videos directo desde tu celular",x:"Subí tus trabajos en video sin pegar links, y se ven en tu página junto a tus fotos.",s:"Más adelante"},
-  {ic:"🎨",t:"Más temas premium",x:"Nuevos acabados para tu app, con más colores y fondos para que trabajar en Citaly se sienta tuyo.",s:"Más adelante"},
   {ic:"🏪",t:"Citaly en Play Store",x:"Descargala desde la tienda de Android, como cualquier app.",s:"Más adelante"}
  ]
 };

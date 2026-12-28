@@ -18,8 +18,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, html_mal
 
 HOY = datetime.date.today().isoformat()
-TEMA = os.environ.get("TEMA")
-TEMAS = [TEMA] if TEMA else ["claro", "oscuro", "foto", "laca", "perla"]  # foto = claro con fondo de foto y vidrio
+TEMAS = ["claro", "oscuro", "color"]  # color = claro con un color elegido por el dueño
 ANCHOS = (360, 384, 390, 393, 412, 430)  # iPhone y Android comunes (el video de Esteban: Android)
 
 
@@ -57,12 +56,8 @@ def datos(domicilio=True, quien=True):
 
 
 def tema_js(t):
-    if TEMA:
-        return ""
-    if t == "foto":
-        return "try{localStorage.setItem('citaly_mode','light');localStorage.setItem('citaly_ap',JSON.stringify({bg:'playa',glass:1}))}catch(e){};"
-    if t in ("laca", "perla"):
-        return "try{localStorage.setItem('citaly_ap',JSON.stringify({pack:%s}))}catch(e){};" % json.dumps(t)
+    if t == "color":
+        return "try{localStorage.setItem('citaly_mode','light');localStorage.setItem('citaly_ap',JSON.stringify({acc:'#d4a017'}))}catch(e){};"
     return "try{localStorage.setItem('citaly_mode',%s)}catch(e){};" % json.dumps("dark" if t == "oscuro" else "light")
 
 
@@ -139,7 +134,7 @@ with Banco() as b:
             p.context.close()
 
     # Sin domicilio ni «Elegir con quién»: menos botones, la cuadrícula sigue pareja
-    for t in TEMAS[:1] + (["laca"] if not TEMA else []):
+    for t in TEMAS[:1]:
         d, u = datos(domicilio=False, quien=False)
         p = abrir_app(b, d, u, "arranque", ancho=360, antes=tema_js(t))
         p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}"); p.wait_for_timeout(300)

@@ -16,7 +16,7 @@ GRUPOS = {
 }
 SEL = lambda k: "#" + k if k.endswith("Row") else '#v-ajustes .set[data-s="%s"]' % k
 # Hoja que abre cada fila y una palabra que tiene que salir en ella.
-HOJA = {"neg": "WhatsApp", "svc": "Servicios", "res": "Reglas", "ntf": "Avisos", "waa": "Recordatorios automáticos", "mode": "Mi apariencia", "plan": "plan", "help": "Ayuda"}
+HOJA = {"neg": "WhatsApp", "svc": "Servicios", "res": "Reglas", "ntf": "Avisos", "waa": "Recordatorios automáticos", "mode": "Apariencia", "plan": "plan", "help": "Ayuda"}
 
 with Banco() as b:
     datos, usuario = negocio(type="barberia")

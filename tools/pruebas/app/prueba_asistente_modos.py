@@ -204,7 +204,7 @@ with Banco() as b:
         d["biz/U1/jobs/t%d" % i] = cita("t%d" % i, "Cliente de hoy %d" % i, "8800000%d" % i, HOY, "%02d:00" % (7 + i), "Encerado", dur=60)
     d["biz/U1/jobs/m1"] = MAN_PC
     for tema, js in (("claro", "localStorage.setItem('citaly_mode','light');"), ("oscuro", "localStorage.setItem('citaly_mode','dark');"),
-                     ("laca", "localStorage.setItem('citaly_ap',JSON.stringify({pack:'laca'}));"), ("perla", "localStorage.setItem('citaly_ap',JSON.stringify({pack:'perla'}));")):
+                     ("color", "localStorage.setItem('citaly_ap',JSON.stringify({acc:'#d4a017'}));")):
         p = abrir(b, d, u, "prueba", ancho=360, alto=740, antes=js)
         p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}"); p.wait_for_timeout(300)
         g = p.evaluate("""()=>{var a=document.getElementById('iaPill').getBoundingClientRect(),f=document.getElementById('fab').getBoundingClientRect(),n=document.querySelector('nav.tabs').getBoundingClientRect(),e=document.getElementById('iaPill');

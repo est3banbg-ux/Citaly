@@ -71,8 +71,6 @@
     var fch=[].filter.call(raiz.querySelectorAll("#favBar .fch"),vis);if(fch.length>2){var ws=fch.map(function(x){return Math.round(x.getBoundingClientRect().width)});
       if(Math.max.apply(null,ws)-Math.min.apply(null,ws)>1)m(R,"atajos","los atajos no van parejos (anchos "+Math.min.apply(null,ws)+"–"+Math.max.apply(null,ws)+" px)")}
     /* Claro / Oscuro / Automático en un renglón parejo */
-    var tb=[].filter.call(raiz.querySelectorAll(".apTabs [data-tab]"),vis);if(tb.length===3){var t2=tb.map(function(x){return Math.round(x.getBoundingClientRect().top)});
-      if(Math.max.apply(null,t2)-Math.min.apply(null,t2)>1)m(R,"modo","Temas / Fondos / Extras no van en un renglón")}
     var md=[].filter.call(raiz.querySelectorAll("#mdC [data-md]"),vis);if(md.length===3){var tp=md.map(function(x){return Math.round(x.getBoundingClientRect().top)}),ww=md.map(function(x){return Math.round(x.getBoundingClientRect().width)});
       if(Math.max.apply(null,tp)-Math.min.apply(null,tp)>1||Math.max.apply(null,ww)-Math.min.apply(null,ww)>1)m(R,"modo","Automático / Claro / Oscuro no van en un renglón parejo")}
     /* avisos («Guardado ✓…») arriba en el celular, no en medio de lo que se edita */

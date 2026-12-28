@@ -19,8 +19,8 @@ Regla: **correrlas todas antes de subir cambios a main.** Si algo falla, no se p
 - El Firebase falso también anota las opciones de cada escritura en `window.__WOPTS` (merge, mergeFields), puede tardar en avisar la sesión (`window.__AUTH_DELAY`) y `Banco.abrir(..., lento={patrón: ms}, reducir=True)` hace que un archivo tarde en llegar o activa movimiento reducido.
 - Archivos `prueba_*.py` deben pasar siempre. `pendiente_*.py` = error conocido todavía sin arreglar (no los corre `correr.py`).
 
-Con `TEMA=laca` (o `perla`) delante, las pruebas de siempre corren con ese tema premium de la app ya puesto:
-`TEMA=laca python3 tools/pruebas/correr.py app`. Sirve para comprobar que el tema no rompe nada.
+La app tiene una sola apariencia (claro, oscuro o automático, y un color): ya no hay temas que probar por aparte.
+`app/prueba_apariencia.py` cuida eso y que lo guardado por los temas de antes no rompa nada.
 
 Necesita Python con Playwright y Chrome (`/usr/bin/google-chrome`, o variable `CHROME`).
 Cada error que se arregle debe dejar aquí una prueba que lo habría detectado.

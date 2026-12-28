@@ -75,7 +75,6 @@ function nivel(b,fot){var w=b.web||{},P=C.plans,nT=0,nN=0,L=[],ns=arr(b.services
   if(b.quien&&pr>1){if(pr>P.turbo.staff)N("elegir con quién");else T("elegir con quién")}else if(C.lanes(b)>1)T("varios clientes a la vez");
   if(b.mods&&b.mods.insumos&&arr(b.ins).length)N("insumos");
   var e=String(w.estilo||"");if(e==="atrevido"||e==="elegante")N("estilo "+e);else if(e==="fresco")T("estilo fresco");
-  var pk=b.uiAp&&b.uiAp.pack;if(pk==="laca"||pk==="perla")T("tema premium");
   if(fot>8)N(fot+" fotos");else if(fot>3)T(fot+" fotos");
   var v=arr(w.videos).length;if(v>12)N(v+" videos");else if(v>6)T(v+" videos");
   var rv=arr(w.reviews).length;if(rv>8)N(rv+" reseñas");else if(rv>3)T(rv+" reseñas");

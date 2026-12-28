@@ -27,6 +27,8 @@ HEADER = "/* Generado automáticamente por tools/gen_novedades.py. No editar a m
 LINE_RE = re.compile(r"^\s*[-*>]?\s*Novedad\s*:\s*(.+?)\s*$", re.IGNORECASE)
 FIX_RE = re.compile(r"^Arreglo\s*:\s*(.+?)\s*$", re.IGNORECASE)
 MAX_FIXES = 60
+# Novedades de cosas que ya no existen: no se vuelven a publicar (27 dic 2026: se retiraron los temas de la app, Laca y Perla).
+RETIRADAS = {"temas premium laca y perla"}
 FIX_DESDE = "2026-12-08"  # antes de esta fecha «Arreglo:» se usaba para notas internas: no se publican
 FS, RS = "\x1f", "\x00"  # separador de campos / de commits (git log -z)
 
@@ -93,6 +95,8 @@ def collect(repo, ref):
                 continue
             ic, t, x = parsed
             found = True
+            if t.casefold() in RETIRADAS:
+                continue
             key = (t.casefold(), d)
             if key in seen:
                 continue

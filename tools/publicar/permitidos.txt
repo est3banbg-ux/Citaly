@@ -30,13 +30,8 @@ app/manifest.json
 app/novedades-auto.js
 app/novedades.js
 app/numeros.js
-app/premium.css
-app/premium.js
 app/recibo.js
 app/sw.js
-app/tema/laca.webp
-app/tema/perla.webp
-app/temas.js
 app/version.js
 app/version.json
 apple-touch-icon.png

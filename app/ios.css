@@ -1,11 +1,8 @@
 /* Citaly · estilo iPhone (estilo oficial de la app del dueño, desde dic 2026).
-   Formas, espacios, movimiento y LETRA son fijos; los temas (Mi apariencia, temas.js) y los premium
-   (Laca y Perla, premium.css) solo cambian COLORES y FONDOS.
-   Va DESPUÉS de premium.css. Reglas de juego:
+   Formas, espacios, movimiento y LETRA son fijos. La apariencia es una sola: claro, oscuro o automático, y un color (--acc).
+   Reglas de juego:
    - Colores: solo variables (--bg --card --ink --mute --line --acc --acc2 --accink --soft --ok --warn --bad --sh) o color-mix() de ellas.
-   - Forma (radio, alto, relleno, letra): con ":root" delante para ganarle a ".tm-prem X" de premium.css.
-   - Color/fondo: selector simple, así premium.css (más específico) conserva sus fichas.
-   - Rediseños que cambian dónde va el color (semana, barra de abajo) van con html:not(.tm-prem) para no pisar Laca/Perla.
+   - Los selectores con ":root" o "html:root" delante vienen de cuando había temas: se dejaron para no mover el orden en que gana cada regla.
    Este archivo no toca ids, textos ni orden: es solo piel. */
 
 :root{--ios-f:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;--ios-e:cubic-bezier(.23,1,.32,1);--ios-s:cubic-bezier(.32,.72,0,1);
@@ -47,7 +44,7 @@ html body{font-size:17px;line-height:1.35;-webkit-font-smoothing:antialiased;-mo
 .card,.stat,.jc,.ibar{border:0;box-shadow:none}
 :root .card{padding:16px;margin-bottom:14px}
 :root .card[style*="padding:4px 14px"]{padding:0 0 0 16px!important}
-html.glass .card{border:0}
+
 
 /* filas agrupadas (lista "inset") con separador corrido desde la izquierda */
 :root .set{position:relative;min-height:56px;padding:10px 16px 10px 0;gap:12px;border:0;color:var(--mute);font-size:20px;line-height:1;border-radius:0;background:none}
@@ -163,7 +160,7 @@ html.glass .card{border:0}
 :root #hero .hrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
 :root #hero .hrow a{justify-content:center;text-align:center;line-height:1.2;padding:6px 10px;gap:6px;min-width:0;overflow-wrap:break-word}
 :root #hero .hrow a:last-child:nth-child(odd){grid-column:1/-1}
-.tm-prem #hero .hrow a,.tm-prem #hero .hnote{background:var(--ios-fill);border-color:transparent;color:var(--ink)}
+
 :root .hfree{padding:20px}
 :root .hpill{font-size:13px;font-weight:600}
 :root .hbadge{border-radius:14px}
@@ -184,16 +181,16 @@ html.glass .card{border:0}
 /* semana: tarjeta con días en círculo */
 :root .nav2{margin-bottom:10px}
 :root .nav2 b{font-size:15px;font-weight:600}
-html:not(.tm-prem) .week{background:var(--card);border-radius:24px;padding:10px 6px;gap:0;margin-bottom:14px}
-html:not(.tm-prem) .week button{border:0;background:none;border-radius:16px;padding:4px 0 10px;font-size:12px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px}
-html:not(.tm-prem) .week button b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;margin:0;font-size:17px;font-weight:600;color:var(--ink)}
-html:not(.tm-prem) .week button.today b{color:var(--acc)}
-html:not(.tm-prem) .week button[aria-pressed=true]{background:none;color:var(--mute)}
-html:not(.tm-prem) .week button[aria-pressed=true] b{background:var(--acc);color:var(--accink)}
-html:not(.tm-prem) .week button i{bottom:3px}
-html:not(.tm-prem) .week button em{top:-2px;right:2px}
-html.glass:not(.tm-prem) .week{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
-:root .tm-prem .week{border-radius:24px}
+html:root .week{background:var(--card);border-radius:24px;padding:10px 6px;gap:0;margin-bottom:14px}
+html:root .week button{border:0;background:none;border-radius:16px;padding:4px 0 10px;font-size:12px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px}
+html:root .week button b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;margin:0;font-size:17px;font-weight:600;color:var(--ink)}
+html:root .week button.today b{color:var(--acc)}
+html:root .week button[aria-pressed=true]{background:none;color:var(--mute)}
+html:root .week button[aria-pressed=true] b{background:var(--acc);color:var(--accink)}
+html:root .week button i{bottom:3px}
+html:root .week button em{top:-2px;right:2px}
+
+
 :root .mtg{min-height:52px}
 :root .mgrid button{border-radius:12px;min-height:46px;border:0;background:var(--ios-fill)}
 .mgrid button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
@@ -231,8 +228,8 @@ html.glass:not(.tm-prem) .week{background:color-mix(in srgb,var(--card) 80%,tran
   :root .jc .ja:has(>.wa)>[data-dl]:nth-child(even),:root .jc .ja:not(:has(>.wa))>[data-dl]:nth-child(odd){grid-column:1/-1}
 }
 /* por confirmar: se marca con un aro (ya no hay borde) */
-html:not(.tm-prem) .jc.st-Por\ confirmar{box-shadow:inset 0 0 0 2px var(--bad)}
-html:not(.tm-prem) .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2px var(--acc2)}
+html:root .jc.st-Por\ confirmar{box-shadow:inset 0 0 0 2px var(--bad)}
+html:root .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2px var(--acc2)}
 :root .empty{padding:32px 12px;font-size:15px}
 :root .sres small.d{font-size:13px}
 :root .cpk button{border:0;background:var(--ios-fill);border-radius:14px;min-height:52px;font-size:15px}
@@ -385,8 +382,8 @@ html:not(.tm-prem) .job.st-Por\ confirmar:not(.jc .job){box-shadow:inset 0 0 0 2
   :root .nban{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
   :root .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   /* premium: la cápsula toma el color de su tema */
-  :root .tm-prem nav.tabs{border-color:var(--p-edge)}
-  :root .tm-prem .fab{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  
+  
 }
 /* compu: barra lateral de siempre, con la letra y las formas nuevas */
 @media (min-width:1024px){
@@ -433,7 +430,7 @@ html:root h2{font-size:22px;font-weight:700;letter-spacing:-.3px}
 html:root .card h2{font-size:20px}
 html:root .sheet h2{font-size:22px}
 :root .sq input{padding-left:42px!important}
-html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
+html:root .week button em{top:18px;right:calc(50% - 27px)}
 /* filas con botón de quitar: la columna mide lo mismo que el botón redondo de 44 */
 :root .zrow{grid-template-columns:minmax(0,1fr) 100px 44px}
 :root .zt{grid-template-columns:minmax(0,1fr) 44px}
@@ -486,8 +483,8 @@ html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
   :root .ajPg.on{transform:none;pointer-events:auto;box-shadow:-24px 0 48px -24px color-mix(in srgb,#000 35%,transparent);transition:transform .5s var(--ios-s),box-shadow .5s ease-out}
   :root .ajPg>*{max-width:528px;margin-left:auto;margin-right:auto}
   :root .ajPg>.ajNav{margin-left:auto}
-  html.hasbg .ajPg{background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.2);backdrop-filter:blur(24px) saturate(1.2)}
-  html.tm-prem .ajPg{background:var(--bg)}
+  
+  
   /* la portada de Ajustes se corre un poco y se apaga mientras entra el grupo */
   #main .top,#main #trial,#v-ajustes>:not(.ajPg){transition:transform .38s var(--ios-s),opacity .38s ease-out}
   #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transform:translateX(-30%);opacity:.55;transition:transform .5s var(--ios-s),opacity .5s ease-out}
@@ -520,7 +517,7 @@ html:not(.tm-prem) .week button em{top:18px;right:calc(50% - 27px)}
      debajo de la barra y un «₡» asomaba entre la barra y el «+»). Un velo del color del fondo cubre la franja de abajo. */
   #main::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(112px + env(safe-area-inset-bottom,0px));z-index:29;pointer-events:none;
     background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 0%,transparent),color-mix(in srgb,var(--bg) 88%,transparent) 42%,var(--bg) 78%)}
-  html:not(.tm-prem) nav.tabs{background:color-mix(in srgb,var(--card) 88%,transparent)}
+  html:root nav.tabs{background:color-mix(in srgb,var(--card) 88%,transparent)}
   /* Ajustes: al volver a la pestaña con un grupo abierto, la animación de entrada de la vista (Laca/Perla) movía la vista y la
      página del grupo (fixed) quedaba metida en ella: debajo del encabezado corrido y con la portada asomando a la izquierda.
      Con un grupo abierto la vista no se anima, así la página del grupo siempre tapa toda la pantalla. */
@@ -712,7 +709,7 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 :root #nCmp .stat{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:6px}
 :root #nCmp .stat span{flex:0 0 100%;font-size:13px;font-weight:500;line-height:1.25}#nCmp .stat span,#nCmp .stat.big span{color:var(--mute)}
 :root #nCmp .stat b,:root #nCmp .stat.big b{font-size:20px;font-weight:700;letter-spacing:-.4px;line-height:1.15;margin:0;overflow-wrap:anywhere}
-html:not(.tm-prem) #nCmp .stat.big b{color:var(--acc)}
+html:root #nCmp .stat.big b{color:var(--acc)}
 :root #nCmp .stat em{font-size:12.5px;font-weight:600;margin-top:1px}
 #nCmp .stat em.up,#nCmp .stat.big em.up{color:var(--ok)}#nCmp .stat em.down,#nCmp .stat.big em.down{color:var(--bad)}#nCmp .stat em.eq{color:var(--mute)}
 :root #nCmp .stat.mini{padding:7px 12px 8px;border-radius:12px;gap:0}
@@ -743,8 +740,8 @@ html:not(.tm-prem) #nCmp .stat.big b{color:var(--acc)}
 :root .nmi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;column-gap:6px;row-gap:1px;min-width:0;padding:11px 13px 12px;border:0;border-radius:20px;text-align:left;font:inherit;cursor:pointer;
   transition:transform .16s var(--ios-e);-webkit-tap-highlight-color:transparent}
 .nmi{background:var(--card);color:var(--ink)}
-.tm-prem .nmi{background:var(--p-solid);border:1px solid var(--p-edge);box-shadow:var(--sh)}
-html.glass .nmi{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+
+
 :root .nmi:active{transform:scale(.97)}
 :root .nmt{grid-row:1;grid-column:1;font-size:13px;font-weight:600}.nmt{color:var(--mute)}
 :root .nmv{grid-row:1;grid-column:2;font-size:13px;font-weight:600;white-space:nowrap}.nmv{color:var(--acc)}
@@ -876,21 +873,21 @@ html.glass .nmi{background:color-mix(in srgb,var(--card) 80%,transparent);-webki
   #main .top,#main #trial,#v-ajustes>:not(.ajPg){transition-duration:.26s}
   #main.ajOn:has(#v-ajustes:not([hidden])) .top,#main.ajOn:has(#v-ajustes:not([hidden])) #trial,#main.ajOn #v-ajustes>:not(.ajPg){transition-duration:.32s}
   /* fondo de foto propia: el vidrio de la página del grupo cubre toda la pantalla; con 12 px casi no se nota la diferencia y cuesta menos */
-  html.hasbg .ajPg{-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2)}
+  
 }
 /* avisos («Guardado ✓»): arriba en el celular, abajo en la compu */
 :root .toast{transition-duration:.3s,.25s}
 /* botones redondos de arriba en Laca y Perla (sobre la foto): vidrio de 12 px */
-html.tm-prem .ib{-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4)}
+
 /* lo que ya estaba en pantalla no vuelve a aparecer con fundido en cada dibujo: solo la primera vez
    (index.html pone "ya" en <html> poco después de mostrar la agenda) */
 html.ya .jc.fade,html.ya .hero.fade,html.ya .onb.fade,html.ya .empty.fade{animation:none}
 /* Laca y Perla: cambio de pestaña y entrada en cascada más cortos (máximo .12 s de retraso) */
-html.tm-prem .view{animation-duration:.12s}
-html.tm-prem.p-in #main .top,html.tm-prem.p-in #main .view>*,html.tm-prem.p-in .agA>*,html.tm-prem.p-in .agB>*,html.tm-prem.p-in .agC>*{animation-duration:.36s}
-html.tm-prem.p-in #main .view>:nth-child(2),html.tm-prem.p-in .agA>:nth-child(2),html.tm-prem.p-in .agB>:nth-child(2){animation-delay:.03s}
-html.tm-prem.p-in #main .view>:nth-child(3),html.tm-prem.p-in .agA>:nth-child(3),html.tm-prem.p-in .agB>:nth-child(3){animation-delay:.06s}
-html.tm-prem.p-in #main .view>:nth-child(n+4),html.tm-prem.p-in .agB>:nth-child(n+4){animation-delay:.09s}
-html.tm-prem.p-in .agB>*{animation-delay:.06s}html.tm-prem.p-in .agB>:nth-child(n+3){animation-delay:.09s}html.tm-prem.p-in .agC>*{animation-delay:.12s}
-html.tm-prem.p-in nav.tabs,html.tm-prem.p-in .fab{animation-duration:.36s;animation-delay:.1s}
-html.tm-prem.p-in #hero .hero::after{animation-duration:.8s;animation-delay:.12s}
+
+
+
+
+
+
+
+

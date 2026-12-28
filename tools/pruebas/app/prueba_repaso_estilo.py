@@ -26,7 +26,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, html_mal
 
 HOY = datetime.date.today()
-TEMA = os.environ.get("TEMA")
 CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf px rev faq plan nov welcome quien unit".split()
 EXTRAS = [("equipo", "()=>document.getElementById('teamRow').click()"), ("insumos", "()=>document.getElementById('insRow').click()"),
           ("cierre de caja", "()=>cierreSheet(ymd(new Date()))"), ("nuevo cliente", "()=>cliForm(null)"), ("varios clientes", "()=>cliBulk()"),
@@ -73,11 +72,9 @@ def vacio():
 
 
 def tema_js(t):
-    if TEMA:
-        return ""
-    o = {"claro": ("light", None), "oscuro": ("dark", None), "laca": (None, {"pack": "laca"}), "perla": (None, {"pack": "perla"}),
-         "foto": ("light", {"bg": "playa", "glass": 1}), "vidrio": (None, {"pack": "pacifico", "glass": 1}), "muy claro": (None, {"pack": "marmol"}),
-         "muy oscuro": (None, {"pack": "carbono"}), "neón": (None, {"pack": "neon"})}[t]
+    # "viejo …": lo que un negocio traía guardado de los temas retirados (27 dic 2026). La app lo ignora y se ve con el diseño base.
+    o = {"claro": ("light", None), "oscuro": ("dark", None), "color": ("light", {"acc": "#12a05c"}), "color oscuro": ("dark", {"acc": "#d4a017"}),
+         "viejo laca": (None, {"pack": "laca"}), "viejo foto": ("light", {"bg": "playa", "glass": 1}), "viejo neón": (None, {"pack": "neon", "anim": "estrellas"})}[t]
     s = ""
     if o[0]:
         s += "localStorage.setItem('citaly_mode',%s);" % json.dumps(o[0])
@@ -87,14 +84,11 @@ def tema_js(t):
 
 
 # (nombre, datos, plan, tema, ancho, hojas: "todas" | "algunas" | "")
-if TEMA:
-    ESCENAS = [("mucho", mucho, "nitro", TEMA, 390, "todas"), ("vacío", vacio, "prueba", TEMA, 360, "algunas")]
-else:
-    ESCENAS = [("mucho", mucho, "nitro", "claro", 360, "todas"), ("mucho", mucho, "nitro", "perla", 390, "todas"),
-               ("mucho", mucho, "turbo", "laca", 412, "algunas"), ("mucho", mucho, "nitro", "foto", 430, "algunas"),
-               ("mucho", mucho, "nitro", "oscuro", 1280, "algunas"), ("vacío", vacio, "prueba", "oscuro", 360, "algunas"),
-               ("vacío", vacio, "arranque", "muy claro", 390, "algunas"), ("mucho", mucho, "arranque", "vidrio", 360, ""),
-               ("mucho", mucho, "nitro", "muy oscuro", 390, ""), ("mucho", mucho, "nitro", "neón", 360, "")]
+ESCENAS = [("mucho", mucho, "nitro", "claro", 360, "todas"), ("mucho", mucho, "nitro", "oscuro", 390, "todas"),
+           ("mucho", mucho, "turbo", "color oscuro", 412, "algunas"), ("mucho", mucho, "nitro", "color", 430, "algunas"),
+           ("mucho", mucho, "nitro", "oscuro", 1280, "algunas"), ("vacío", vacio, "prueba", "oscuro", 360, "algunas"),
+           ("vacío", vacio, "arranque", "claro", 390, "algunas"), ("mucho", mucho, "arranque", "viejo foto", 360, ""),
+           ("mucho", mucho, "nitro", "viejo laca", 390, ""), ("mucho", mucho, "nitro", "viejo neón", 360, "")]
 if os.environ.get("REPASO_SOLO"):  # para depurar: REPASO_SOLO=0,3 corre solo esas escenas
     ESCENAS = [ESCENAS[int(i)] for i in os.environ["REPASO_SOLO"].split(",")]
 ALGUNAS = ["neg", "svc", "veh", "hor", "dom", "quien", "mode", "nov", "ia", "web", "nueva cita", "editar cita", "cobrar", "cliente", "atajos", "insumos"]

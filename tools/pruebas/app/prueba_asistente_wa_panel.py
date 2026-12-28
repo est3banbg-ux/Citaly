@@ -134,8 +134,8 @@ with WorkerMentira() as w, Banco() as b:
     w.nuevo(b, **con()); w.falla("estado", error="servidor"); p = abrir(b, w); p.evaluate("()=>openSet('awa')"); ok = esperar(p, "()=>!!document.getElementById('awOtra')", 4000)
     b.ok("Si el Worker no responde bien: lo dice, con botón de repetir", ok and "no respondió bien" in p.inner_text("#awErr")); p.context.close()
 
-    # cabe en el celular, con los tres temas
-    for tema in ("", "laca", "perla"):
+    # cabe en el celular: como viene y con lo que un negocio traía guardado de los temas retirados (se ignora)
+    for tema in ("", "laca"):
         w.nuevo(b, **con(pend=[dict(PEND[0], nombre="N" * 60, pregunta="P" * 300)] + PEND[1:]))
         p = abrir(b, w, ancho=360, antes="localStorage.setItem('citaly_ap',JSON.stringify({pack:'%s'}));" % tema if tema else ""); panel(p); esperar(p, "()=>document.querySelectorAll('#awa .awC').length===2")
         p.evaluate("()=>document.querySelectorAll('#awa details').forEach(d=>d.open=true)"); p.wait_for_timeout(200)

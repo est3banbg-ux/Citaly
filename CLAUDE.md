@@ -276,3 +276,7 @@ Pendientes del admin (cambian datos, decidir aparte): `pubOf` del admin copia `w
 - Mensajes para clientes: listos para copiar a WhatsApp, tono tico y amable.
 - Pasos manuales solo cuando no hay otra forma, abiertos y listos para copiar y pegar (con el enlace exacto de dónde pegarlos).
 - Al terminar: qué se hizo, cómo se probó, qué quedó pendiente y el mensaje para el cliente si aplica.
+
+## Apariencia de la app (27 dic 2026) — manda sobre lo que este archivo diga arriba de temas
+
+Se retiraron los temas de la app: `temas.js`, `premium.js`, `premium.css`, `tema/*.webp`, los fondos, los animados, el vidrio y **Laca y Perla** (ya no son beneficio de Turbo ni de Nitro; decisión de Esteban). La app tiene una sola apariencia: claro, oscuro o automático, y un color (`app/apariencia.js`, `biz.uiAp={acc}`). Lo que un negocio traía guardado de antes se ignora al abrir y no se reescribe. No agregar temas nuevos. La página de reservas y la web del negocio conservan sus estilos propios: eso no cambió. Prueba: `tools/pruebas/app/prueba_apariencia.py`.
