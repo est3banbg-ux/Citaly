@@ -829,12 +829,23 @@ function signup(){show("signup");var inn=!!U;
   $("suT").innerHTML=grupos.map(function(g){var bs=g[1].filter(function(k){return C.types[k]}).map(function(k){var t=C.types[k];return '<button type="button" class="chip" data-k="'+k+'" aria-pressed="'+(SU.type===k)+'">'+(t.ico?C.ico(t.ico):(t.ic||""))+" "+esc(t.n)+'</button>'}).join("");return bs?'<span class="suGr">'+g[0]+'</span>'+bs:""}).join("");suEj();
   if(!$("suC").options.length){var tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}
     var guess=/Costa_Rica/.test(tz)?"CR":/Panama/.test(tz)?"PA":/Mexico|Monterrey|Cancun|Tijuana|Merida|Chihuahua/.test(tz)?"MX":/Bogota/.test(tz)?"CO":/Lima/.test(tz)?"PE":/Santiago/.test(tz)?"CL":/Guayaquil/.test(tz)?"EC":/Santo_Domingo/.test(tz)?"DO":/Puerto_Rico/.test(tz)?"PR":/Buenos_Aires|Argentina/.test(tz)?"AR":/Guatemala/.test(tz)?"GT":/Salvador/.test(tz)?"SV":/Tegucigalpa/.test(tz)?"HN":/Managua/.test(tz)?"NI":/Madrid/.test(tz)?"ES":/Caracas/.test(tz)?"VE":/Montevideo/.test(tz)?"UY":/Asuncion/.test(tz)?"PY":/La_Paz/.test(tz)?"BO":/America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix)/.test(tz)?"US":"CR";
-    $("suC").innerHTML=C.countries.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===guess?" selected":"")+'>'+flag(c[0])+" +"+c[2]+'</option>'}).join("");suPh()}}
+    /* Windows usa una sola zona para toda Centroamérica y el navegador la puede dar como «America/Guatemala»: ahí la zona no decide el país */
+    var duda=guess==="GT"&&/Windows/i.test(navigator.userAgent);if(duda)guess="";
+    $("suC").innerHTML=(duda?'<option value="" selected disabled hidden>País</option>':"")+C.countries.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===guess?" selected":"")+'>'+flag(c[0])+" +"+c[2]+'</option>'}).join("");suPh();if(duda)suDonde()}}
+/* País de quien se registra, preguntado a la misma página (Cloudflare contesta un renglón «loc=CR»). No se guarda nada.
+   Solo llena el país si sigue vacío: nunca cambia el que la persona escogió ni el que salió de su «+código». */
+var SU_LOC=null; // null = esperando; "" = no se supo; "CR" = lo que contestó
+function suDonde(){var ab=window.AbortController?new AbortController():null,fin=function(l){if(SU_LOC!==null)return;clearTimeout(t);SU_LOC=l;suAuto();suPh()},
+    t=setTimeout(function(){fin("");if(ab)ab.abort()},2500);
+  try{fetch("/cdn-cgi/trace",{cache:"no-store",credentials:"omit",signal:ab?ab.signal:undefined}).then(function(r){return r.ok?r.text():""}).then(function(x){var m=/^loc=([A-Z]{2})\s*$/m.exec(x);fin(m?m[1]:"")}).catch(function(){fin("")})}catch(e){fin("")}}
+function suAuto(){if(!SU_LOC||$("suC").value||$("suW").value.trim().charAt(0)==="+")return;
+  if(C.countries.some(function(c){return c[0]===SU_LOC})){$("suC").value=SU_LOC;suPh()}}
 function flag(cc){return String.fromCodePoint.apply(null,cc.split("").map(function(c){return 127397+c.charCodeAt(0)}))}
 function suCountry(){var v=$("suC").value;return C.countries.filter(function(c){return c[0]===v})[0]||C.countries[0]}
-function suPh(){var c=suCountry();$("suW").placeholder=c[3]===8?"8888 8888":c[3]===9?"912 345 678":"55 1234 5678";var m=C.moneda?C.moneda(c[0]):null;if(m)$("suMon").textContent=flag(c[0])+" "+c[1]+" · tus precios en "+m.n+" ("+m.s.trim()+")"}
+function suPh(){if(!$("suC").value){$("suMon").textContent=SU_LOC===null?"Buscando tu país…":"Escogé tu país en la lista: de ahí salen el código y la moneda de tus precios.";return}
+  var c=suCountry();$("suW").placeholder=c[3]===8?"8888 8888":c[3]===9?"912 345 678":"55 1234 5678";var m=C.moneda?C.moneda(c[0]):null;if(m)$("suMon").textContent=flag(c[0])+" "+c[1]+" · tus precios en "+m.n+" ("+m.s.trim()+")"}
 $("suC").onchange=suPh;
-$("suW").addEventListener("input",function(){var p=C.paisDeTel&&C.paisDeTel(this.value);if(p&&p[0]!==$("suC").value){$("suC").value=p[0];suPh()}});
+$("suW").addEventListener("input",function(){var p=C.paisDeTel&&C.paisDeTel(this.value);if(p&&p[0]!==$("suC").value){$("suC").value=p[0];suPh()}else if(!$("suC").value)suAuto()});
 $("suT").onclick=function(e){var b=e.target.closest("button");if(!b)return;SU.type=b.dataset.k;Array.prototype.forEach.call(this.querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===b)});suEj()};
 /* Rubro que viene en el enlace desde la página de venta (/app/?nuevo=1&tipo=barberia). Solo vale si es un tipo de cfg.js.
    Se lee del enlace cada vez (igual que nuevo=1) y no se guarda: así, si la persona vuelve y elige otro rubro, no queda el anterior. */
@@ -899,6 +910,7 @@ $("suGo").onclick=function(){var e=$("suErr"),btn=this,c=suCountry(),n=$("suN").
   if(n.length<2){e.textContent="Escribí el nombre de tu negocio.";$("suN").focus();return}
   if(own.length<3){e.textContent="Escribí tu nombre y apellido.";$("suP").focus();return}
   if(!inn&&!/^\S+@\S+\.\S+$/.test(em)){e.textContent="Escribí tu correo.";$("suE").focus();return}
+  if(!$("suC").value){e.textContent="Falta tu país: escogelo en la lista, al lado del WhatsApp.";$("suC").focus();return}
   if(w.indexOf(c[2])===0&&w.length===c[2].length+c[3])w=w.slice(c[2].length);
   if(w.length!==c[3]){var c2=C.countries.filter(function(x){return x[0]!==c[0]&&x[2]!=="1"&&w.indexOf(x[2])===0&&w.length===x[2].length+x[3]})[0];if(c2){$("suC").value=c2[0];suPh();e.textContent="Ese número es de "+c2[1]+", así que cambié el país. Revisá y tocá de nuevo.";return}}
   if(w.length!==c[3]){e.textContent="El WhatsApp de "+c[1]+" tiene "+c[3]+" dígitos.";$("suW").focus();return}

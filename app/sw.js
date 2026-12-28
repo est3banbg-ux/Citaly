@@ -6,7 +6,7 @@ self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(func
 function okUrl(u){return u.origin===self.location.origin||/^https:\/\/www\.gstatic\.com\/firebasejs\//.test(u.href)}
 self.addEventListener("fetch",function(e){
   var r=e.request;if(r.method!=="GET"||r.headers.has("range"))return;
-  var u=new URL(r.url);if(!okUrl(u)||/\/(__\/|api\/)/.test(u.pathname))return;
+  var u=new URL(r.url);if(!okUrl(u)||/\/(__\/|api\/|cdn-cgi\/)/.test(u.pathname))return;
   e.respondWith(new Promise(function(res){
     var done=false,t=setTimeout(function(){fall()},5000);
     function fall(){if(done)return;caches.match(r,{ignoreSearch:false}).then(function(c){if(c&&!done){done=true;clearTimeout(t);res(c)}})}
