@@ -733,7 +733,9 @@ var ERR={"citaly/sin-agenda":"Sin conexión: no pudimos revisar la agenda. Revis
 function errEs(e){var c=e&&e.code||"";return ERR[c]!=null?ERR[c]:"Algo salió mal. Intenta otra vez."}
 
 /* ---------- FIREBASE ---------- */
-try{firebase.initializeApp(C.fb);auth=firebase.auth();db=firebase.firestore()}catch(e){document.body.innerHTML='<div class="wrap"><div class="card">No se pudo cargar Citaly. Revisa tu conexión y recarga.</div></div>'}
+/* Inicio de sesión en dominio propio, EN PRUEBA: solo con ?acceso=1. Sin eso, todo queda como siempre. */
+var ACC1=false;try{var aQ=new URLSearchParams(location.search).getAll("acceso");ACC1=aQ.length===1&&aQ[0]==="1"}catch(e){}
+try{firebase.initializeApp(ACC1?Object.assign({},C.fb,{authDomain:"auth.citalyapp.com"}):C.fb);auth=firebase.auth();db=firebase.firestore()}catch(e){document.body.innerHTML='<div class="wrap"><div class="card">No se pudo cargar Citaly. Revisa tu conexión y recarga.</div></div>'}
 if(auth)auth.getRedirectResult().catch(function(e){var m=errEs(e);if(m){show("auth");$("aErr").textContent=m}});
 var NUEVO=/[?&]nuevo=1/.test(location.search),CREATING=false;
 if(auth)auth.onAuthStateChanged(function(u){if(CREATING)return;stop();U=u;if(!u){if(NUEVO)signup();else show("auth");return}enter(u)});
@@ -854,7 +856,7 @@ $("suOut").onclick=function(){auth.signOut()};
 /* Entrar con Facebook (popup; si el navegador lo bloquea, por redirección) */
 function fbIn(errEl){var p=new firebase.auth.FacebookAuthProvider();p.addScope("email");p.setCustomParameters({display:"popup"});$(errEl).textContent="";
   auth.signInWithPopup(p).catch(function(x){if(x.code==="auth/popup-blocked"||x.code==="auth/operation-not-supported-in-this-environment")return auth.signInWithRedirect(p);$(errEl).textContent=errEs(x)})}
-$("suFb").onclick=function(){fbIn("suErr")};if((!C.fbLogin||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))&&!/[?&]fb=1/.test(location.search)){$("suFb").hidden=true;$("fIn").hidden=true}$("fIn").onclick=function(){fbIn("aErr")};
+$("suFb").onclick=function(){fbIn("suErr")};if((!C.fbLogin||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))&&!/[?&]fb=1/.test(location.search)&&!ACC1){$("suFb").hidden=true;$("fIn").hidden=true}$("fIn").onclick=function(){fbIn("aErr")};
 /* Entrar sin contraseña: Firebase manda un link al correo; al abrirlo, entra directo */
 $("aLink").onclick=function(){var e=$("aE").value.trim(),b=this;if(!/^\S+@\S+\.\S+$/.test(e)){$("aErr").textContent="Escribe tu correo arriba y vuelve a tocar aquí.";$("aE").focus();return}
   b.disabled=true;auth.sendSignInLinkToEmail(e,{url:location.origin+location.pathname+"?link=1",handleCodeInApp:true}).then(function(){try{localStorage.setItem("citaly_eml",e)}catch(x){}$("aErr").textContent="";
