@@ -13,7 +13,10 @@ with Banco() as b:
     d, u = barberia(); p = abrir_app(b, d, u, espera=1500)
     f = fila(p); b.ok("Barbería con el módulo encendido: sale la fila", not f["oculta"] and not f["candado"], f)
     b.ok("La app no baja nada de Studio hasta abrirlo", p.evaluate("()=>!window.StudioEd&&!window.CitalyStudio&&!performance.getEntriesByType('resource').some(r=>/studio\\//.test(r.name))"))
-    p.evaluate("()=>{B.mods={};render()}"); b.ok("Sin el módulo (piloto): no sale", fila(p)["oculta"])
+    # automático por rubro (28 dic): con cfg.js tal cual viene y sin que el admin encienda nada, sale en los seis rubros y en ningún otro
+    ve = p.evaluate("()=>{var t=B.type,m=B.mods,r=[];B.mods={};Object.keys(C.types).forEach(k=>{B.type=k;render();if(!document.getElementById('stuRow').hidden)r.push(k)});B.type=t;B.mods=m;render();return r.sort().join()}")
+    b.ok("De fábrica sale solo en barbería, salón, uñas, spa, tatuajes y consultorio, sin el módulo", ve == "barberia,salon,salud,spa,tatuajes,unas", ve)
+    p.evaluate("()=>{B.mods={};C.studio.abierto=false;render()}"); b.ok("Sin el módulo (piloto): no sale", fila(p)["oculta"])
     p.evaluate("()=>{openSet('stu')}"); p.wait_for_timeout(200); b.ok("…y tampoco abre por otro lado", not abierto(p) and not abierta(p))
     p.evaluate("()=>{B.mods={};C.studio.abierto=true;render()}"); b.ok("Con Studio abierto a todos no hace falta el módulo", not fila(p)["oculta"])
     p.evaluate("()=>{B.mods={studio:true};window.__t=B.type;B.type='detailing';render()}"); b.ok("En un negocio de carros no sale ni con el módulo", fila(p)["oculta"])

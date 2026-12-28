@@ -32,12 +32,12 @@ with Banco() as b:
     # quitar Studio, cambiar de cuenta y que el guardado se rechace: el diseño del primero no puede quedar en el segundo
     d, u = barberia(ST, {"s0_a": PIXEL}, mods={}); d2, _ = barberia(name="Salón Otro", slug="otro", type="salon")
     d["biz/UNUEVO"] = d2["biz/U1"]; d["pub/otro"] = dict(d2["pub/prueba"], biz="UNUEVO"); d["subs/UNUEVO"] = PLANES["prueba"]
-    p = abrir_app(b, d, u, espera=1200, sin_sw=True); p.evaluate("()=>openSet('stu')"); p.wait_for_timeout(300); p.evaluate(CUELGA); p.click("#stX"); p.wait_for_timeout(200)
+    p = abrir_app(b, d, u, espera=1200, sin_sw=True); p.evaluate("()=>{C.studio.abierto=false;render();openSet('stu')}"); p.wait_for_timeout(300); p.evaluate(CUELGA); p.click("#stX"); p.wait_for_timeout(200)
     p.evaluate(OTRA); p.wait_for_function("()=>BID==='UNUEVO'&&!!B&&B.slug==='otro'", timeout=6000); p.wait_for_timeout(300); p.evaluate("()=>{db.batch=window.__ob;window.__SUELTA.forEach(f=>f(false))}"); p.wait_for_timeout(300)
     r = p.evaluate("()=>(B.web||{}).studio||null"); p.evaluate("()=>saveBiz({web:Object.assign({},B.web,{cover:''})},true)"); p.wait_for_timeout(300)
     r2 = p.evaluate("()=>[(window.__DB['biz/UNUEVO'].web||{}).studio||null,(window.__DB['pub/otro'].web||{}).studio||null]"); b.ok("El diseño de un negocio no pasa a otro si se cambia de cuenta", [r] + r2 == [None] * 3, [r, r2]); p.context.close()
     # si sigue en la misma cuenta, sí vuelve a lo de antes
-    d, u = barberia(ST, {"s0_a": PIXEL}, mods={}); p = abrir_app(b, d, u, espera=1200, sin_sw=True); p.evaluate("()=>openSet('stu')"); p.wait_for_timeout(300); p.evaluate(CUELGA); p.click("#stX"); p.wait_for_timeout(200); p.evaluate("()=>window.__SUELTA.forEach(f=>f(false))"); p.wait_for_timeout(300)
+    d, u = barberia(ST, {"s0_a": PIXEL}, mods={}); p = abrir_app(b, d, u, espera=1200, sin_sw=True); p.evaluate("()=>{C.studio.abierto=false;render();openSet('stu')}"); p.wait_for_timeout(300); p.evaluate(CUELGA); p.click("#stX"); p.wait_for_timeout(200); p.evaluate("()=>window.__SUELTA.forEach(f=>f(false))"); p.wait_for_timeout(300)
     b.ok("En la misma cuenta, un guardado rechazado vuelve a lo de antes", p.evaluate("()=>B.web.studio.on") is True and p.is_enabled("#stX")); p.context.close()
 
     # dos pestañas: la que no tocó nada no borra el borrador de la otra, ni al cerrar ni al pasar por ella
