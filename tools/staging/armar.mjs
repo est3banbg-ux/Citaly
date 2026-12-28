@@ -165,7 +165,7 @@ function principal() {
   const cab0 = fs.existsSync(path.join(SAL, "_headers")) ? fs.readFileSync(path.join(SAL, "_headers"), "utf8") : "";
   const csp = ["default-src 'self'", "script-src 'self' 'unsafe-inline' 'unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
     "font-src 'self' data:", "connect-src 'self' http://127.0.0.1:8080 http://127.0.0.1:9099 http://127.0.0.1:8788 ws://127.0.0.1:8080",
-    "frame-src 'none'", "form-action 'self'", "worker-src 'self'", "manifest-src 'self'", "base-uri 'self'", "object-src 'none'"].join("; ");
+    "frame-src 'self'", "form-action 'self'", "worker-src 'self'", "manifest-src 'self'", "base-uri 'self'", "object-src 'none'"].join("; ");
   fs.writeFileSync(path.join(SAL, "_headers"), `/*\n  Content-Security-Policy: ${csp}\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n  X-Citaly-Entorno: staging-local\n\n` + cab0);
   fs.writeFileSync(path.join(SAL, "robots.txt"), "User-agent: *\nDisallow: /\n");
 

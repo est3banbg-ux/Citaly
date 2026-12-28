@@ -1,0 +1,23 @@
+@font-face{font-family:PortadaL;src:url(fonts/alumni-sans-inline-one-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Portada;src:url(fonts/alumni-sans-latin-900-normal.woff2) format("woff2");font-weight:900;font-display:block}
+@font-face{font-family:Rotulo;src:url(fonts/shrikhand-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Espejo;src:url(fonts/gloock-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Burbuja;src:url(fonts/bagel-fat-one-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Barniz;src:url(fonts/sansita-swashed-latin-800-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Calma;src:url(fonts/marcellus-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Tinta;src:url(fonts/pirata-one-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Placa;src:url(fonts/bricolage-grotesque-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:block}
+@font-face{font-family:Letrero;src:url(fonts/letrero-latin-400-normal.woff2) format("woff2");font-display:block}
+@font-face{font-family:Onest;src:url(fonts/onest-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* Las letras y las cajas que Studio le pide prestadas a la página (van en <slot>): esto sí toca el documento, y solo con Studio abierto */
+html.constudio,html.constudio body{overflow:hidden!important;height:100%}
+#cstudio{color:inherit}
+#cstudio>*{font-family:Onest,system-ui,sans-serif;color:var(--ink);animation:none!important}
+#cstudio>.step{display:block;animation:none!important}#cstudio>.step>*{animation:none!important}
+#cstudio #s-you>h2{display:none}#cstudio #s-you>.card{background:none;box-shadow:none;padding:0;margin:0}
+#cstudio #s-loc>h2{font:700 17px/1.3 Onest,system-ui,sans-serif;letter-spacing:0;margin:0 4px 4px}#cstudio #s-loc>p.mute{margin:0 4px 12px;font-size:14.5px}
+#cstudio label{font-weight:700;font-size:15px;color:var(--ink)}#cstudio #s-you label:first-child{margin-top:4px}
+#cstudio input,#cstudio select,#cstudio textarea{font:600 17px/1.3 Onest,system-ui,sans-serif;color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);border-radius:15px}
+#cstudio .btn{font-family:Onest,system-ui,sans-serif}#cstudio .addcar{border-color:var(--line);margin:8px 0 0}
+#cstudio #ok{text-align:left;padding:0}#cstudio #ok>.big,#cstudio #ok>h1,#cstudio #ok>#okT{display:none}#cstudio #ok .card b{font-family:Onest,system-ui,sans-serif}#cstudio #ok .foot{text-align:center}
+#cstudio .addcar{border:0;padding:0;text-align:left}#cstudio .addcar p{display:none}#cstudio .addcar .btn{width:100%;min-height:47px;border:0;border-radius:15px;background:none;box-shadow:inset 0 0 0 1.5px var(--hair);font-size:15px}#cstudio .chip{font-family:Onest,system-ui,sans-serif;min-height:44px}

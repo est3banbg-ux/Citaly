@@ -54,10 +54,11 @@ function val(v) {
 
 async function infoFotos(slug) {
   // Si la consulta falla, se detiene todo: contar 0 fotos por un fallo pasajero mandaría páginas buenas a noindex.
-  const r = await fetch(`${FIRESTORE}/${encodeURIComponent(slug)}/fotos?pageSize=20&mask.fieldPaths=i&mask.fieldPaths=ba`);
+  const r = await fetch(`${FIRESTORE}/${encodeURIComponent(slug)}/fotos?pageSize=60&mask.fieldPaths=i&mask.fieldPaths=ba`);
   if (!r.ok) throw new Error("Firestore fotos " + slug + " " + r.status);
   const j = await r.json();
-  const docs = (j.documents || []).map(d => ({ id: d.name.split("/").pop(), t: d.updateTime || "", i: +(val((d.fields || {}).i) ?? 0) || 0, ba: !!val((d.fields || {}).ba) }));
+  // Las del equipo (Citaly Studio) van sin el campo «i»: no son trabajos, así que ni cuentan ni salen en la vista previa del link.
+  const docs = (j.documents || []).filter(d => d.fields && "i" in d.fields).map(d => ({ id: d.name.split("/").pop(), t: d.updateTime || "", i: +(val((d.fields || {}).i) ?? 0) || 0, ba: !!val((d.fields || {}).ba) }));
   // Para la imagen de vista previa: la primera foto normal; si solo hay «antes y después», la primera de esas.
   docs.sort((a, b) => (a.ba - b.ba) || (a.i - b.i));
   return { n: docs.length, first: docs[0] || null };

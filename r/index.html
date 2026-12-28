@@ -23,7 +23,7 @@ for(k in s.v||{})if(/^--(acc|cta|ctaink|acct|soft|soft2|mark|hi|tint)$/.test(k)&
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261211b"></script>
+<script src="../cfg.js?v=20261226a"></script>
 <style>
 /* ===== Página de reservas =====
    Se ve igual que la página web del negocio (/w/): misma plantilla, mismos colores, mismo claro/oscuro y misma letra.
@@ -508,7 +508,15 @@ var WAQ=(function(){var v=(new URLSearchParams(location.search).get("wa")||"").t
 var slug=(new URLSearchParams(location.search).get("n")||WAQ.s||"").toLowerCase().replace(/[^a-z0-9-]/g,"");
 var P=null,BID="",S={ref:(function(){try{var r=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();return /^[a-z0-9]{6,12}$/.test(r)?r:""}catch(e){return ""}})(),pick:[],cars:[],vehManual:false,day:"",t:null,step:0,ll:"",acc:0,zone:-1,how:"",veh:-1,who:-1},BUSY={},BUSYL={},T0=Date.now(),db=null,STEPS=[];
 try{firebase.initializeApp(C.fb);db=firebase.firestore()}catch(e){}
-if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;if(C.usarMoneda)C.usarMoneda(P);$("tot").textContent=crc(0);(function(c){if(c&&c[3]!==8)$("tel").placeholder=c[3]===9?"912 345 678":"55 1234 5678"})(paisP());
+/* Vista previa del editor de Studio (app/studio/): esta misma página dentro de un marco de la app (?vista=studio). El negocio y el borrador
+   se los manda la app, solo desde este mismo sitio. Aquí no se guarda nada, no se avisa a nadie y no se carga el píxel. */
+var VISTA=false;try{VISTA=/[?&]vista=studio(&|$)/.test(location.search)&&window.parent!==window&&window.parent.location.origin===location.origin}catch(e){}
+var VDATOS=null;
+function vistaGo(){var dice=function(o){parent.postMessage({citaly:"studio",op:o},location.origin)};
+  addEventListener("message",function(e){var m=e.data;if(e.source!==parent||e.origin!==location.origin||!m||m.citaly!=="studio")return;
+    if(P){VDATOS=m;if(STU&&STU.previa)STU.previa(m);return}
+    if(!m.P)return;VDATOS=m;P=m.P;BID=P.biz;if(C.usarMoneda)C.usarMoneda(P);if(!studioOn())return dice("mal");init(true)});dice("listo")}
+if(VISTA)vistaGo();else if(!slug||!db)notFound();else db.doc("pub/"+slug).get().then(function(d){if(!d.exists){notFound();return}P=d.data();BID=P.biz;if(C.usarMoneda)C.usarMoneda(P);$("tot").textContent=crc(0);(function(c){if(c&&c[3]!==8)$("tel").placeholder=c[3]===9?"912 345 678":"55 1234 5678"})(paisP());
   return estPub(BID).then(function(ok){if(MCQ){openMine();return}init(ok&&P.open!==false)})}).catch(function(){notFound(true)});
 /* ¿El negocio está al día? est/{negocio} = {status, until}: copia pública de subs, que ya no se lee sin sesión (30 nov).
    Si est falta o dice «cerrado», se mira subs (mientras las reglas lo dejen leer: así nada se cierra mientras se pasa de uno a otro).
@@ -518,7 +526,7 @@ function estPub(bid){return db.doc("est/"+bid).get().then(function(d){return d.e
   return db.doc("subs/"+bid).get().then(function(s){return alDia(s.exists?s.data():null)},function(){return !e})})}
 function notFound(net){$("load").hidden=true;$("nf").hidden=false;if(net)$("nf").querySelector("p").textContent="No se pudo cargar. Revisa tu internet y vuelve a intentar."}
 
-function init(open){pxInit();setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=false;skin();
+function init(open){if(!VISTA)pxInit();setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=false;skin();
   document.title=P.name+" · Reserva tu cita";
   var lg=P.logo?'<img alt="" src="'+esc(C.safeImg(P.logo))+'">':C.autoLogo?'<img alt="" src="'+esc(C.autoLogo(P))+'">':esc(P.name.charAt(0).toUpperCase());$("lg").innerHTML=$("lg2").innerHTML=lg;
   var cv=C.coverOf?C.coverOf(P.type,(P.web||{}).cover,900,P.color):"";if(cv){$("cov").innerHTML='<img alt="" src="'+esc(cv)+'" onerror="this.parentNode.hidden=true">';$("cov").hidden=false}
@@ -538,8 +546,18 @@ function init(open){pxInit();setTimeout(function(){Array.prototype.forEach.call(
   unTxt();
   if((P.zones||[]).length)$("zones").innerHTML='<select id="zsel" aria-label="Zona"><option value="-1">'+(un()?"Elige tu zona…":"Elige dónde está tu vehículo…")+'</option>'+P.zones.map(function(z,i){return '<option value="'+i+'">'+esc(z.n)+" · "+(z.ask?"consultar":z.fee?"+"+crc(z.fee):"gratis")+'</option>'}).join("")+'<option value="-2">Mi zona no aparece en la lista</option></select><div class="zok" id="zok" hidden></div>';else $("zW").hidden=true;
   if(P.askHow!==false)$("how").innerHTML=HOW.map(function(h){return '<button class="chip" data-h="'+esc(h)+'" aria-pressed="false">'+esc(h)+'</button>'}).join("");else $("howW").hidden=true;
-  if(/[?&]go=1/.test(location.search))start();else reveal()}
-function start(){memFill();$("land").hidden=true;$("flow").hidden=false;$("bar").hidden=false;show(0);
+  if(studioOn())studioGo();else entra()}
+function entra(){if(/[?&]go=1/.test(location.search))start();else reveal()}
+/* Citaly Studio: otra cara para esta misma reserva (r/studio/studio.js). Solo si el negocio la encendió, su plan la trae, su tipo está en la
+   lista de cfg.js y hay al menos dos personas para escoger. Se apaga para todos con CITALY.studio.on=false. Si no baja o falla, sigue la página de siempre. */
+var STU=null;
+function studioOn(){try{var c=C.studio,s=(P.web||{}).studio;return !!(c&&c.on&&s&&s.on===true&&c.planes.indexOf(P.tier)>=0&&c.tipos.indexOf(P.type)>=0&&!vehOn()&&pros().length>=2&&(P.services||[]).length&&"attachShadow" in document.body&&"inert" in document.body&&CSS.supports("height","1cqh")&&CSS.supports("color","color-mix(in srgb,red,blue)"))}catch(e){return false}}
+function studioGo(){var ya=0,sigue=function(ok){if(ya)return;ya=1;clearTimeout(tm0);$("load").hidden=true;$("land").hidden=false;if(ok){STU=window.CitalyStudio;start()}else if(VISTA)parent.postMessage({citaly:"studio",op:"mal"},location.origin);else entra()},tm0=setTimeout(sigue,5000),x=document.createElement("script");
+  $("load").hidden=false;$("land").hidden=true;x.src="studio/studio.js?v="+C.studio.v;x.onerror=function(){sigue()};x.onload=function(){try{window.CitalyStudio.prepara().then(function(){sigue(1)},function(){sigue()})}catch(e){sigue()}};document.head.appendChild(x)}
+/* Studio falló con la reserva empezada: se sigue aquí, en el mismo paso y con lo que ya escogió. Si la cita ya se guardó, sale «¡Listo!» */
+function studioCae(enviando){STU=null;if(!$("ok").hidden)return;$("land").hidden=true;$("flow").hidden=false;show(S.step);if(enviando){$("nx").disabled=true;$("nx").textContent="Apartando tu hora…"}}
+function start(){if(!VISTA)memFill();$("land").hidden=true;if(STU&&STU.abre())return;$("flow").hidden=false;$("bar").hidden=false;show(0);pxEmpieza()}
+function pxEmpieza(){
   if(!PXI){PXI=true;pxEv("InitiateCheckout",{content_category:String(P.type||"")})}}
 /* Píxel de Meta DEL NEGOCIO (3 dic): si el dueño (cualquier plan) pegó el número de su píxel en Ajustes → Avisos y conexiones,
    esta página le avisa a SU píxel: PageView al abrir, InitiateCheckout al empezar a reservar y Schedule al terminar (con el total).
@@ -627,7 +645,7 @@ function show(i){S.step=i;var k=STEPS[i];["veh","svc","loc","when","you","sum"].
   $("pt").textContent=(i<STEPS.length-1?"Paso "+(i+1)+" de "+(STEPS.length-1)+" · ":"")+LBL[k];$("pg").style.width=((i+1)/STEPS.length*100)+"%";
   var sg=$("segs"),ns=STEPS.length-1,se=$("s-"+k);if(sg.children.length!==ns)sg.innerHTML=new Array(ns+1).join("<i></i>");Array.prototype.forEach.call(sg.children,function(x,j){x.className=j<=i?"d":""});sg.setAttribute("aria-valuemax",ns);sg.setAttribute("aria-valuenow",Math.min(i+1,ns));
   se.classList.remove("enter");void se.offsetWidth;se.classList.add("enter");clearTimeout(show.t);show.t=setTimeout(function(){se.classList.remove("enter")},900);$("nx").classList.toggle("fin",k==="sum");
-  $("nx").textContent=k==="sum"?"Confirmar cita":"Siguiente";err("");if(k==="when"){renderWho();loadBusy();var nc=carsAll().length;var zz=S.zone>=0&&P.zones?P.zones[S.zone]:null,zd=zDays(zz),nt=(nc>1?"Son "+nc+" "+(un()?un().varios:"carros")+": necesitamos unas "+durTxt(dur())+" en total. ":"")+(zd?"En "+zz.n+" atendemos "+zd+".":"");$("whenN").hidden=!nt;$("whenN").textContent=nt}$("bar").hidden=false;if(k==="sum")renderSum();upd();window.scrollTo(0,0)}
+  $("nx").textContent=k==="sum"?"Confirmar cita":"Siguiente";err("");if(k==="when"){renderWho();loadBusy();var nc=carsAll().length;var zz=S.zone>=0&&P.zones?P.zones[S.zone]:null,zd=zDays(zz),nt=(nc>1?"Son "+nc+" "+(un()?un().varios:"carros")+": necesitamos unas "+durTxt(dur())+" en total. ":"")+(zd?"En "+zz.n+" atendemos "+zd+".":"");$("whenN").hidden=!nt;$("whenN").textContent=nt}$("bar").hidden=!!(STU&&STU.abierto);if(k==="sum")renderSum();upd();window.scrollTo(0,0)}
 $("bk").onclick=function(){if($("nx").disabled&&S.step===STEPS.length-1)return;if(S.step>0)show(S.step-1);else{$("flow").hidden=true;$("bar").hidden=true;$("land").hidden=false;window.scrollTo(0,0)}};
 $("nx").onclick=function(){if(!okStep()){hint();return}if(S.step<STEPS.length-1)show(S.step+1);else submit()};
 function missing(){var k=STEPS[S.step];
@@ -640,13 +658,13 @@ function missing(){var k=STEPS[S.step];
 function okStep(){return !missing()}
 function hint(){var m=missing();if(m)err("Falta: "+m+".")}
 var WASOK=false;
-function upd(){var L=lines(),A=carsAll(),m=missing(),ok=!m,n=L.length;$("tot").textContent=crq(total());
+function upd(){if(STU)STU.cambio();var L=lines(),A=carsAll(),m=missing(),ok=!m,n=L.length;$("tot").textContent=crq(total());
   var t=$("tl");t.textContent=!ok?"Falta: "+m:n?(A.length>1?A.length+" "+(un()?un().varios:"carros")+" · ":"")+n+(n===1?" servicio":" servicios")+" · "+durTxt(durReal()):"Total";$("tl").parentNode.classList.toggle("warn",!ok);
   var b=$("nx");b.classList.toggle("off",!ok);if(ok&&!WASOK){b.classList.remove("rdy");void b.offsetWidth;b.classList.add("rdy")}WASOK=ok;
   var uu=un();$("unW").hidden=!(uu&&uu.nom&&S.cars.length>=(uu.nomDesde||0));
   var k=STEPS[S.step];$("addCarB").disabled=!(S.pick.length>0&&(!vehOn()||S.veh>=0));$("noMore").hidden=!(S.cars.length>0&&!S.pick.length);
   $("sT").textContent=S.cars.length?(un()?un().q.replace("#",S.cars.length+1):"¿Qué le hacemos al carro "+(S.cars.length+1)+"?"):(un()&&un().q0||"¿Qué te vas a hacer?");$("vT").textContent=S.cars.length?"¿Qué vehículo es el carro "+(S.cars.length+1)+"?":"¿Qué vehículo tienes?";renderCars()}
-function err(t){$("er").textContent=t||""}
+function err(t){$("er").textContent=t||"";if(t&&STU)STU.error(t)}
 function renderCars(){var k=STEPS[S.step],el=$("carsDone");el.hidden=!(S.cars.length&&(k==="veh"||k==="svc"));if(el.hidden)return;
   el.innerHTML=S.cars.map(function(c,i){var n=c.pick.reduce(function(a,x){return a+1},0),p=c.pick.reduce(function(a,x){var sv=P.services[x];return a+vpOf(sv,c.veh)},0);return '<button type="button" data-rc="'+i+'" aria-label="'+(un()?un().quitar:"Quitar este carro")+'">'+(un()?un().ic:"🚙")+' '+esc(carLbl(c,i))+' · '+n+(n===1?" servicio":" servicios")+' · '+crc(p)+'<span>✕</span></button>'}).join("")}
 $("carsDone").onclick=function(e){var b=e.target.closest("[data-rc]");if(!b)return;S.cars.splice(+b.dataset.rc,1);S.t=null;upd()};
@@ -704,7 +722,7 @@ function renderDays(){var h="",first="",n=+P.ahead||21;for(var i=0;i<=n;i++){var
     h+='<button data-d="'+s+'" aria-pressed="'+(s===S.day)+'"'+(f?"":" disabled")+'>'+(i===0?"hoy":i===1?"mañ":DS[d.getDay()])+'<b>'+d.getDate()+'</b>'+(f?MN[d.getMonth()].slice(0,3):zDayOff(s)?"no vamos":closedDay(s)?"cerrado":i===0?"—":"lleno")+'</button>'}
   $("days").innerHTML=h;if(!S.day||!freeStarts(S.day).length){S.day=first;S.t=null}
   Array.prototype.forEach.call($("days").children,function(b){b.setAttribute("aria-pressed",b.dataset.d===S.day)});
-  var sel=$("days").querySelector('[aria-pressed="true"]');if(sel)sel.scrollIntoView({inline:"center",block:"nearest"});renderHours()}
+  var sel=$("days").querySelector('[aria-pressed="true"]');if(sel)sel.scrollIntoView({inline:"center",block:"nearest"});renderHours();if(window.CitalyStudio)CitalyStudio.cupos()}
 $("days").onclick=function(e){var b=e.target.closest("button");if(!b||b.disabled)return;S.day=b.dataset.d;S.t=null;Array.prototype.forEach.call(this.children,function(x){x.setAttribute("aria-pressed",x===b)});renderHours()};
 function renderHours(){var L=S.day?freeStarts(S.day):[];$("hrs").classList.toggle("nuevo",renderHours.d!==S.day);renderHours.d=S.day;$("hT").textContent=S.day?"Horas libres · "+niceDay(S.day):"Elige la hora";
   $("hrs").innerHTML=L.map(function(t){return '<button data-t="'+t+'" aria-pressed="'+(t===S.t)+'">'+fh(t)+'</button>'}).join("");
@@ -723,7 +741,7 @@ function zDays(z){var d=z&&z.days||[];return d.length&&d.length<7?d.slice().sort
 function nrm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\b(canton|provincia|distrito|municipalidad|de|del|la)\b/g," ").replace(/\s+/g," ").trim()}
 function zoneFor(a){var lv=[[a.county,a.city,a.town,a.municipality,a.city_district,a.suburb,a.village],[a.state_district,a.state,a.province,a.region]];
   for(var l=0;l<lv.length;l++)for(var i=0;i<P.zones.length;i++){var zn=nrm(P.zones[i].n);if(!zn)continue;for(var k=0;k<lv[l].length;k++){var nv=nrm(lv[l][k]);if(nv&&(nv===zn||(nv.length>3&&zn.length>3&&(nv.indexOf(zn)>=0||zn.indexOf(nv)>=0))))return i}}return -1}
-function setZone(i,place){S.zone=i;S.zq=place||S.zq||"";var sel=$("zsel"),b=$("zok");if(sel)sel.value=String(i);if(!b)return;
+function setZone(i,place){if(STU&&STU.enviando)return;S.zone=i;S.zq=place||S.zq||"";var sel=$("zsel"),b=$("zok");if(sel)sel.value=String(i);if(!b)return;
   var z=i>=0?P.zones[i]:null;b.className="zok";b.hidden=i===-1;
   if(z){var dt=zDays(z);b.classList.toggle("ask",!!z.ask);
     b.innerHTML=z.ask?'<b>📲 '+esc(z.n)+': el traslado se confirma</b><span>Reserva tu hora y te confirmamos por WhatsApp si lleva costo extra.'+(dt?' Atendemos '+esc(dt)+'.':'')+'</span>'
@@ -750,7 +768,7 @@ function renderSum(){var z=S.zone>=0?P.zones[S.zone]:null,A=carsAll(),multi=A.le
   +'<div class="li"><span>👤 '+esc($("cli").value.trim())+'</span><span class="tn">'+esc(telF($("tel").value))+'</span></div><div class="li"><b>Total</b><b>'+crq(total())+'</b></div>'}
 function blocks(){var r=[],s=tm(S.t);for(var k=0;k<dur();k+=30)r.push(S.day+"_"+hm(s+k).replace(":",""));return r}
 function submit(){var b=$("nx");if(b.disabled)return;err("");if(!S.day||S.t==null){show(STEPS.indexOf("when"));err("Elige el día y la hora.");return}
-  if($("website").value){done();return}
+  if($("website").value||VISTA){done();return}
   if(Date.now()-T0<6000){err("Revisa tus datos un momento y toca Confirmar otra vez.");return}
   /* Con «Elegir con quién»: la persona elegida, o quien esté libre a esa hora. Sus bloques van todos en su cupo. */
   if(pros().length&&!submit.ya){b.disabled=true;b.textContent="Apartando tu hora…";loadBusy.q=1;var sg=function(){loadBusy.q=0;b.disabled=false;if(loadBusy.err){b.textContent="Confirmar cita";err("No pudimos revisar las horas libres. Revisa tu internet e intenta de nuevo.");return}submit.ya=1;try{submit()}finally{submit.ya=0}};loadBusy().then(sg,sg);return}
@@ -783,7 +801,7 @@ function depBox(){var d=P.dep;if(!d||!d.tel){return}var amt=+d.amt||0,box=$("okD
   box.hidden=false;box.innerHTML='<b>💸 Asegura tu hora con un adelanto</b><p class="mute small" style="margin:6px 0 0">'+(amt?'Envía <b>'+crc(amt)+'</b>':'Envía el adelanto')+' por SINPE Móvil al <b>'+esc(d.tel)+'</b>'+(d.name?' ('+esc(d.name)+')':'')+' y manda el comprobante por WhatsApp.'+(d.note?' '+esc(d.note):'')+'</p>'}
 function waText(){var z=S.zone>=0?P.zones[S.zone]:null;return "¡Hola "+P.name+"! 👋 Acabo de reservar por su página:\n\n📅 "+niceDay(S.day)+", "+fh(S.t)+(vehOn()||carsAll().some(function(c){return c.mod})?"\n"+(un()?un().ic:"🚙")+" "+carsAll().map(carFull).join(" + "):"")+"\n✨ "+picked().map(function(s){return s.n}).join(" + ")+(S.pw?"\n🙋 Con "+S.pw.n:"")+"\n💰 "+crq(total())+"\n👤 "+$("cli").value.trim()
   +(P.home?(z?"\n🗺️ "+z.n:"")+(S.ll?"\n📍 https://maps.google.com/?q="+S.ll:"")+($("ad").value.trim()?"\n🏠 "+$("ad").value.trim():""):"")+($("nt").value.trim()?"\n📝 "+$("nt").value.trim():"")+(S.tk?"\n\n🔗 Para cambiar o cancelar mi cita: "+myLink(S.tk):"")}
-function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
+function done(){if(!VISTA)memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.trim().slice(0,15),m:$("vmod")?$("vmod").value.trim().slice(0,40):""});if(!VISTA)pingOwner();depBox();if(S.tk){$("mylink").hidden=false;$("mlv").value=myLink(S.tk);$("mlc").onclick=function(){var v=$("mlv").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){$("mlc").textContent="¡Copiado!"},function(){$("mlv").select()})}}$("flow").hidden=true;$("bar").hidden=true;$("ok").hidden=false;window.scrollTo(0,0);
   if(!PXD&&S.job){PXD=true;try{var sd={value:+total()||0,currency:C.mon&&C.mon.c||"CRC"};if(P.type!=="salud")sd.content_name=picked().map(function(s){return s.n}).join(" + ").slice(0,100);pxEv("Schedule",sd,{eventID:"cz-"+S.job})}catch(e){}} /* sin S.job = el campo trampa de bots: no es una reserva */
   $("okT").textContent=P.name+" recibió tu reserva.";
   if(P.waC===true)$("okWaT").textContent="Te debería llegar un WhatsApp con los datos de tu cita. Si en unos minutos no te llega, toca el botón y avísanos."; // el botón sigue igual de grande: el WhatsApp automático puede no salir (topes, número)
@@ -791,7 +809,7 @@ function done(){memSet({n:$("cli").value.trim().slice(0,60),t:$("tel").value.tri
   $("okWa").href=waUrl(P.wa,waText());
   var f=function(m){return S.day.replace(/-/g,"")+"T"+hm(m).replace(":","")+"00"};
   $("okCal").href="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("Cita en "+P.name)+"&dates="+f(tm(S.t))+"/"+f(tm(S.t)+dur())+"&details="+encodeURIComponent(picked().map(function(s){return s.n}).join(" + ")+" · "+crq(total()))+"&location="+encodeURIComponent(P.home?($("ad").value.trim()||S.ll):(P.addr||""));
-  confetti()}
+  if(STU&&STU.abierto)STU.listo();else confetti()}
 $("again").onclick=function(){location.href=location.pathname+"?n="+slug+"&go=1"};
 function confetti(){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;var K=[(function(){try{return getComputedStyle(document.documentElement).getPropertyValue("--cta").trim()}catch(e){return ""}})()||P.color||"#6c4cf5","#ff8a5b","#ffd166","#4cc782","#8b72ff"];
   for(var i=0;i<60;i++){var d=document.createElement("i");d.className="cf";d.style.left=Math.random()*100+"vw";d.style.background=K[i%K.length];d.style.setProperty("--dx",(Math.random()*160-80)+"px");d.style.setProperty("--r",(Math.random()*900-450)+"deg");d.style.animationDelay=Math.random()*.5+"s";document.body.appendChild(d);setTimeout(function(x){x.remove()}.bind(null,d),2800)}}

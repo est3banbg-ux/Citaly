@@ -213,8 +213,8 @@ function modelo0(now,acts){fotLee();
 var RUN=0;             /* número de corrida: si una falla a medias, sus lecturas que sigan llegando se descartan */
 var FRESCO=15*60000;   /* un negocio leído hace menos de 15 minutos no se vuelve a leer (cada lectura cuesta) */
 function fotos(slug){if(!slug||!window.fetch||!C.fb||!C.fb.projectId)return Promise.resolve(null);
-  var u="https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(C.fb.projectId)+"/databases/(default)/documents/pub/"+encodeURIComponent(slug)+"/fotos?mask.fieldPaths=i&pageSize=9";   /* 9 alcanza: lo que importa es si pasa de 3 o de 8 */
-  return fetch(u).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&typeof j==="object"?(Array.isArray(j.documents)?j.documents.length:0):null},function(){return null})}
+  var u="https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(C.fb.projectId)+"/databases/(default)/documents/pub/"+encodeURIComponent(slug)+"/fotos?mask.fieldPaths=i&pageSize=60";   /* las del equipo (Citaly Studio) van sin el campo «i» y no cuentan: no son trabajos */
+  return fetch(u).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&typeof j==="object"?(Array.isArray(j.documents)?j.documents.filter(function(d){return d&&d.fields&&"i" in d.fields}).length:0):null},function(){return null})}
 function leer(id,b,win){var o={web:0,app:0,done:0,days:0,rev:0,last:0,push:null,fot:null,fin:win.z>=win.end,z:win.z,dw:[0,0,0,0,0,0,0],da:[0,0,0,0,0,0,0],dd:[0,0,0,0,0,0,0]},dias_={};
   var pj=db.collection("biz/"+id+"/jobs").where("at",">=",win.a).where("at","<=",win.z).limit(80).get().then(function(q){q.forEach(function(d){var j=d.data()||{},at=+j.at||0,i=Math.max(0,Math.min(6,Math.floor((at-win.a)/DAY)));
       if(j.web){o.web++;o.dw[i]++}else{o.app++;o.da[i]++}if(j.st==="Lista"){o.done++;o.dd[i]++}if(j.st!=="Cancelada"&&j.st!=="No vino")o.rev+=Math.max(0,+j.total||0);if(at>o.last)o.last=at;dias_[crDay(at)]=1});o.days=Object.keys(dias_).length},function(){o.err=1});

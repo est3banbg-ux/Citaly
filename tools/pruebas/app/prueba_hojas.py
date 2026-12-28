@@ -12,7 +12,7 @@ with Banco() as b:
     datos0, usuario = negocio()
     p = abrir_app(b, datos0, usuario, "prueba")
     botones = set(p.evaluate("()=>Array.from(document.querySelectorAll('[data-s]')).map(e=>e.dataset.s)"))
-    b.ok("Todas las claves de los botones [data-s] están en esta prueba", botones <= set(CLAVES), sorted(botones - set(CLAVES)))
+    b.ok("Todas las claves de los botones [data-s] están en esta prueba", botones - {"stu"} <= set(CLAVES), sorted(botones - {"stu"} - set(CLAVES)))   # «stu» no abre una hoja sino el editor: lo prueban prueba_studio_*.py
 
     for plan in ("arranque", "turbo", "prueba"):
         datos, usuario = negocio(mods={"vehiculo": True}, veh=[{"n": "Sedán", "x": 0}, {"n": "SUV", "x": 3000}], home=True, zones=[{"n": "Heredia", "fee": 0}],

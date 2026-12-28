@@ -21,7 +21,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="../cfg.js?v=20261211b"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261209a"></script><script src="frases.js?v=20261124a"></script>
+<script src="../cfg.js?v=20261226a"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261209a"></script><script src="frases.js?v=20261124a"></script>
 <style>
 .screen{display:none}.screen.on{display:block}
 html.ent:not(.entok){background:#6a4bff}html.ent:not(.entok) body{visibility:hidden} /* ?entrada=1: el fondo de la entrada mientras llega app/entrada.js, como mucho 1,5 s y una vez por apertura */
@@ -610,6 +610,7 @@ fbq('set','autoConfig',false,'1670659898178288');fbq('init','1670659898178288');
         <button class="set" data-s="look"><span class="ic">🎨</span><span class="m"><b>Logo y color</b><span>Cómo te ven tus clientes</span></span>›</button>
         <button class="set" data-s="web"><span class="ic">✨</span><span class="m"><b>Portada de mi página</b><span>Frase, promoción y precios</span></span>›</button>
         <button class="set" data-s="est"><span class="ic">🎨</span><span class="m"><b>Estilo de tu página</b><span id="estN">Elige cómo se ve tu web y tus reservas</span></span>›</button>
+        <button class="set" data-s="stu" id="stuRow" hidden><span class="ic">🪄</span><span class="m"><b>Citaly Studio</b><span id="stuN">Diseños especiales para tu página de reservas</span></span>›</button>
         <button class="set" data-s="stp"><span class="ic">🧭</span><span class="m"><b>Pasos "así funciona"</b><span>Explica cómo reservar, en 3 pasos</span></span>›</button>
         <button class="set" data-s="why"><span class="ic">🛡️</span><span class="m"><b>Por qué elegirte</b><span>Garantía, calidad, lo que te hace distinto</span></span>›</button>
         <button class="set" data-s="fot"><span class="ic">📸</span><span class="m"><b>Fotos y videos de mis trabajos</b><span id="fotN">Se ven en tu página web</span></span>›</button>
@@ -727,7 +728,8 @@ function enter(u){U=u;show("load");
     return db.doc("own/"+u.email.toLowerCase()).get().then(function(o){if(!o.exists||!o.data().biz){signup();return}BID=o.data().biz;ROL=o.data().rol||"equipo";start()})
   }).catch(function(e){console.error(e);show("auth");$("aErr").textContent=errEs(e)})}
 /* el asistente con IA olvida la conversación de este negocio y suelta lo que estuviera esperando (cerrar sesión o cambiar de negocio) */
-function stop(){try{if(window.IA&&IA.reset)IA.reset(BID);else if(BID)sessionStorage.removeItem("citaly_ia_chat:"+BID)}catch(e){}UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[];if(C.usarMoneda)C.usarMoneda(null)}
+function stop(){try{if(window.StudioEd)StudioEd.corta()}catch(e){console.error(e)}/* antes de soltar B y BID: el editor guarda su borrador en ESTE negocio y se cierra */
+  try{if(window.IA&&IA.reset)IA.reset(BID);else if(BID)sessionStorage.removeItem("citaly_ia_chat:"+BID)}catch(e){}UNS.forEach(function(f){try{f()}catch(e){}});UNS=[];LASTT=null;ESTK=null;BID=null;B=null;SUB=null;JOBS=[];EXP=[];if(C.usarMoneda)C.usarMoneda(null)}
 
 /* ---------- ACCESO ---------- */
 var aNew=false;
@@ -1035,7 +1037,7 @@ function render(){if(RQ){cancelAnimationFrame(RQ);RQ=0}if(!B)return;renderOnb();
   var dl=daysLeft();
   if(false)$("trial").innerHTML='<div class="banner'+(dl<=3?" hot":"")+'" id="trB">⏳<span style="flex:1">Te quedan <b>'+dl+(dl===1?" día":" días")+'</b> de prueba</span><b>Ver</b></div>';
   else if(SUB&&SUB.status==="active"&&dl<=5)$("trial").innerHTML='<div class="banner hot" id="trP">🔔<span style="flex:1">'+(anualAct()?"Tu plan anual vence en":"Tu mensualidad vence en")+' <b>'+dl+(dl===1?" día":" días")+'</b></span><b>Pagar</b></div>';
-  renderPay();retoAuto();if(typeof newsDot==="function")newsDot();
+  renderPay();retoAuto();stuRow();if(typeof newsDot==="function")newsDot();
   if($("trP"))$("trP").onclick=function(){planSheet()};
   if($("trR"))$("trR").onclick=function(){retoSheet()};
   var p=JOBS.filter(function(j){return j.st==="Por confirmar"}).length;$("pb").hidden=!p;$("pb").textContent=p;
@@ -1723,8 +1725,9 @@ function syncFijo(data,rp,quiet){var cada=+rp||0,arr=CLIS(),k=cliK(data.cli,data
 function isNoFijo(data){return (B.noFijo||[]).indexOf(cliK(data.cli,data.tel))>=0}
 function noFijo(data){var k=cliK(data.cli,data.tel),L=(B.noFijo||[]).slice();if(k==="n:"||L.indexOf(k)>=0)return;L.unshift(k);saveBiz({noFijo:L.slice(0,3000)}).catch(function(){})}
 /* Al terminar una cita: preguntar cada cuánto vuelve (si no es fijo). Espera a que no haya otra hoja abierta. */
-function busySh(){return $("sh").classList.contains("on")||!!(history.state&&history.state.sh)}
-function whenFree(fn,n){n=n||0;if(n>=240)return;if(busySh()){setTimeout(function(){whenFree(fn,n+1)},500);return}setTimeout(function(){if(busySh())whenFree(fn,n+1);else fn()},350)}
+function stuAb(){return !!(window.StudioEd&&StudioEd.abierto)}
+function busySh(){return $("sh").classList.contains("on")||!!(history.state&&history.state.sh)||stuAb()}
+function whenFree(fn,n){n=n||0;if(n>=240)return;if(busySh()){setTimeout(function(){whenFree(fn,stuAb()?n:n+1)},500);return}setTimeout(function(){if(busySh())whenFree(fn,n+1);else fn()},350)}
 function askFijo(data,then){var t0=then||function(){},dn=false;then=function(){if(dn)return;dn=true;t0()};if(!data||!data.cli){then();return}var dx=dirOf({cli:data.cli,tel:data.tel});
   if(dx&&+dx.cada>0){var nx=addCada(data.date||ymd(new Date()),dx.cada);toast("🔁 A "+first(data.cli)+" le toca de nuevo el "+pd(nx).getDate()+" de "+MN[pd(nx).getMonth()]);setTimeout(then,1200);return}
   if(B.noAskFijo||isNoFijo(data)){then();return}
@@ -1929,6 +1932,30 @@ function confetti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)ret
   for(var i=0;i<46;i++){var e=document.createElement("i");e.style.left=Math.random()*100+"%";e.style.background=cs[i%cs.length];e.style.setProperty("--dx",(Math.random()*160-80)+"px");e.style.setProperty("--r",(Math.random()*720-360)+"deg");e.style.animationDelay=(Math.random()*.25)+"s";w.appendChild(e)}
   document.body.appendChild(w);setTimeout(function(){w.remove()},2200)}
 function appBeep(msg){try{var A=window.AudioContext||window.webkitAudioContext,c=new A(),t=c.currentTime;[880,1175,1480].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.0001,t+i*.16);g.gain.exponentialRampToValueAtTime(.25,t+i*.16+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.16+.15);o.start(t+i*.16);o.stop(t+i*.16+.16)})}catch(e){}try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}toast(msg);try{var n=(document.title.match(/^\((\d+)\)/)||[0,0])[1];document.title="("+(+n+1)+") "+document.title.replace(/^\(\d+\)\s*/,"")}catch(e){}}
+/* ---------- Citaly Studio: el editor de la página de reservas (app/studio/editor.js, se baja solo al abrirlo) ---------- */
+function stuOk(){var s=C.studio;return !!(B&&s&&s.on&&s.tipos.indexOf(B.type)>=0&&(s.abierto||modOn("studio")))}
+function stuOn(){var w=B&&B.web&&B.web.studio;return !!(w&&w.on)}
+/* sigue en la página aunque ya no se le dé a este negocio (con el apagado general, o en otro tipo de negocio, la página ya no lo muestra) */
+function stuQueda(){var s=C.studio;return !!(stuOn()&&s&&s.on&&s.tipos.indexOf(B.type)>=0)}
+/* Lo que falta para que la página de reservas muestre Studio: "" si está completo. Son las mismas condiciones de studioOn() en r/index.html */
+function stuPide(){if(modOn("vehiculo")&&(B.veh||[]).length)return "veh";var n=C.lanes({lanes:lanesPub(B)}),sv=(B.services||[]).slice(0,(C.plans[tier()]||{}).svcMax||999);
+  return prosOn(B).filter(function(p){return p.k<n&&sv.some(function(s){return C.proCan(p,[s])})}).length<2?"equipo":""}
+function stuRow(){var r=$("stuRow");if(!r)return;var h=!stuOk()&&!stuQueda();if(r.hidden!==h)r.hidden=h;if(!h)$("stuN").textContent=!stuOk()?"Sigue en tu página de reservas. Tocá para quitarlo":stuOn()&&can("stu")?({veh:"No se está viendo: no va con precio según vehículo",equipo:"No se está viendo: faltan 2 personas con algún servicio"})[stuPide()]||"Encendido ✓ en tu página de reservas":"Diseños especiales para tu página de reservas"}
+function stuFalta(){sheet('<h2>Primero, tu equipo</h2><p class="mute">Citaly Studio le muestra a tu cliente las personas que atienden para que escoja con quién. Encendé «Elegir con quién» y poné al menos 2 personas, cada una con algún servicio.</p><button class="btn" id="stQ">Ir a «Elegir con quién»</button>',function(){$("stQ").onclick=function(){openSet("quien")}})}
+function stuVeh(){sheet('<h2>Studio no va con precio según vehículo</h2><p class="mute">Tu negocio cobra según el tipo de vehículo, y los diseños de Citaly Studio todavía no lo preguntan. Tus clientes siguen reservando en la página de siempre, sin ningún problema.</p><button class="btn" id="stV">Entendido</button>',function(){$("stV").onclick=closeSheet})}
+/* Se apagó para este negocio con el diseño ya publicado: no se edita, pero el dueño lo puede quitar */
+function stuQuita(){if(ROL==="equipo"){toast("Solo el dueño del negocio cambia esto");return}
+  sheet('<h2>Quitar Citaly Studio</h2><p class="mute">Studio ya no está disponible para tu negocio. Si lo quitás, tus clientes ven la página de reservas de siempre. Tu diseño queda guardado.</p><button class="btn" id="stX">Quitar Studio de mi página</button>',function(){$("stX").onclick=function(){var b=this,a=B.web,bid=BID;b.disabled=true;
+    saveBiz({web:Object.assign({},a,{studio:Object.assign({},a.studio,{on:false})})},true).then(function(){if(BID!==bid)return;closeSheet();stuRow();toast("Listo. Ya sale la página de siempre.")},function(e){console.error(e);if(BID!==bid)return;if(B)B.web=a;b.disabled=false;toast("No se pudo quitar. Revisá tu internet e intentá otra vez.")})}})}
+var stuVa=false;
+function stuOpen(){if(ROL==="equipo"){toast("Solo el dueño del negocio cambia esto");return}var fa=stuPide();if(fa){fa==="veh"?stuVeh():stuFalta();return}if(stuVa)return;stuVa=true;
+  var lento=setTimeout(function(){toast("Abriendo Studio…")},500);
+  new Promise(function(ok,no){if(window.StudioEd)return ok();var s=document.createElement("script");s.src="studio/editor.js?v="+C.studio.v;s.onload=ok;s.onerror=function(){s.remove();no(new Error("red"))};document.head.appendChild(s)})
+  .then(function(){return StudioEd.abre()}).then(function(r){if(r==="pocos")stuFalta()}).catch(function(e){console.error(e);toast("No se pudo abrir Studio. Revisá tu internet e intentá otra vez.")})
+  .then(function(){clearTimeout(lento);stuVa=false})}
+/* Quien sale del equipo se lleva su foto: se quita de Studio y se borra. L = las personas que quedan. Devuelve {web, fotos} o null si no hay nada que quitar. */
+function stuLimpia(L){var w=B.web&&B.web.studio;if(!w||!w.eq)return null;var eq={},f=[];Object.keys(w.eq).forEach(function(k){var e=w.eq[k]||{};if(L.some(function(p){return String(p.k)===k&&(+p.at||0)===(+e.at||0)}))eq[k]=e;else f.push(e.foto||"")});
+  return f.length?{web:Object.assign({},B.web,{studio:Object.assign({},w,{eq:eq})}),fotos:f.filter(function(x){return /^[\w-]{1,60}$/.test(x)})}:null}
 function saveBiz(p,quiet){var ok=quiet?null:p.hours?"hor":p.services?"svc":(p.logo!=null||p.color)?"look":null;if(ok&&!(B.onb&&B.onb[ok])){p.onb=Object.assign({},B.onb||{});p.onb[ok]=true;setTimeout(function(){cheer(ok)},500)}
   Object.keys(p).forEach(function(k){B[k]=p[k]});
   function lote(){var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit()}
@@ -1946,7 +1973,9 @@ function openSet(s){
   if(s==="nov"){if(typeof newsSheet==="function")newsSheet();return}
   if(s==="plan"){planSheet();return}
   if(s==="waa"){waaSheet();return}
+  if(s==="stu"&&!stuOk()){if(stuQueda())stuQuita();return}
   if(FEAT[s]&&!can(s)){upsell(s);return}
+  if(s==="stu"){stuOpen();return}
   setExtra(s);
   if(s==="welcome")sheet('<div style="text-align:center"><div style="font-size:52px">🎉</div><h2>¡Tu cuenta está lista'+(B.owner?", "+esc(String(B.owner).split(" ")[0]):"")+'!</h2><p class="mute">Tenés <b>'+(C.trialDays||7)+' días gratis</b> para descubrir todo. Tu página de reservas ya funciona:</p><div class="linkbox">'+esc(link().replace(/^https:\/\//,""))+'</div>'
     +'<p class="mute small">Si activás el plan '+C.plans[C.promoPlan].n+', pagás solo <b>'+(intl()?"US$"+C.usd.promo:crcF(C.monthly.promo))+'</b> '+(C.promoMesesTxt?C.promoMesesTxt():'los primeros '+C.monthly.promoMonths+' meses')+' 🔥'+(C.trialExtra?' Y si ponés tus servicios y compartís tu link, te regalamos <b>'+C.trialExtra+' días más</b> de prueba.':'')+'</p></div>'
@@ -2037,7 +2066,8 @@ function openSet(s){
           if(qOn){if(!B.quien){P2.quienAt=Date.now();P2.lanes0=C.lanes(B)}P2.lanes=Math.max(1,C.proLanes({pros:QL}))}
           else if(B.quien)P2.lanes=Math.max(1,Math.round(+B.lanes0)||1);
           var hoyQ=ymd(new Date()),viejas=qOn&&!B.quien&&JOBS.some(function(j){return active(j)&&j.st!=="Lista"&&j.date>=hoyQ&&typeof j.wk!=="number"});
-          saveBiz(P2).then(function(){closeSheet();toast(!qOn?"Guardado ✓":viejas?"Listo ✓ Las citas que ya tenías quedaron sin asignar: abrilas y decí quién las atiende":"Listo: tus clientes ya pueden elegir con quién ✓")})}})}
+          var sl=stuLimpia(QL);if(sl)P2.web=sl.web;
+          saveBiz(P2).then(function(){if(sl)sl.fotos.forEach(function(f){db.doc("pub/"+B.slug+"/fotos/"+f).delete().catch(function(){})});closeSheet();toast(!qOn?"Guardado ✓":viejas?"Listo ✓ Las citas que ya tenías quedaron sin asignar: abrilas y decí quién las atiende":"Listo: tus clientes ya pueden elegir con quién ✓")})}})}
   if(s==="res")sheet('<h2>Reglas de reserva</h2><label for="rL">¿Con cuánta anticipación mínima pueden reservar?</label><select id="rL">'+[[0,"Sin mínimo"],[1,"1 hora antes"],[2,"2 horas antes"],[4,"4 horas antes"],[12,"12 horas antes"],[24,"1 día antes"],[48,"2 días antes"]].map(function(o){return '<option value="'+o[0]+'"'+((B.lead==null?2:+B.lead)===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select><label for="rA">¿Hasta cuántos días adelante?</label><select id="rA">'+[7,14,21,30,45,60,90].map(function(d){return '<option value="'+d+'"'+((+B.ahead||21)===d?" selected":"")+'>'+d+' días</option>'}).join("")+'</select><label for="rP">¿Cada cuánto se ofrecen horas para reservar?</label><select id="rP">'+[[30,"Cada 30 minutos (8:00, 8:30, 9:00…)"],[60,"Cada hora (8:00, 9:00, 10:00…)"],[90,"Cada hora y media"],[120,"Cada 2 horas"],["fix","Solo a las horas que yo elija"]].map(function(o){var fx=(B.fixed||[]).length>0;return '<option value="'+o[0]+'"'+((o[0]==="fix"?fx:!fx&&(+B.slot||30)===o[0])?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select><div id="rFw"'+((B.fixed||[]).length?"":" hidden")+'><label for="rF">¿A qué horas pueden reservar?</label><input id="rF" inputmode="text" maxlength="200" placeholder="Ej: 8:00, 10:30, 1:30 pm, 3:30 pm" value="'+esc((B.fixed||[]).map(h12).join(", "))+'"><p class="mute small" style="margin:4px 0 0">Separalas con comas. Al cliente solo le salen esas horas.</p></div><label for="rC">¿Cuántos clientes podés atender a la misma hora?'+(can("cupos")?"":' <span class="lk">Turbo</span>')+'</label><select id="rC"'+(can("cupos")&&!prosOn().length?"":" disabled")+'>'+[1,2,3,4,5,6,8,10].map(function(n){return '<option value="'+n+'"'+(C.lanes(B)===n?" selected":"")+'>'+(n===1?"1 a la vez":n+" al mismo tiempo")+'</option>'}).join("")+'</select><p class="mute small" style="margin:4px 0 0">'+(prosOn().length?"Con «Elegir con quién» encendido, cada persona de tu lista atiende a un cliente a la vez: los cupos son tu gente.":"Si tenés varias personas o espacios trabajando a la par (sillas, bahías, lavadores), subilo y la página va a ofrecer esa hora hasta que se llenen los cupos.")+'</p><div style="height:16px"></div><button class="btn" id="rS">Guardar</button>',
     function(){$("rP").onchange=function(){$("rFw").hidden=this.value!=="fix"};
       $("rS").onclick=function(){var fx=$("rP").value==="fix",fl=fx?parseHoras($("rF").value):[];if(fx&&!fl.length){toast("Escribí al menos una hora, por ejemplo 8:00, 10:30");$("rF").focus();return}
@@ -2618,7 +2648,7 @@ function zCatalog(){return [
 /* En la app de Play Store no se muestran instrucciones de pago (política de pagos de Google Play) */
 var PLAY=(function(){try{if(/[?&]twa=1/.test(location.search)||document.referrer.indexOf("android-app://")===0)localStorage.setItem("citaly_play","1");return localStorage.getItem("citaly_play")==="1"}catch(e){return /[?&]twa=1/.test(location.search)}})();
 /* ---------- PLANES ---------- */
-var TIERS=["arranque","turbo","nitro"],FEAT={team:"turbo",stp:"turbo",why:"turbo",dep:"turbo",renov:"turbo",dom:"turbo",ref:"turbo",gastos:"turbo",cierre:"turbo",cupos:"turbo",quien:"turbo",insumos:"nitro"},
+var TIERS=["arranque","turbo","nitro"],FEAT={team:"turbo",stp:"turbo",why:"turbo",dep:"turbo",renov:"turbo",dom:"turbo",ref:"turbo",gastos:"turbo",cierre:"turbo",cupos:"turbo",quien:"turbo",stu:"turbo",insumos:"nitro"},
   LIMS={fot:[3,8,12],rev:[3,8,12],faq:[3,8,12],vid:[6,12,24]},EST_MIN={"":"arranque",glass:"turbo",fresco:"turbo",atrevido:"nitro",elegante:"nitro"};
 function lim(k){if(k==="vid"&&SUB&&SUB.status==="trial")return 6;return (LIMS[k]||[99,99,99])[TIERS.indexOf(tier())]}
 function estOk(e){return TIERS.indexOf(tier())>=TIERS.indexOf(EST_MIN[e||""]||"arranque")}
@@ -2790,7 +2820,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 
 /* ===== Buscador y atajos ===== */
 (function(){
-  var AL=window.SET_AL={pais:"pais moneda colones quetzales dolares divisa guatemala costa rica extranjero",px:"pixel pixel meta facebook instagram anuncios ads publicidad campañas conversiones medir eventos",nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",waa:"whatsapp recordatorios recordatorio automaticos confirmacion confirmar mensajes clientes citas faltan no llegan dia antes minutos hora mismo dia hoy a mano manuales agendo yo pacientes",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente ia chat ayudante pedir agendar dictar voz textos redactar recuerda notas",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
+  var AL=window.SET_AL={stu:"studio diseño disenos pagina de reservas fotos del equipo barberos estilistas sonidos colores tema editor personalizar",pais:"pais moneda colones quetzales dolares divisa guatemala costa rica extranjero",px:"pixel pixel meta facebook instagram anuncios ads publicidad campañas conversiones medir eventos",nov:"novedades actualizaciones nuevo nuevas proximamente futuro cambios mejoras version",svc:"precios servicios catalogo lista cobrar",hor:"horario horas abrir cerrar dias atencion",gcal:"calendario google agenda sincronizar",ntf:"notificaciones avisos alertas sonido celular push",waa:"whatsapp recordatorios recordatorio automaticos confirmacion confirmar mensajes clientes citas faltan no llegan dia antes minutos hora mismo dia hoy a mano manuales agendo yo pacientes",fot:"fotos videos galeria trabajos antes despues imagenes tiktok youtube instagram reels",ia:"inteligencia artificial asistente ia chat ayudante pedir agendar dictar voz textos redactar recuerda notas",dep:"adelanto sinpe pago deposito reserva",mode:"oscuro claro modo tema apariencia noche color colores",web:"portada frase promocion pagina web",neg:"negocio nombre whatsapp direccion telefono",look:"logo color marca",est:"estilo diseno pagina",rev:"resenas opiniones estrellas google",faq:"preguntas frecuentes dudas",dom:"domicilio zonas ubicacion",ref:"referidos recomendar premio",plan:"plan precio suscripcion pagar",help:"ayuda soporte contacto",res:"reglas anticipacion dias reservar",quien:"equipo barbero barbera estilista manicurista terapeuta doctor quien atiende personal empleados profesionales elegir escoger cualquiera con quien",unit:"carros personas mascotas equipos agregar otro que atiende palabras pagina reservas",stp:"pasos como funciona",why:"por que elegirte garantia"};
   var el=$("srch"),inp=$("srI"),list=$("srL"),items=[],cur=0,shown=[];
   function norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
   function build(){items=[];
@@ -2827,7 +2857,7 @@ applyTheme();
 /* ===== Atajos que cada quien elige ===== */
 var FAVD=["svc","hor","fot","web","gcal","ntf","copy"];
 function favs(){if(typeof FAVD==="undefined")return [];var f=null;try{if(typeof B!=="undefined"&&B&&Array.isArray(B.favs))f=B.favs;else f=JSON.parse(localStorage.getItem("citaly_favs")||"null")}catch(e){}return Array.isArray(f)?f:FAVD}
-function favAll(){var L=[{k:"copy",t:"Copiar mi link",ic:"🔗"}];Array.prototype.forEach.call(document.querySelectorAll("#v-ajustes .set[data-s]"),function(b){var tb=b.querySelector(".m b");if(!tb)return;var t=tb.cloneNode(true);Array.prototype.forEach.call(t.querySelectorAll(".lk"),function(x){x.remove()});var ic=b.querySelector(".ic");L.push({k:b.dataset.s,t:t.textContent.trim(),ic:ic?ic.textContent:"⚙️"})});return L}
+function favAll(){var L=[{k:"copy",t:"Copiar mi link",ic:"🔗"}];Array.prototype.forEach.call(document.querySelectorAll("#v-ajustes .set[data-s]"),function(b){if(b.dataset.s==="stu"&&b.hidden)return;var tb=b.querySelector(".m b");if(!tb)return;var t=tb.cloneNode(true);Array.prototype.forEach.call(t.querySelectorAll(".lk"),function(x){x.remove()});var ic=b.querySelector(".ic");L.push({k:b.dataset.s,t:t.textContent.trim(),ic:ic?ic.textContent:"⚙️"})});return L}
 function favGo(k){if(k==="copy"){$("lCopy").click();return}openSet(k)}
 function setFavs(a){a=a.slice(0,10);try{localStorage.setItem("citaly_favs",JSON.stringify(a))}catch(e){}if(typeof B!=="undefined"&&B){B.favs=a;try{saveBiz({favs:a})}catch(e){}}renderFavs()}
 function renderFavs(){if(typeof FAVD==="undefined")return;var F=favs(),A=favAll(),m={};A.forEach(function(x){m[x.k]=x});var L=F.filter(function(k){return m[k]});

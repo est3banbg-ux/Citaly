@@ -10,7 +10,7 @@ from ayuda import Banco, nuevo, datos, errores, ts, T0, DIA, H_REG, H_PROPIO, LO
 FETCH = """window.__FOTOS={"barberia-el-legado":2,"salon-quieto":0};
 window.fetch=function(u){var m=/documents\\/pub\\/([^\\/?]+)\\/fotos/.exec(String(u));if(!m)return Promise.reject(new Error("bloqueado"));
   var k=decodeURIComponent(m[1]);if(!(k in window.__FOTOS))return Promise.resolve({ok:false,json:function(){return Promise.resolve({})}});
-  var n=window.__FOTOS[k],docs=[];for(var i=0;i<n;i++)docs.push({name:"f"+i});return Promise.resolve({ok:true,json:function(){return Promise.resolve(n?{documents:docs}:{})}})};"""
+  var n=window.__FOTOS[k],docs=[];for(var i=0;i<n;i++)docs.push({name:"f"+i,fields:{i:{integerValue:String(i)}}});docs.push({name:"s0_equipo"},{name:"s1_equipo"});/* las dos últimas: fotos del equipo de Citaly Studio, que no son trabajos */return Promise.resolve({ok:true,json:function(){return Promise.resolve({documents:docs})}})};"""
 SVC_BARB = [{"id": "s1", "n": "Corte clásico", "p": 7000, "d": 30, "ic": "img:tijeras"}, {"id": "s2", "n": "Barba", "p": 4000, "d": 30, "ic": "img:navaja"}]
 
 

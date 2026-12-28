@@ -128,8 +128,8 @@ def datos():
     return d
 
 
-def abrir(b, ruta, d=None, usuario=ADMIN, ancho=400, alto=850, espera=1800, antes="", movil=True, lento=None, reducir=False, t0=None, zona="America/Costa_Rica"):
-    p = b.abrir(ruta, d if d is not None else datos(), usuario, ancho=ancho, alto=alto, espera=espera, antes=(RELOJ % (t0 or T0)) + antes + ";", movil=movil, lento=lento, reducir=reducir, zona=zona)
+def abrir(b, ruta, d=None, usuario=ADMIN, ancho=400, alto=850, espera=1800, antes="", movil=True, lento=None, reducir=False, t0=None, zona="America/Costa_Rica", cae=()):
+    p = b.abrir(ruta, d if d is not None else datos(), usuario, ancho=ancho, alto=alto, espera=espera, antes=(RELOJ % (t0 or T0)) + antes + ";", movil=movil, lento=lento, reducir=reducir, zona=zona, cae=cae)
     return p
 
 

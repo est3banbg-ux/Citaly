@@ -51,7 +51,7 @@ function coll(p,fl,ob,lim){fl=fl||[];ob=ob||[];
     fl.forEach(function(f){out=out.filter(function(s){var x=f[0]==="__name__"?s.id:s.get(f[0]),v=f[2];if(x===undefined)return false;
       switch(f[1]){case "==":return cmp(x,v)===0;case "!=":return cmp(x,v)!==0;case ">=":return cmp(x,v)>=0;case "<=":return cmp(x,v)<=0;case ">":return cmp(x,v)>0;case "<":return cmp(x,v)<0;
         case "in":return v.indexOf(x)>=0;case "array-contains":return Array.isArray(x)&&x.indexOf(v)>=0}return true})});
-    ob.forEach(function(o){out.sort(function(a,b){return cmp(a.get(o[0]),b.get(o[0]))*(o[1]==="desc"?-1:1)})});
+    ob.forEach(function(o){if(o[0]!=="__name__")out=out.filter(function(s){return s.get(o[0])!==undefined});out.sort(function(a,b){return cmp(a.get(o[0]),b.get(o[0]))*(o[1]==="desc"?-1:1)})});
     if(lim)out=out.slice(0,lim);return out}
   function qs(docs,prev){return {docs:docs,size:docs.length,empty:!docs.length,forEach:function(f){docs.forEach(f)},
     docChanges:function(){var ch=[];docs.forEach(function(d){var j=JSON.stringify(plain(d.data()));if(!prev||!(d.id in prev))ch.push({type:"added",doc:d});else if(prev[d.id]!==j)ch.push({type:"modified",doc:d})});

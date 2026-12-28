@@ -9,7 +9,7 @@ from ayuda import Banco, negocio, abrir_app, html_mal, esperar, abierta, texto_h
 GRUPOS = {
     "neg": ["neg", "svc", "hor", "teamRow", "quien", "unit", "dom", "veh", "insRow"],
     "res": ["res", "dep", "ref"],
-    "web": ["look", "web", "est", "stp", "why", "fot", "rev", "faq", "ia"],
+    "web": ["look", "web", "est", "stu", "stp", "why", "fot", "rev", "faq", "ia"],
     "avi": ["ntf", "waa", "gcal", "px"],   # waa = Recordatorios automáticos por WhatsApp (rama recordatorios-wa); px = Píxel de Meta (3 dic)
     "app": ["mode", "inst"],
     "pln": ["plan", "nov", "help"],
@@ -32,7 +32,8 @@ with Banco() as b:
                 malas.append((k, n))
     b.ok("Cada ajuste de antes existe una sola vez y está en su grupo", not malas, malas)
     total = p.evaluate("()=>document.querySelectorAll('#v-ajustes .ajPg .set').length")
-    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28, más «Recordatorios automáticos» = 29, más «Píxel de Meta» = 30)", total == 30, total)
+    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28, más «Recordatorios automáticos» = 29, más «Píxel de Meta» = 30, más «Citaly Studio», escondida, = 31)", total == 31, total)
+    b.ok("«Citaly Studio» está escondida en un negocio que no la tiene, y no se ofrece como atajo", p.evaluate("()=>document.getElementById('stuRow').hidden&&!favAll().some(x=>x.k==='stu')"))
     b.ok("«Cerrar sesión» sigue en la portada de Ajustes", p.evaluate("()=>!!document.querySelector('#v-ajustes .ajOut #out')"))
     b.ok("La portada tiene el link, la búsqueda y 6 grupos", p.evaluate("()=>!!document.getElementById('lnk')&&!!document.getElementById('ajQ')&&document.querySelectorAll('#ajHub [data-g]').length===6"))
 

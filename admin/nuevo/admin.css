@@ -112,6 +112,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 .a-q a,.a-q button{background:#1a1530;border:0;border-radius:14px;padding:10px 4px;text-align:center;font:700 11.5px Figtree,sans-serif;color:#d9d3f5;text-decoration:none;cursor:pointer;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
 .a-q svg{width:20px;height:20px;fill:none;stroke:#b9a8ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .a-q .wa svg{stroke:#3ddc84}
+/* le falta un archivo al panel: por encima de todo, también de la rueda de carga */
+.a-falta{position:fixed;z-index:95;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:520px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px;border-radius:16px;background:#fff0e6;color:#7a3510;box-shadow:0 10px 30px rgb(0 0 0/.28)}.a-falta[hidden]{display:none}.a-falta p{margin:0;flex:1 1 200px;font-size:14.5px;line-height:1.4}.a-falta .a-b{min-height:44px}
 .a-warnbox{background:#fff0e6;color:#7a3510;border-radius:14px;padding:12px;margin-top:12px;font-size:13.5px}
 .a-ia{background:linear-gradient(120deg,var(--acc),#9d6bff 60%,var(--acc2));color:#fff;border-radius:18px;margin-top:14px;overflow:hidden}
 .a-ia>summary{list-style:none;cursor:pointer;padding:14px;min-height:44px}

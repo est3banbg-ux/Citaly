@@ -23,7 +23,7 @@
     "webhook/",
     "wrangler.toml"
   ],
-  "extensiones": ["css", "html", "jpg", "js", "json", "png", "svg", "txt", "webp", "xml"],
+  "extensiones": ["css", "html", "jpg", "js", "json", "mp3", "png", "svg", "txt", "wav", "webp", "woff2", "xml"],
   "nombres_prohibidos": [
     "(^|/)\\.(?!well-known/)",
     "(^|/)_",

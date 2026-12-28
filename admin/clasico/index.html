@@ -13,7 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../../cfg.js?v=20261206a"></script>
+<script src="../../cfg.js?v=20261226a"></script>
 <style>
 .wrap{max-width:720px}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
@@ -459,6 +459,9 @@ function save(){collect();if(!validate())return;var nw=!E.id,btn=$("eGo"),bid=E.
   Promise.all(all.map(function(em){return db.doc("own/"+em).get().then(function(d){return d.exists&&d.data().biz!==bid?em:null})})).then(function(taken){
     taken=taken.filter(Boolean);if(taken.length)throw {msg:"Este correo ya entra a otro negocio: "+taken.join(", ")+". Usa otro o quítalo del otro negocio."};
     return conEst(function(ce){var bt=db.batch();
+    /* Citaly Studio: el diseño solo lo cambia el dueño en su app. Va el de este momento, no el de cuando se abrió la ficha ni el de cuando
+       se tocó «Guardar»: si el dueño publicó mientras tanto, volvía el diseño viejo, con fotos que ya se borraron. */
+    if(!nw&&BIZ[bid]){var stu=(BIZ[bid].web||{}).studio;if(stu)web.studio=stu;else delete web.studio}
     if(nw){biz.created=now;bt.set(db.doc("biz/"+bid),biz)}else bt.set(db.doc("biz/"+bid),biz,{merge:true});
     var po=pubOf(Object.assign({},nw?{}:(BIZ[bid]||{}),biz),bid);bt.set(db.doc("pub/"+E.slug),po,nw?{}:{mergeFields:Object.keys(po).map(function(k){return k==="cap"?"cap.vid":k})});
     var mon=E.plan==="trial"||E.plan==="mensual",sub=mon?{name:E.name,email:E.email,plan:E.plan,total:0,demo:false}:{name:E.name,email:E.email,plan:E.plan,total:E.total,demo:E.demo,until:FAR()};

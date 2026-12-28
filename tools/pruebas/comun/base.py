@@ -39,12 +39,16 @@ class _Silencio(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class _Servidor(http.server.ThreadingHTTPServer):
+    request_queue_size = 128      # con 5 (lo normal en Python), con la compu cargada rechazaba conexiones: a una página le faltaba un archivo y la prueba fallaba sin que hubiera error
+
+
 class Banco:
     def __init__(self, raiz=RAIZ, nombre=None):
         self.raiz, self.res, self.nombre = raiz, [], nombre or os.path.basename(sys.argv[0])
 
     def __enter__(self):
-        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencio, directory=self.raiz))
+        self.srv = _Servidor(("127.0.0.1", 0), functools.partial(_Silencio, directory=self.raiz))
         self.puerto = self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.pw = sync_playwright().start()
@@ -64,10 +68,11 @@ class Banco:
     def base(self):
         return "http://127.0.0.1:%d" % self.puerto
 
-    def abrir(self, ruta, datos=None, usuario=None, ancho=400, alto=850, espera=1200, antes="", negar=None, movil=True, lento=None, reducir=False, zona="America/Costa_Rica", sin_sw=False):
+    def abrir(self, ruta, datos=None, usuario=None, ancho=400, alto=850, espera=1200, antes="", negar=None, movil=True, lento=None, reducir=False, zona="America/Costa_Rica", sin_sw=False, cae=()):
         """Abre `ruta` (ej. "/app/") con `datos` en el Firestore falso y `usuario` con sesión (o None).
         `antes`: JS extra que corre antes que la página. Devuelve la página; p.errs junta los errores de JS.
         `lento`: {patrón: ms} para que ciertos archivos tarden en llegar. `reducir`: prefers-reduced-motion. `zona`: zona horaria de la compu.
+        `cae`: patrones de archivos que no llegan, como con mala señal (p.unroute(patrón) = vuelve la señal).
         `sin_sw`: sin service worker, para pruebas que RECARGAN la página (el service worker pide los archivos por su cuenta y se salta el Firebase falso)."""
         ctx = self.nav.new_context(viewport={"width": ancho, "height": alto}, has_touch=movil, locale="es-CR", timezone_id=zona, reduced_motion="reduce" if reducir else "no-preference",
                                    **({"service_workers": "block"} if sin_sw else {}))
@@ -84,6 +89,8 @@ class Banco:
             p.route("**/firebase-%s-compat.js" % x, lambda r: r.fulfill(body="", content_type="text/javascript"))
         for pat, ms in (lento or {}).items():
             p.route(pat, (lambda espera_ms: lambda r: (time.sleep(espera_ms / 1000.0), r.continue_()))(ms))
+        for pat in cae:
+            p.route(pat, lambda r: r.abort())
         p.goto(self.base + ruta)
         p.wait_for_timeout(espera)
         return p

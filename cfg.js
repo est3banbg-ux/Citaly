@@ -50,11 +50,17 @@ var CITALY = {
   // Diseño de la página web con que nacen los negocios NUEVOS al registrarse ("" = no se guarda nada y quedan en Pro, como siempre;
   // "clara" = nacen con la plantilla Clara). Los negocios que ya existen NO cambian: cada uno conserva el diseño que tiene.
   layoutNuevos: "clara",
+  // Citaly Studio en la página de reservas (r/studio/). on: false = se apaga para todos de una vez y sale la página de siempre.
+  // Un negocio solo la ve si además la encendió (pub.web.studio.on), su plan está en planes y su tipo en tipos. Nada de carros.
+  // abierto: true = el editor sale en la app de todos esos negocios. En false (piloto) solo sale donde el admin encendió el módulo «studio».
+  // v: súbalo cuando cambie algo en r/studio/ o en app/studio/ (es el ?v= de esos archivos).
+  studio: { on: true, abierto: false, v: 2, planes: ["turbo", "nitro"], tipos: ["barberia", "salon", "unas", "spa", "tatuajes", "salud"] },
   // Módulos que se encienden por negocio desde el admin. Para agregar uno nuevo:
   // 1) se registra aquí, 2) se programa en la app/página revisando modOn(B, "clave").
   mods: {
     vehiculo: { n: "Precio según tipo de vehículo", ic: "🚙", d: "El cliente elige su vehículo al reservar y los servicios marcados cambian de precio según el tipo." },
-    insumos:  { n: "Control de insumos", ic: "📦", d: "Lista de materiales con existencias, compras, uso y alerta cuando se están acabando." }
+    insumos:  { n: "Control de insumos", ic: "📦", d: "Lista de materiales con existencias, compras, uso y alerta cuando se están acabando." },
+    studio:   { n: "Citaly Studio", ic: "🪄", d: "Diseños especiales para la página de reservas, con la foto de cada persona del equipo. Solo barbería, salón, uñas, spa, tatuajes y consultorio, con plan Turbo, Nitro o en prueba." }
   },
   iaUrl: "https://bitter-brook-9ee2.citalyapp-cr.workers.dev/ia",
   fbLogin: true, // Facebook ya configurado y probado (Meta publicada, Firebase activo)

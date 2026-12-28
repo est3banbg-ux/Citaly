@@ -10,11 +10,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="admin.css?v=2">
+<link rel="stylesheet" href="admin.css?v=3">
+<script>
+/* Con mala señal puede no bajar alguno de los archivos del panel. Antes quedaba en blanco sin decir nada; ahora lo dice, y con un toque se vuelve a cargar. */
+(function(){var falta=false;
+addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="SCRIPT"&&document.readyState==="loading")falta=true},true);
+document.addEventListener("DOMContentLoaded",function(){if(!falta)return;var d=document.getElementById("falta");d.hidden=false;d.querySelector("button").onclick=function(){location.reload()}})})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../../cfg.js?v=20261211b"></script>
+<script src="../../cfg.js?v=20261226a"></script>
 </head>
 <body>
 <a class="a-skip" href="#contenido">Saltar al contenido</a>
@@ -113,13 +119,14 @@
     <div hidden><div id="tabs"><button data-t="neg">Negocios</button><button data-t="cob">Cobros</button><button data-t="met">Métricas</button><button data-t="pro">Prospectos</button><button data-t="rep">Reporte</button><button data-t="resp">Respuestas</button></div><div id="t-neg"></div></div>
   </div>
 </main>
+<div class="a-falta" id="falta" role="alert" hidden><p><b>El panel no cargó completo.</b> Se fue la señal mientras bajaba.</p><button type="button" class="a-b pri">Volver a cargar</button></div>
 <div id="load" class="a-load" role="status" aria-label="Cargando"><div class="spin"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="nucleo.js?v=5"></script>
+<script src="nucleo.js?v=6"></script>
 <script src="ui.js?v=9"></script>
 <script src="extra.js?v=4"></script>
 <script src="estado.js?v=2"></script>
-<script src="pronostico.js?v=2"></script>
+<script src="pronostico.js?v=3"></script>
 <script src="whatsapp.js?v=3"></script>
 <script src="iaadmin.js?v=1"></script>
 </body>

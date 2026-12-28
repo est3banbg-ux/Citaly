@@ -58,7 +58,7 @@ test("cada página HTML carga la guardia antes que cualquier otro script", () =>
 test("cabeceras: CSP sin hosts externos, noindex y sin caché", () => {
   const h = fs.readFileSync(path.join(SAL, "_headers"), "utf8");
   const csp = h.match(/Content-Security-Policy: (.+)/)[1];
-  assert.ok(!/https?:\/\/(?!127\.0\.0\.1)/.test(csp), csp); assert.match(csp, /frame-src 'none'/); assert.match(csp, /form-action 'self'/);
+  assert.ok(!/https?:\/\/(?!127\.0\.0\.1)/.test(csp), csp); assert.match(csp, /frame-src 'self';/); assert.match(csp, /form-action 'self'/);
   assert.match(h, /X-Robots-Tag: noindex, nofollow/); assert.match(h, /Cache-Control: no-store/);
   assert.equal(fs.readFileSync(path.join(SAL, "robots.txt"), "utf8").trim().split("\n").pop(), "Disallow: /");
 });
