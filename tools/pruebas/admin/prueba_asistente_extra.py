@@ -3,6 +3,7 @@ Arranque 0, 1 o 2; Turbo 0 o 1; Nitro y la prueba gratis, sin botón. Sale junto
 extra. Pregunta antes, escribe solo ese campo de uno en uno, y ni el plan, ni el extra de recordatorios, ni guardar la ficha lo tocan.
 Lo guardado que pase del máximo del plan no cuenta (igual que en el Worker) y la ficha lo dice."""
 from ayuda import Banco, nuevo, datos, errores
+from bot_falso import bot
 
 A, X, Q = '#ed [data-asis]', '#ed [data-asismas="1"]', '#ed [data-asismas="-1"]'
 W = "()=>window.__WRITES.filter(w=>/^(subs|biz|pub|est)\\//.test(w[1]))"
@@ -22,6 +23,7 @@ def pon(p, **k):
 
 with Banco() as b:
     p = nuevo(b, hash_="negocio/b_full", espera=2200)
+    bot(p)  # con el 0017, la ficha espera a que el asistente confirme
     pon(p, status="active", plan="mensual", tier="arranque")
     b.ok("Con el asistente apagado y sin extra, no se ofrece", p.locator(A).count() == 1 and hay(p) == (0, 0))
     toca(p, A); b.ok("Al prenderlo sale «Extra +300 respuestas», justo después", texto(p, X) == MAS and hay(p) == (1, 0) and p.evaluate("s=>document.querySelector(s).nextElementSibling===document.querySelector('#ed [data-asismas]')", A), [texto(p, X), hay(p)])

@@ -121,6 +121,59 @@ var _renderWa=render;render=function(){_renderWa();try{WAD.pinta()}catch(e){cons
 (function(){
   /* Extras de respuestas del asistente (subs.asistMas), de +300 cada uno (contrato 2, punto 11). El plan dice cuántos cuentan, igual que en el
      Worker, y lo guardado de más no cuenta. El plan sale de ESTP.tierDe = tier() de la app; aquí la prueba va aparte, sin extras. */
+  // Mismo origen HTTPS fijo que CFG.url de la app (app/asistente.js): si cambia uno, cambia el otro.
+  var BOT_URL="https://citaly-asistente-negocios.citalyapp-cr.workers.dev",envios=new Map(),confirmados=new Map(),pendientes=new Map();
+  function llave(id){return "asis-pendiente:"+id}
+  function pendiente(id){
+    if(pendientes.has(id))return pendientes.get(id);
+    try{var v=sessionStorage.getItem(llave(id));if(v==="0"||v==="1")return v==="1"}catch(e){}
+    return null
+  }
+  function recordar(id,v){
+    if(v===null)pendientes.delete(id);else pendientes.set(id,v);
+    try{if(v===null)sessionStorage.removeItem(llave(id));else sessionStorage.setItem(llave(id),v?"1":"0")}catch(e){}
+  }
+  async function sincronizar(id,u){
+    if(!/^https:\/\/[a-z0-9.-]+$/.test(BOT_URL)||!u||u!==auth.currentUser)throw Error();
+    var ac=new AbortController(),timer;
+    try{
+      return await Promise.race([new Promise(function(_,fail){timer=setTimeout(function(){ac.abort();fail(Error())},15000)}),(async function(){
+        var tk=await u.getIdToken();
+        if(u!==auth.currentUser||ac.signal.aborted)throw Error();
+        var r=await fetch(BOT_URL+"/admin/asistente",{method:"POST",signal:ac.signal,credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",
+          headers:{"Content-Type":"application/json",authorization:"Bearer "+tk},body:JSON.stringify({negocio:id})});
+        var j=await r.json();
+        if(!r.ok||!j||j.ok!==true||j.negocio!==id||typeof j.apagado!=="boolean"||u!==auth.currentUser)throw Error();
+        return j
+      })()])
+    }finally{clearTimeout(timer)}
+  }
+  async function cambiar(id,si,reintento){
+    if(envios.has(id))return;
+    var u=auth.currentUser;
+    if(!u)return toast("Volvé a iniciar sesión");
+    envios.set(id,si);confirmados.delete(id);va();
+    try{
+      if(!reintento)await db.doc("subs/"+id).set({asist:si},{merge:true});
+      recordar(id,si);
+      for(var i=0;i<2;i++){
+        try{
+          var j=await sincronizar(id,u);
+          if(j.apagado!==!si && SUBS[id] && (SUBS[id].asist===true)===!j.apagado){
+            recordar(id,null);confirmados.set(id,!j.apagado);
+            if(E&&E.id===id)toast("El estado cambió en otra sesión. Revisá la ficha.");
+            return
+          }
+          if(j.apagado===!si){
+            recordar(id,null);confirmados.set(id,si);
+            if(E&&E.id===id)toast(si?"Prendido en Citaly ✓":"Apagado ✓");
+            return
+          }
+        }catch(e){}
+      }
+    }catch(e){if(E&&E.id===id)toast("No se pudo guardar el cambio en Citaly")}
+    finally{envios.delete(id);va()}
+  }
   var MAX={arranque:2,turbo:1,nitro:0};
   function tope(s){return !s||s.status==="trial"?0:MAX[ESTP.tierDe(s)]||0}
   function guardo(s){var n=s&&s.asistMas;return typeof n==="number"&&n%1===0&&n>0?n:0}
@@ -147,7 +200,17 @@ var _renderWa=render;render=function(){_renderWa();try{WAD.pinta()}catch(e){cons
     if(!o){var w=c.querySelector("#fWaa");if(!w)return;w.insertAdjacentHTML("afterend",'<div class="a-ln" id="fAsis"><span style="text-align:left">Asistente de WhatsApp en su número</span><span></span></div>');o=c.querySelector("#fAsis")}
     o.lastChild.innerHTML=(pr?"<b>prendido</b>":"apagado")+(k?" · extra de respuestas: "+k+" de "+T:"")+(g>k?" · tiene "+nEx(g)+" guardado"+(g>1?"s":"")+" y "+(k?"solo "+(k>1?"cuentan ":"cuenta ")+k:"en este plan no cuenta"+(g>1?"n":""))+(k?"; lo demás no cuenta":""):"");
     if(!b){var x=c.querySelector('[data-u="waa"]');if(!x)return;x.insertAdjacentHTML("afterend",'<button type="button" class="a-b" data-asis="1"></button>');b=c.querySelector("[data-asis]")}
-    b.textContent=pr?"Quitar asistente":"Prender asistente";
+    var id=E.id,p=pendiente(id),enCurso=envios.has(id);
+    b.disabled=enCurso;
+    b.textContent=enCurso?"Confirmando…":p!==null?"Reintentar confirmación":pr?"Quitar asistente":"Prender asistente";
+    if(enCurso)o.lastChild.textContent="Esperando confirmación…";
+    else if(p!==null){
+      o.lastChild.textContent=(p?"Se prendió":"Se quitó")+" en Citaly, pero el asistente no confirmó. Tocá otra vez";
+      o.lastChild.style.color="#d32222";o.lastChild.setAttribute("role","alert")
+    }else{
+      o.lastChild.style.color="";o.lastChild.removeAttribute("role");
+      if(confirmados.get(id)!==pr)o.lastChild.firstChild.textContent=pr?"Habilitado en Citaly":"Sin habilitar en Citaly";
+    }
     if(!reserva){b.insertAdjacentHTML("afterend",'<button type="button" class="a-b" data-reserva-asis></button>');reserva=c.querySelector("[data-reserva-asis]")}
     reserva.textContent=s.asistReserva?"Revisar enlace propio":"Enlace de reservas";
     bot(c,b,pr&&k<T,k>0)}
@@ -159,8 +222,10 @@ var _renderWa=render;render=function(){_renderWa();try{WAD.pinta()}catch(e){cons
     if(n>tope(SUBS[id])){toast("El plan cambió mientras tanto: revisá la ficha");return}
     db.doc("subs/"+id).set({asistMas:n},{merge:true}).then(function(){toast(d>0?"Extra puesto ✓":"Extra quitado")},function(er){toast(er.message)})});
   document.addEventListener("click",function(e){if(!(e.target.closest&&e.target.closest("#fPlan [data-asis]"))||!E||!E.id)return;var id=E.id,s=SUBS[id],b=BIZ[id]||{};if(!s||s.demo)return;var pr=s.asist===true;
+    if(envios.has(id))return;
+    if(pendiente(id)!==null)return cambiar(id,pendiente(id),true);
     if(!confirm((pr?"¿Quitarle":"¿Prenderle")+" a "+(b.name||"este negocio")+" el asistente de WhatsApp?"+(pr?"\n\nDeja de contestar, pero su número sigue conectado: si se lo volvés a prender, sigue como estaba. A los 30 días apagado se borra el permiso y tendría que conectarlo otra vez.":"\n\nAl dueño le sale en Ajustes → Avisos y conexiones → Asistente de WhatsApp, y ahí conecta su número.")))return;
-    db.doc("subs/"+id).set({asist:!pr},{merge:true}).then(function(){toast(pr?"Asistente quitado":"Asistente prendido ✓")},function(er){toast(er.message)})});
+    cambiar(id,!pr,false)});
   function va(){try{pon()}catch(e){console.error(e)}}
   var _e=edRender;edRender=function(){var r=_e.apply(this,arguments);va();return r};
   var _r=render;render=function(){var r=_r.apply(this,arguments);va();return r};

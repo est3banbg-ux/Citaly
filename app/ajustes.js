@@ -69,7 +69,7 @@
     var t=awaOn()?"Contesta en tu número lo que te preguntan":"Apagado por ahora",s=r.querySelector(".m>span");if(s.textContent!==t)s.textContent=t}
   window.awaOpen=function(){if(window.AWA){window.AWA.open();return}if(carga)return;
     if(!document.getElementById("awaCss")){var l=document.createElement("link");l.id="awaCss";l.rel="stylesheet";l.href="asistente.css?v=1";document.head.appendChild(l)}
-    carga=document.createElement("script");carga.src="asistente.js?v=3";
+    carga=document.createElement("script");carga.src="asistente.js?v=4";
     carga.onload=function(){carga=null;if(window.AWA)window.AWA.open();else toast("No se pudo abrir. Probá otra vez.")};
     carga.onerror=function(){carga.remove();carga=null;toast("Sin conexión. Probá otra vez.")};document.body.appendChild(carga)};
   /* El aviso «Tu asistente necesita una respuesta» abre /app/?asistente=1 */

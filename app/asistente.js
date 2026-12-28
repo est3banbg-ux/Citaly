@@ -36,6 +36,8 @@
     numero_no_esta_en_la_app:"Ese número no está en la app WhatsApp Business. Instalala, usala unos días con ese número y probá otra vez.",
     numero_de_otro_negocio:"Ese número ya está conectado a otro negocio de Citaly. Si es tuyo, escribinos a soporte.",
     meta_fallo:"Meta no terminó la conexión. No quedó nada a medias: probá otra vez en unos minutos.",
+    apagado:"El asistente está apagado en Citaly y desde aquí no sale nada. Contestale desde tu WhatsApp Business.",
+    falta_confirmar:"Falta un paso de nuestro lado para terminar de prender tu asistente. No es tu WhatsApp ni Meta: escribinos a soporte y lo dejamos listo.",
     no_prendido:"El asistente no está activo para tu negocio. Escribinos a soporte.",
     no_conectado:"Tu WhatsApp ya no está conectado.",
     sesion:"Tu sesión venció. Cerrá sesión y volvé a entrar.",
