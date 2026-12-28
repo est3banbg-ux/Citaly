@@ -170,6 +170,39 @@ with Banco() as b:
     x = [q for q in PUNTOS if "Confirmar" in q[0]][0]; p.mouse.click(x[1], x[2]); p.wait_for_timeout(700); p.mouse.click(x[1], x[2]); p.wait_for_timeout(600)
     b.ok("Ya sin la capa, el segundo toque sí llega al botón", any("Confirmar" in t for t in p.evaluate("()=>__AB")), p.evaluate("()=>__AB"))
     p.context.close()
+    # dictamen fd8e654: con DEDO (no ratón). En táctil el clic nace al soltar; con el dedo puesto más de 0,24 s el toque llegaba al botón.
+    xc = [q for q in PUNTOS if "Confirmar" in q[0]][0]; mal = []; vistos = []
+    CASOS = [("apenas sale", h) for h in (40, 100, 180, 240, 300, 400, 500, 800, 1400, 2200)] + [("cuando ya se va", h) for h in (60, 200, 350, 700)]
+    for cuando, sol in CASOS:
+        p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=100, antes=ESPIA)
+        p.wait_for_function(CAP)
+        if cuando == "apenas sale":
+            p.wait_for_timeout(200)
+        else:
+            p.wait_for_function("()=>document.getElementById('entF').classList.contains('fuera')")
+        c = p.context.new_cdp_session(p); w0 = p.evaluate("()=>__WRITES.length")
+        c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": xc[1], "y": xc[2]}]}); p.wait_for_timeout(sol)
+        c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); p.wait_for_timeout(900)
+        r = [p.evaluate("()=>__AB"), p.evaluate("(n)=>__WRITES.length-n", w0), p.evaluate("()=>!!document.querySelector('.sheet.on')"), p.evaluate(CAP)]
+        vistos.append(r)
+        if r[0] or r[1] or r[2] or r[3] or p.errs:
+            mal.append((cuando, sol, r, p.errs[:1]))
+        p.context.close()
+    b.ok("Con dedo: puesto de 0,04 a 2,2 s, al salir y cuando ya se va, el primer toque nunca llega a la agenda (%d casos)" % len(CASOS), not mal, mal[:4])
+    # después de ese toque la app queda normal: el siguiente toque con dedo sí confirma
+    p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=100, antes=ESPIA); p.wait_for_function(CAP); p.wait_for_timeout(200)
+    c = p.context.new_cdp_session(p)
+    for espera in (400, 0):
+        c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": xc[1], "y": xc[2]}]}); p.wait_for_timeout(espera or 80)
+        c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); p.wait_for_timeout(1100)
+    b.ok("Con dedo: el segundo toque, ya sin capa, sí llega al botón", any("Confirmar" in t for t in p.evaluate("()=>__AB")) and not p.evaluate(CAP), p.evaluate("()=>__AB"))
+    p.context.close()
+    # dedo que nunca avisa que se levantó: la capa igual se quita sola a los 4 s y la app no queda trabada
+    p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=100, antes=ESPIA); p.wait_for_function(CAP); p.wait_for_timeout(200)
+    p.evaluate("()=>document.getElementById('entF').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:%d,clientY:%d}))" % (xc[1], xc[2])); p.wait_for_timeout(4600)
+    p.mouse.click(xc[1], xc[2]); p.wait_for_timeout(500)
+    b.ok("Si el teléfono nunca avisa que se levantó el dedo, la capa se va sola y la app responde", not p.evaluate(CAP) and any("Confirmar" in t for t in p.evaluate("()=>__AB")), [p.evaluate(CAP), p.evaluate("()=>__AB")])
+    p.context.close()
     # dictamen 16c152d, 2: con la sesión y la mensualidad llegando tarde (como en un teléfono) también sale
     import comun.base as CB
     v = "SUBS.push(s);setTimeout(s.fire,0);"; viejo = CB.FALSO

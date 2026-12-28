@@ -236,7 +236,7 @@ new MutationObserver(function () { if (/^Falta tu país/.test($("suErr").textCon
 new MutationObserver(function () { if (signup.classList.contains("on")) ponPaso(pasoN, true) }).observe($("suG"), { attributes: true, attributeFilter: ["hidden"] });
 
 /* ---------- Medidas y momentos ---------- */
-var T0 = Date.now(), cap = false, relojPaso = 0, YA = false; try { YA = sessionStorage.getItem("citaly_ent") === "1" } catch (e) {}
+var T0 = Date.now(), cap = false, relojPaso = 0, dedo0 = false, quitaPend = false, traga = 0, relojDedo = 0, YA = false; try { YA = sessionStorage.getItem("citaly_ent") === "1" } catch (e) {}
 function yaSalio() { try { sessionStorage.setItem("citaly_ent", "1") } catch (e) {} }
 var activa = false, estado = "", revelada = false, logoListo = false, pendiente = "", relojes = [], escribe = false, relojFoco = 0, yAhora = null;
 function en(ms, f) { relojes.push(setTimeout(f, ms)) }
@@ -291,7 +291,12 @@ function apaga() {   // ya entró: la app queda como siempre
 }
 /* Con sesión abierta: entrada corta encima de la agenda. La agenda ya está debajo y no espera. La capa SÍ recibe los toques:
    el primero solo la quita y no llega a lo que tapa (antes pasaba de largo y confirmaba una cita sin verla; dictamen 16c152d). */
-function quitaCap() { cap = false; relojes.forEach(clearTimeout); relojes = []; H.classList.remove("entCap", "entIntro"); H.removeAttribute("data-ent"); F.classList.remove("fuera"); estado = "" }
+/* El toque que quita la capa NUNCA llega a lo que tapa (dictámenes 16c152d y fd8e654). En una pantalla táctil el clic nace al SOLTAR
+   el dedo, no al ponerlo: por eso la capa no se quita mientras haya un dedo puesto (aunque ya se haya desvanecido o le toque irse sola),
+   y el clic de ese toque se traga aunque caiga fuera de ella. */
+function quitaCap() {
+  if (dedo0) { quitaPend = true; return }
+  quitaPend = false; cap = false; relojes.forEach(clearTimeout); relojes = []; H.classList.remove("entCap", "entIntro"); H.removeAttribute("data-ent"); F.classList.remove("fuera"); estado = "" }
 function corta() {
   var t = Date.now() - T0; relojes.forEach(clearTimeout); relojes = [];
   activa = false; revelada = true; logoListo = true; cap = true; yaSalio();
@@ -313,8 +318,16 @@ function revela() {   // el barrido: la noche cruza, las cintas vuelan y sube la
   H.classList.remove("entEspera"); H.classList.add("entIntro"); pon(pendiente, false, true);
   en(1600, function () { H.classList.remove("entIntro"); H.classList.add("entListo") });
 }
+function suelta() {   // se levantó el dedo (o pasaron 4 s sin noticia de él)
+  clearTimeout(relojDedo); if (!dedo0) return; dedo0 = false; traga = Date.now() + 700;
+  if (quitaPend) setTimeout(quitaCap, 260);   // la capa aguanta un momento más: el clic de ese toque cae en ella
+}
+function tragaClic(e) {   // el clic (o lo que el navegador saque de ese toque) no pasa
+  if (!dedo0 && Date.now() > traga) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "click") traga = 0;
+}
 function adelanta() {   // un toque durante la entrada: lo que falta corre cuatro veces más rápido
-  if (cap) { relojes.forEach(clearTimeout); relojes = []; F.classList.add("fuera"); en(240, quitaCap); return }
+  if (cap) { relojes.forEach(clearTimeout); relojes = []; F.classList.add("fuera"); dedo0 = true; quitaPend = true; traga = Infinity; clearTimeout(relojDedo); relojDedo = setTimeout(suelta, 4000); return }
   if (!activa || H.classList.contains("entListo") || quieto) return;
   relojes.forEach(clearTimeout); relojes = []; logoListo = true; M.classList.add("arma", "nombre");
   if (!revelada && pendiente) { revelada = true; H.classList.remove("entEspera"); H.classList.add("entIntro"); pon(pendiente, false, true) }
@@ -351,6 +364,8 @@ function mira() {
 
 addEventListener("resize", function () { if (cap) { medir(true); return } if (!activa) return; H.classList.add("entQuieto"); if (estado === "splash" || !estado) medir(); else acomoda(false); void F.offsetWidth; H.classList.remove("entQuieto") });
 D.addEventListener("pointerdown", adelanta, true);
+["pointerup", "pointercancel", "touchend", "touchcancel"].forEach(function (t) { addEventListener(t, function () { if (dedo0) suelta() }, true) });
+["click", "auxclick", "contextmenu", "dblclick"].forEach(function (t) { addEventListener(t, tragaClic, true) });
 if (dedo) {   // en el teléfono, al escribir, la hoja sube para que el teclado no tape el campo
   D.addEventListener("focusin", function (e) { if (activa && e.target.matches && e.target.matches("#auth input,#signup input")) { clearTimeout(relojFoco); if (!escribe) { escribe = true; acomoda(true) } } });
   D.addEventListener("focusout", function () { clearTimeout(relojFoco); relojFoco = setTimeout(function () { if (escribe) { escribe = false; acomoda(true) } }, 160) });
