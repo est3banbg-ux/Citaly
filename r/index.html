@@ -23,7 +23,7 @@ for(k in s.v||{})if(/^--(acc|cta|ctaink|acct|soft|soft2|mark|hi|tint)$/.test(k)&
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../cfg.js?v=20261228c"></script>
+<script src="../cfg.js?v=20261230st8"></script>
 <style>
 /* ===== Página de reservas =====
    Se ve igual que la página web del negocio (/w/): misma plantilla, mismos colores, mismo claro/oscuro y misma letra.
@@ -549,9 +549,9 @@ function init(open){if(!VISTA)pxInit();setTimeout(function(){Array.prototype.for
   if(studioOn())studioGo();else entra()}
 function entra(){if(/[?&]go=1/.test(location.search))start();else reveal()}
 /* Citaly Studio: otra cara para esta misma reserva (r/studio/studio.js). Solo si el negocio la encendió, su plan la trae, su tipo está en la
-   lista de cfg.js y hay al menos dos personas para escoger. Se apaga para todos con CITALY.studio.on=false. Si no baja o falla, sigue la página de siempre. */
+   lista de cfg.js y hay atención individual publicada o un equipo con servicio. Se apaga para todos con CITALY.studio.on=false. Si no baja o falla, sigue la página de siempre. */
 var STU=null;
-function studioOn(){try{var c=C.studio,s=(P.web||{}).studio;return !!(c&&c.on&&s&&s.on===true&&c.planes.indexOf(P.tier)>=0&&c.tipos.indexOf(P.type)>=0&&!vehOn()&&pros().length>=2&&(P.services||[]).length&&"attachShadow" in document.body&&"inert" in document.body&&CSS.supports("height","1cqh")&&CSS.supports("color","color-mix(in srgb,red,blue)"))}catch(e){return false}}
+function studioOn(){try{var c=C.studio,s=(P.web||{}).studio;return !!(c&&c.on&&s&&s.on===true&&c.planes.indexOf(P.tier)>=0&&c.tipos.indexOf(P.type)>=0&&!vehOn()&&C.studioGente(P).some(function(p){return P.services.some(function(s){return C.proCan(p,[s])})})&&"attachShadow" in document.body&&"inert" in document.body&&CSS.supports("height","1cqh")&&CSS.supports("color","color-mix(in srgb,red,blue)"))}catch(e){return false}}
 function studioGo(){var ya=0,sigue=function(ok){if(ya)return;ya=1;clearTimeout(tm0);$("load").hidden=true;$("land").hidden=false;if(ok){STU=window.CitalyStudio;start()}else if(VISTA)parent.postMessage({citaly:"studio",op:"mal"},location.origin);else entra()},tm0=setTimeout(sigue,5000),x=document.createElement("script");
   $("load").hidden=false;$("land").hidden=true;x.src="studio/studio.js?v="+C.studio.v;x.onerror=function(){sigue()};x.onload=function(){try{window.CitalyStudio.prepara().then(function(){sigue(1)},function(){sigue()})}catch(e){sigue()}};document.head.appendChild(x)}
 /* Studio falló con la reserva empezada: se sigue aquí, en el mismo paso y con lo que ya escogió. Si la cita ya se guardó, sale «¡Listo!» */

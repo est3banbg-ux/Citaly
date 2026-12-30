@@ -21,10 +21,10 @@
   var CASI=.8,ESPERA_META=8000,ESPERA_RED=25000,CADA=30000,LEER=1500;
 
   /* ---------- hablar con el Worker del asistente ---------- */
-  function call(m,ruta,o){
+  function call(m,ruta,o,vigente){
     if(!mismo()){otraCuenta();return Promise.resolve({error:"sesion"})} // nunca sale un pedido de la pantalla de un negocio con la sesión de otro
     var bid=NEG,ac=typeof AbortController!=="undefined"?new AbortController():null,t=setTimeout(function(){if(ac)ac.abort()},ESPERA_RED);
-    return auth.currentUser.getIdToken().then(function(tk){if(bid!==NEG||!mismo())throw 0;
+    return auth.currentUser.getIdToken().then(function(tk){if(bid!==NEG||!mismo()||(vigente&&!vigente()))throw 0;
       var u=CF().url.replace(/\/+$/,"")+"/negocio/"+ruta,x={method:m,headers:{authorization:"Bearer "+tk},cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"};
       if(ac)x.signal=ac.signal;
       if(m==="GET")u+="?negocio="+encodeURIComponent(bid);else{x.headers["content-type"]="application/json";x.body=JSON.stringify(Object.assign({negocio:bid},o||{}))}
@@ -46,6 +46,7 @@
     fuera_de_24h:"Pasaron más de 24 horas desde que escribió y WhatsApp ya no deja contestarle desde aquí. Escribile desde tu WhatsApp Business.",
     tope:"Ya se usaron las respuestas de este mes. Contestale desde tu WhatsApp Business.",
     origen:"Abrí la app desde citalyapp.com y probá otra vez.",
+    personalidad_invalida:"Revisá el nombre, saludo y despedida. Usá texto breve sin enlaces, instrucciones ni promesas de reserva.",
     pedido_invalido:"Algo de lo que pusiste no se pudo leer. Revisalo y probá otra vez.",
     citaly_fallo:"No pudimos revisar tu cuenta de Citaly en este momento. No cambió nada: probá otra vez en un rato.",
     sin_configurar:"Al asistente le falta algo de nuestro lado. Escribinos a soporte.",
@@ -59,6 +60,7 @@
     aviso_es_el_numero_del_negocio:"Ese es el número del negocio. El asistente no se puede escribir a sí mismo: poné otro.",
     red:"Sin conexión. Probá otra vez.",
     dudosa:"Se cortó la conexión y no se sabe si salió. Si la pregunta sigue aquí, probá otra vez.",
+    revisar_atencion:"No pudimos confirmar la atención. Revisá la lista antes de volver a marcar el pedido.",
     servidor:"El asistente no respondió bien. Probá otra vez en un rato."};
   function errTxt(k){return Object.prototype.hasOwnProperty.call(ERR,k)?ERR[k]:"No se pudo. Probá otra vez en un rato."} // uno que la app no conozca nunca se enseña como éxito
   function u4(x){return String(x==null?"":x).replace(/\D/g,"").slice(-4)} // aunque el Worker mandara el número entero, aquí solo se ven 4
@@ -67,14 +69,15 @@
   function box(){return $("awa")}
   function pon(h){var b=box();if(!b)return false;b.innerHTML=h;return true}
   function cab(t,p){return '<h2>'+t+'</h2>'+(p?'<p class="mute small" style="margin-top:-4px">'+p+'</p>':"")}
-  function limpiar(){PEND=null;APR=null;ST=null;D={};G={};PRE={};REV="";visto=0;firma="";vista="";abiertas={};mov++;intento++;clearTimeout(tic);tic=0} // al cerrar la hoja no queda nada del cliente en memoria
+  var uidVista="";
+  function limpiar(){quitarEditor();lectura++;guardando=false;PEND=null;APR=null;ST=null;D={};G={};PRE={};REV="";visto=0;firma="";vista="";abiertas={};uidVista="";mov++;intento++;clearTimeout(tic);tic=0} // al cerrar la hoja no queda nada del cliente en memoria
   /* La pantalla es de UN negocio. Si se cierra la sesión o entra otra cuenta (aquí o en otra pestaña), se cierra y se borra ya. */
-  function mismo(){return !!(NEG&&BID===NEG&&auth.currentUser)}
+  function mismo(){return !!(NEG&&BID===NEG&&auth.currentUser&&(!uidVista||auth.currentUser.uid===uidVista))}
   function otraCuenta(){NEG="";limpiar();var b=box();if(!b)return;b.innerHTML="";if($("sh").classList.contains("on"))closeSheet()}
   auth.onAuthStateChanged(function(){if(NEG&&!mismo())otraCuenta()}); // se apunta después que la app: aquí BID ya es el nuevo
   function listo(){var c=CF();return !!(c.url&&c.appId&&c.configId)}
   function open(){
-    limpiar();NEG=BID||"";
+    limpiar();NEG=BID||"";uidVista=auth.currentUser&&auth.currentUser.uid||"";
     sheet('<div id="awa" aria-live="polite"></div>',function(){
       if(!awaOn()&&!awaOff()){pon(cab("Asistente de WhatsApp")+'<div class="warnbox">'+(ROL==="equipo"?"Solo el dueño del negocio maneja el asistente.":"El asistente todavía no está activo para tu negocio.")+'</div>');return}
       if(!listo()&&awaOff()){apagadoSin();return}
@@ -87,7 +90,7 @@
     obs=new MutationObserver(function(){var s=$("sh");if(box()&&s.classList.contains("on"))return;obs.disconnect();obs=null;limpiar();setTimeout(function(){var b=box();if(b&&!vivo())b.innerHTML=""},300)}); // lo de la memoria, ya; lo que se ve, cuando termina de irse la hoja
     obs.observe($("sh"),{attributes:true,attributeFilter:["class"]});obs.observe($("shC"),{childList:true})}
   function vivo(){var b=box();return !!(b&&mismo()&&$("sh").classList.contains("on"))}
-  function cargar(){var n=++intento;vista="cargando";pon(cab("Asistente de WhatsApp")+'<p class="mute">Cargando…</p>');
+  function cargar(){quitarEditor();guardando=false;lectura++;var n=++intento;vista="cargando";pon(cab("Asistente de WhatsApp")+'<p class="mute">Cargando…</p>');
     return call("GET","estado").then(function(j){if(n!==intento||!vivo())return;
       if(noSabe(j)){falla(j.error||"servidor",cargar);return}
       if(j.error)j=Object.assign({},j,{conectado:false}); // «no_conectado» manda, aunque también diga conectado
@@ -188,7 +191,7 @@
         if(noSabe(e)){vista="falla";pon(cab("Conectar mi WhatsApp")+'<div class="warnbox" id="awErr">Se cortó la conexión y no sabemos si tu número alcanzó a conectarse. Revisalo antes de volver a conectar.</div><button class="btn" id="awOtra">Revisar</button>');$("awOtra").onclick=cargar;return}
         ST=e;conectar(errTxt("meta_fallo"))})})}
   function conectado(j){vista="conectado";
-    pon('<div style="text-align:center"><div style="font-size:48px">✅</div><h2>Tu WhatsApp quedó conectado</h2><p><b>Quedó en pausa.</b> Para que conteste, entrá al panel y activá «Asistente contestando».</p><p id="awNum">Número terminado en <b>'+esc(u4(j.numero))+'</b></p><p class="mute">'+(j.modo==="directo"?"Cuando lo activés, contestará solo lo que sabe.":"Está en modo «Confirmar»: antes de mandar una respuesta tuya, te enseña cómo va a salir.")+'</p></div><button class="btn" id="awPn">Ver el panel</button>');
+    pon('<div style="text-align:center"><div style="font-size:48px">✅</div><h2>Tu WhatsApp quedó conectado</h2><p><b>Revisá el estado en el panel.</b> Ahí podés ver si el asistente está contestando y cambiarlo.</p><p id="awNum">Número terminado en <b>'+esc(u4(j.numero))+'</b></p><p class="mute">'+(j.modo==="directo"?"El modo directo permite contestar automáticamente.":"Está en modo «Confirmar»: antes de mandar una respuesta tuya, te enseña cómo va a salir.")+'</p></div><button class="btn" id="awPn">Ver el panel</button>');
     $("awPn").onclick=cargar}
 
   /* ---------- panel ---------- */
@@ -202,14 +205,14 @@
   function fila(t,p,c){return '<div class="waRw"><div><b>'+t+'</b><small>'+p+'</small></div>'+c+'</div>'}
   function panel(){vista="panel";firma="";
     pon(cab("Asistente de WhatsApp",'<span id="awCab"></span>')+'<div id="awAv"></div><div id="awR0"></div><div id="awP"><p class="mute">Cargando…</p></div><p class="mute small" id="awRec">💡 También podés contestar desde tu WhatsApp Business: el chat del cliente te aparece ahí, y cuando vos escribís el asistente se calla.</p><div id="awA"></div>');
-    dibCab();dibAj();traer()}
+    dibCab();dibAj();traer(true)}
   function dibCab(){if(!$("awCab"))return;
     $("awCab").innerHTML='Conectado al número terminado en <b>'+esc(u4(ST.numero))+'</b> · '+(apagado()?"apagado":act()===null?"no sabemos si está prendido":act()?"contestando":"en pausa");
     if(ST.reserva)$("awCab").insertAdjacentHTML("beforeend",'<br><span style="overflow-wrap:anywhere">'+(ST.reserva==="invalido"?"El enlace de reservas necesita revisión. Contactá a soporte.":"Enlace de reservas · "+esc(ST.reserva))+"</span>");
     var ina=avisoDe("inactivo"),dias=ina?(Date.now()-ina)/864e5:99;
     $("awAv").innerHTML=(apagado()?'<div class="warnbox" id="awOff"><b>El asistente está apagado en Citaly:</b> no le contesta a nadie. Tu número sigue conectado y no se perdió nada. Si pasa 30 días apagado se borra el permiso y hay que conectarlo otra vez. Para prenderlo, escribinos a soporte.</div>':act()===false?'<div class="warnbox" id="awPau">⏸️ En pausa: el asistente no le contesta a nadie.</div>':"")+(apagado()?"":usoAv())
       +(dias<14?'<div class="warnbox" id="awIna">WhatsApp avisó '+(hace(ina)||"hoy")+' que tenés mucho sin abrir la app WhatsApp Business. Si todavía no la abriste, abrila hoy: si no, tu número se desconecta.</div>':"")}
-  function traer(){clearTimeout(tic);var n=intento,v=mov,yo=++vta;
+  function traer(inicial){clearTimeout(tic);var n=intento,v=mov,yo=++vta;
     return call("GET","pendientes").then(function(j){if(n!==intento||!vivo()||vista!=="panel"||yo!==vta)return;
       if(ocup){tic=setTimeout(traer,1500);return}
       if(v!==mov)return traer(); // mientras venía la lista el dueño contestó algo: esa lista ya es vieja
@@ -220,7 +223,7 @@
       if(j.error){if(PEND!==null)dibPend();else $("awP").innerHTML='<div class="warnbox" id="awPE">'+esc(errTxt(j.error))+'</div><button class="btn alt" id="awPR">Probar otra vez</button>',$("awPR").onclick=traer}
       else{PEND=j.pendientes.filter(function(p){return p&&p.id!=null}).slice(0,100);var an=PRE;PRE={};PEND.forEach(function(p){var a=an[p.id],x;if(!medias(p.id,p.porConfirmar)||!a)return;x=PRE[p.id];
         if(a.h!==x.h||a.t!==x.t)cambio(p.id);else{x.n=a.n;x.v=a.v}});dibPend()} // cambió mientras lo veía: se le dice
-      if(!j.error&&codP())alDia();
+      if(!guardando&&inicial!==true)alDia();
       tic=setTimeout(function otra(){if(n!==intento||!vivo())return;if(document.hidden){tic=setTimeout(otra,CADA);return}traer()},CADA)})}
   /* Lo que está por salir es siempre lo que dice el Worker, con su huella. Sin las dos cosas no hay nada que aprobar. */
   function medias(id,x){if(x&&typeof x.texto==="string"&&x.texto&&typeof x.huella==="string"&&x.huella){PRE[id]={t:x.texto,h:x.huella};return true}delete PRE[id];return false}
@@ -238,10 +241,15 @@
     firma=f;var L=PEND;
     $("awP").innerHTML='<h3 class="awH">'+(L.length?(L.length===1?"Te espera 1 pregunta":"Te esperan "+L.length+" preguntas"):"Te esperan")+'</h3>'+(L.length?L.map(carta).join(""):REV?'<p class="mute" id="awNs">No sabemos si hay preguntas esperando.</p>':'<div class="card" id="awNada" style="box-shadow:none;text-align:center"><b>Nada por contestar 🎉</b><p class="mute small" style="margin:4px 0 0">Cuando el asistente no sepa algo, la pregunta sale aquí'+(celu()?" y te avisamos al celular":". Por ahora no te llega aviso al celular: date una vuelta por aquí")+'.</p></div>');
     Array.prototype.forEach.call($("awP").querySelectorAll("[data-n]"),ata)}
+  function permiteAtender(p){return p.avisoIncierto===true&&typeof p.id==="string"&&/^[A-Za-z0-9_-]{8,80}$/.test(p.id)&&!/^\d+$/.test(p.id)&&awaOn()}
   function carta(p,i){var u=u4(p.ultimos4!=null?p.ultimos4:p.numero),pre=PRE[p.id],h=hace(p.hora),v=D[p.id]!=null?D[p.id]:String(p.propuesta||"");
     return '<div class="card awC" data-n="'+i+'"><div class="awT"><b>'+esc(String(p.nombre||"Cliente").slice(0,60))+'</b><span class="mute small">'+(u?"···"+esc(u):"")+(h?(u?" · ":"")+h:"")+'</span></div><p class="awQ">'+esc(String(p.pregunta||"").slice(0,1500))+'</p>'
       +(pre!=null?'<div class="awV">'+(pre.n?'<p class="awN" role="alert">El texto cambió mientras lo veías. Todavía no salió nada: leelo otra vez.</p>':"")+'<small>Así le va a llegar:</small><div class="waB">'+esc(pre.t)+'</div></div><div class="awB2"><button class="btn" data-a="si">Sí, enviar</button><button class="btn alt" data-a="no">Cambiarla</button></div>'
         :'<label for="awX'+i+'">'+(p.propuesta?"El asistente propone esto. Podés cambiarlo:":"Tu respuesta")+'</label><textarea id="awX'+i+'" rows="3" maxlength="1000" placeholder="Escribí lo que le querés contestar">'+esc(v)+'</textarea><label class="awCk"><input type="checkbox" data-g="1"'+(G[p.id]?" checked":"")+'><span>Guardar esta respuesta, para que el asistente la use la próxima vez</span></label><button class="btn" data-a="env">'+(ST.modo==="directo"?"Enviar":"Ver cómo le va a llegar")+'</button>')
+      +(permiteAtender(p)?'<div class="warnbox" style="margin-top:12px"><b>Entrega del aviso sin confirmar</b><p>Si ya atendiste este pedido por tu cuenta, podés marcarlo aquí.</p>'
+        +'<div data-marca><button type="button" class="btn alt" data-a="manual">Atendido manualmente</button></div>'
+        +'<div data-verifica hidden><p id="awVer'+i+'">¿Ya atendiste este pedido? Se guardará quién lo atendió y cuándo. No se reenviará el WhatsApp ni se marcará como entregado.</p>'
+        +'<button type="button" class="btn alt" data-a="volver">Cancelar</button><button type="button" class="btn" data-a="atender" aria-describedby="awVer'+i+'">Sí, ya lo atendí</button></div></div>':"")
       +'<div class="err" role="alert"></div><button type="button" class="awDel" data-a="bor">Borrar el chat de este cliente</button></div>'}
   function quita(id){PEND=(PEND||[]).filter(function(x){return x.id!==id});delete D[id];delete G[id];delete PRE[id];if(ST)ST.esperan=PEND.length;dibPend(true)}
   function ata(c){var p=PEND[+c.dataset.n],id=p.id,e=c.querySelector(".err"),q=function(s){return c.querySelector(s)},ta=q("textarea"),g=q("[data-g]"),h=PRE[id]?PRE[id].h:"";
@@ -252,6 +260,28 @@
         if(j.error){Array.prototype.forEach.call(bs,function(x){x.disabled=false});b.textContent=t0;e.textContent=errTxt(dud&&(j.error==="red"||j.error==="servidor")?"dudosa":j.error);if(j.error==="no_esta"){toast(errTxt("no_esta"));quita(id)}else if(j.error==="tope")alDia();else if(j.error==="no_conectado")cargar();else if(j.error==="no_es_dueno"||dud&&(j.error==="red"||j.error==="servidor"))traer(); // la revisión lo confirma y, si es cierto, quita todo
           return null}
         return j})}
+    if(q('[data-a="manual"]')){
+      var uid=auth.currentUser.uid,turno=intento,marca=q("[data-marca]"),verifica=q("[data-verifica]"),manual=q('[data-a="manual"]'),volver=q('[data-a="volver"]');
+      function sigue(){return turno===intento&&vivo()&&vista==="panel"&&uid&&auth.currentUser.uid===uid}
+      // La lista puede cambiar sin redibujar si alguien está escribiendo en otra tarjeta.
+      function vigente(){return sigue()&&c.isConnected&&!REV&&PEND&&PEND.some(function(x){return x.id===id&&x.pregunta===p.pregunta&&x.hora===p.hora&&permiteAtender(x)})}
+      function revisar(){if(ocup||!sigue()||!c.isConnected)return false;if(vigente())return true;dibPend(true);traer();return false}
+      manual.onclick=function(){if(!revisar())return;marca.hidden=true;verifica.hidden=false;volver.focus()};
+      volver.onclick=function(){marca.hidden=false;verifica.hidden=true;manual.focus()};
+      q('[data-a="atender"]').onclick=function(){
+        if(verifica.hidden||!revisar())return;
+        manda(this,"Registrando…",function(){
+          return call("POST","atender",{id:id},vigente).then(function(j){
+            if(j.error==="no_es_dueno"||j.error==="no_conectado"||j.error==="sesion")return j;
+            return !j.error&&j.ok===true&&j.estado==="atendido_manualmente"&&Number.isSafeInteger(j.cuando)&&j.cuando>=1e12&&j.cuando<=8640000000000000?j:{error:"revisar_atencion"};
+          })
+        }).then(function(j){
+          if(!sigue())return;
+          if(!j){if(c.isConnected)volver.onclick();return}
+          toast("Atención manual registrada ✓");quita(id);traer()
+        })
+      }
+    }
     /* «Guardada» solo si el Worker lo dice. Si no lo dice, no se afirma. */
     function salio(j){toast(j.guardada===true?"Enviada ✓ y guardada":!G[id]?"Enviada ✓":j.guardada===false?"Enviada ✓, pero no quedó guardada para la próxima vez":"Enviada ✓. Si quedó guardada, sale en «Lo que aprendió»");APR=null;quita(id);usoMas()}
     var si=q('[data-a="si"]'),falta=si&&PRE[id].v?PRE[id].v-Date.now():0;if(falta>0){si.disabled=true;setTimeout(function(){if(si.isConnected&&!c.dataset.oc)si.disabled=false},falta)}
@@ -293,11 +323,28 @@
   function dibAvi(){var d=$("awA")&&$("awA").querySelector('[data-k="avi"]');if(!d)return;var v=$("awTl").value,f=document.activeElement===$("awTl"),w=document.createElement("div");
     w.innerHTML=secAvi();d.replaceWith(w.firstChild);d=$("awA").querySelector('[data-k="avi"]');d.ontoggle=function(){abiertas.avi=d.open};ataAvi();$("awTl").value=v;if(f)$("awTl").focus()}
   /* Pregunta cómo va: el código y las respuestas del mes. `toco`: lo pidió el dueño, y siempre se le contesta algo. */
-  function alDia(toco){var n=intento,v=mov,P=codP(),antes=ST&&u4(ST.avisoTel);
-    return call("GET","estado").then(function(j){if(n!==intento||!vivo()||vista!=="panel")return;var Q=codP();
+  var lectura=0,guardando=false;
+  function reflejaActivo(valor){
+    ST.activo=typeof valor==="boolean"?valor:null;
+    dibCab();
+    var x=$("awOn");if(!x)return;
+    x.disabled=guardando||apagado()||act()===null;
+    x.indeterminate=act()===null&&!apagado();
+    x.checked=!apagado()&&act()===true;
+    x.closest(".waRw").querySelector("small").textContent=apagado()?"Apagado en Citaly":act()===null?"Estado sin confirmar. Volveremos a consultarlo.":act()?"Contesta lo que sabe y te pregunta lo demás":"En pausa. No responde automáticamente.";
+  }
+  function revisarEstado(){if(!document.hidden&&vista==="panel"&&vivo()&&!guardando)alDia()}
+  window.addEventListener("focus",revisarEstado);
+  document.addEventListener("visibilitychange",revisarEstado);
+  function alDia(toco){if(guardando)return;var orden=++lectura,n=intento,v=mov,P=codP(),antes=ST&&u4(ST.avisoTel);
+    return call("GET","estado").then(function(j){if(n!==intento||!vivo()||vista!=="panel")return;if(orden!==lectura||guardando)return;var Q=codP();
       function dice(x){var e=$("awPe")||$("awTe"),b=$("awPv");if(b){b.disabled=false;b.textContent="Ya lo mandé"}if(e)e.textContent=x}
-      if(noSabe(j)){if(toco)dice(errTxt(j.error||"servidor"));return}
+      if(noSabe(j)){if(j.error==="no_es_dueno")return fuera();reflejaActivo(null);if(toco)dice(errTxt(j.error||"servidor"));return}
       if(j.error||j.conectado!==true){cargar();return}
+      ST.motivo=j.motivo||"";reflejaActivo(j.activo);
+      ST.personalidadDisponible=j.personalidadDisponible===true;
+      ST.personalidad=j.personalidad||null;
+      actualizarEstilo();
       if(v!==mov||(P&&P.codigo)!==(Q&&Q.codigo)){if(toco)dice("");return} // cambió algo mientras venía: esa respuesta ya es vieja
       toma({uso:j.uso,avisoTel:j.avisoTel,avisoPendiente:j.avisoPendiente,avisoWhatsapp:j.avisoWhatsapp});dibCab();dibUso();Q=codP();
       if(!P)return;
@@ -307,19 +354,131 @@
       else dice("Ese código ya no sirve: se venció o llegó mal varias veces. Guardá el número otra vez para pedir otro.")})}
 
   /* ---------- ajustes del asistente ---------- */
+  /* El servidor habilita la opción solo en la vista autenticada. La vista previa
+     recibe datos de presentación, nunca la sesión ni el contenido del panel. */
+  var editor=null;
+  function permiteEstilo(){
+    return !!(ST && ST.personalidadDisponible===true && ST.conectado===true &&
+      !apagado() && awaOn() && ROL==="dueño" && vivo());
+  }
+  function quitarEditor(){
+    if(!editor)return;
+    clearInterval(editor.reloj);
+    if(window.visualViewport){
+      visualViewport.removeEventListener("resize",editor.encajar);
+      visualViewport.removeEventListener("scroll",editor.encajar);
+    }
+    editor.dialogo.remove();
+    editor=null;
+  }
+  function actualizarEstilo(){
+    var boton=$("awPersonalidad"), trato=$("awTr"), elegido=permiteEstilo()&&ST.personalidad;
+    if(boton){
+      boton.hidden=!permiteEstilo();
+      boton.style.display=boton.hidden?"none":"";
+      boton.onclick=abrirEstilo;
+    }
+    if(trato){
+      if(elegido)trato.value=elegido.trato;
+      else if(trato.disabled)trato.value=ST.trato||"tu";
+      trato.disabled=!!elegido;
+      $("awTrNota").hidden=!elegido;
+    }
+    if(!permiteEstilo())quitarEditor();
+  }
+  function opcionesEstilo(){
+    var tipos={barberia:["barberia","pro"],salon:["salon","elegante"],unas:["unas","amigable"],
+      spa:["spa","calida"],salud:["consultorio","pro"],tatuajes:["tatuajes","casual"],
+      mascotas:["mascotas","calida"],detailing:["detailing","directa"],lavacar:["detailing","directa"],
+      pulido:["detailing","directa"],autos:["detailing","directa"],taller:["taller","directa"],
+      polarizado:["polarizados","pro"],refri:["otros","pro"],otro:["otros","pro"]};
+    var tipo=Object.prototype.hasOwnProperty.call(tipos,B.type)?B.type:"otro", par=tipos[tipo];
+    var url=ST.reserva||(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(B.slug||"")?"https://citalyapp.com/"+B.slug+"/reservar":"");
+    return {nombre:B.name||"Mi negocio",rubro:par[0],etiqueta:(C.types[tipo]||{}).n||"Otro",
+      recomendado:par[1],trato:par[1]==="elegante"?"usted":"vos",zonaHoraria:C.tzDe(B)||"America/Costa_Rica",
+      enlace:/^https:\/\/[^@\s<>]+$/i.test(url)&&url.length<=200?url:"",
+      personalidad:ST.personalidad?Object.assign({},ST.personalidad):null};
+  }
+  function abrirEstilo(){
+    if(editor||!permiteEstilo())return;
+    var n=intento,dialogo=document.createElement("dialog"),marco=document.createElement("iframe");
+    var actual=editor={dialogo:dialogo},ocupado=false;
+    function vigente(){return editor===actual&&intento===n&&permiteEstilo()}
+    function cerrar(){if(editor===actual)quitarEditor()}
+    async function guardar(valor){
+      if(!vigente()||ocupado)throw Error(errTxt("sesion"));
+      ocupado=true;
+      try{
+        var j=await call("POST","ajustes",{personalidad:valor},vigente);
+        if(!vigente())throw Error(errTxt("sesion"));
+        if(j.error){
+          if(j.error==="no_es_dueno")fuera();
+          if(j.error==="no_conectado")cargar();
+          throw Error(errTxt(j.error));
+        }
+        var recibido=j.personalidad;
+        if(valor===null?recibido!==null:!recibido||!Object.keys(valor).every(function(k){
+          return typeof valor[k]==="string"?limpio(valor[k])===recibido[k]:valor[k]===recibido[k];
+        }))throw Error("No se pudo confirmar el guardado. Revisá los ajustes.");
+        lectura++;
+        ST.personalidad=recibido;
+        actualizarEstilo();
+      }finally{ocupado=false}
+    }
+    dialogo.setAttribute("aria-label","Personalidad del asistente");
+    dialogo.style.cssText="padding:0;border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:white";
+    dialogo.oncancel=function(e){e.preventDefault()};
+    marco.title="Personalidad del asistente";
+    marco.style.cssText="display:block;width:100%;height:100%;border:0";
+    marco.onload=function(){
+      if(!vigente())return cerrar();
+      try{
+        marco.contentWindow.iniciarPersonalidad(Object.assign(opcionesEstilo(),{guardar:guardar,cerrar:cerrar}));
+        marco.focus();
+      }catch(e){cerrar();toast("No se pudo abrir Personalidad. Volvé a intentarlo.")}
+    };
+    marco.src="personalidad/index.html?v=pc2";
+    actual.reloj=setInterval(function(){if(!vigente())cerrar()},250);
+    dialogo.appendChild(marco);
+    document.body.appendChild(dialogo);
+    dialogo.showModal();
+    // El teclado móvil reduce el área visible del padre, no siempre la del iframe.
+    if(window.visualViewport){
+      actual.encajar=function(){
+        if(visualViewport.scale!==1)return;
+        dialogo.style.height=visualViewport.height+"px";
+        dialogo.style.top=visualViewport.offsetTop+"px";
+      };
+      visualViewport.addEventListener("resize",actual.encajar);
+      visualViewport.addEventListener("scroll",actual.encajar);
+      actual.encajar();
+    }
+  }
+
   var TRATO=[["vos","De vos: «¿querés que te agende?»"],["tu","De tú: «¿quieres que te agende?»"],["usted","De usted: «¿quiere que le agende?»"]];
   function dibAj(){if(!$("awA"))return;var dir=ST.modo==="directo",P=Array.isArray(ST.preguntas)?ST.preguntas:[];
     $("awA").innerHTML='<h3 class="awH">Ajustes</h3><div class="card awG" style="box-shadow:none">'
       +fila("Asistente contestando",apagado()?"Apagado en Citaly: por ahora no se puede cambiar":act()===null?"No sabemos si está prendido. Cerrá esta pantalla y volvé a abrirla":act()===false?"En pausa: no le contesta a nadie":"Contesta lo que sabe y te pregunta lo demás",'<label class="toggle"><input type="checkbox" class="tg" id="awOn" aria-label="Asistente contestando"'+(apagado()||act()===null?" disabled":act()?" checked":"")+'><span></span></label>')
       +'<div class="waRw" style="display:block"><div><b>Cuando vos contestás</b><small>'+(dir?"Directo: sale apenas la escribís":"Confirmar: te enseña cómo va a salir antes de mandarla")+'</small></div><select id="awM" aria-label="Cuando vos contestás" style="width:100%;margin-top:8px"><option value="confirmar"'+(dir?"":" selected")+'>Confirmar antes de enviar</option><option value="directo"'+(dir?" selected":"")+'>Enviar directo</option></select></div>'
       +'<div class="waRw" style="display:block"><div class="waU" id="awU">'+esc(usoT())+'</div><small>Al llegar al tope el asistente se detiene, para que Meta no te cobre.</small></div></div>'
+      +'<button id="awPersonalidad" class="btn alt" type="button" hidden>Personalidad del asistente</button>'
       +sec("apr","Lo que aprendió","Ver y borrar",'<div id="awR"><p class="mute small">Cargando…</p></div>')
-      +sec("hab","Lo que les dice","Trato, pagos y preguntas",'<label for="awAt">¿Quién atiende?</label><input id="awAt" maxlength="40" placeholder="Ej: Marta, o el equipo" value="'+esc(ST.atiende||"")+'"><label for="awTr">¿Cómo les habla a tus clientes?</label><select id="awTr">'+TRATO.map(function(t){return '<option value="'+t[0]+'"'+((ST.trato||"tu")===t[0]?" selected":"")+'>'+t[1]+'</option>'}).join("")+'</select><label for="awPg">¿Cómo te pueden pagar?</label><input id="awPg" maxlength="200" placeholder="Ej: SINPE Móvil, efectivo o tarjeta" value="'+esc(ST.pagos||"")+'"><p class="mute small" style="margin:4px 0 0">El asistente se lo dice así a tus clientes. Si lo dejás vacío, te pregunta a vos.</p><label>Preguntas que siempre te hacen</label><div id="awF"></div><button type="button" class="btn alt" id="awFm">+ Agregar una pregunta</button>'+((B.web&&B.web.faqs||[]).length?'<button type="button" class="btn alt" id="awFw">Traer las de mi página web</button>':"")+'<div class="err" id="awHe" role="alert"></div><button class="btn" id="awHs">Guardar</button>')
+      +sec("hab","Lo que les dice","Trato, pagos y preguntas",'<label for="awAt">¿Quién atiende?</label><input id="awAt" maxlength="40" placeholder="Ej: Marta, o el equipo" value="'+esc(ST.atiende||"")+'"><label for="awTr">¿Cómo les habla a tus clientes?</label><small id="awTrNota" hidden>Podés cambiar el trato en Personalidad del asistente.</small><select id="awTr">'+TRATO.map(function(t){return '<option value="'+t[0]+'"'+((ST.trato||"tu")===t[0]?" selected":"")+'>'+t[1]+'</option>'}).join("")+'</select><label for="awPg">¿Cómo te pueden pagar?</label><input id="awPg" maxlength="200" placeholder="Ej: SINPE Móvil, efectivo o tarjeta" value="'+esc(ST.pagos||"")+'"><p class="mute small" style="margin:4px 0 0">El asistente se lo dice así a tus clientes. Si lo dejás vacío, te pregunta a vos.</p><label>Preguntas que siempre te hacen</label><div id="awF"></div><button type="button" class="btn alt" id="awFm">+ Agregar una pregunta</button>'+((B.web&&B.web.faqs||[]).length?'<button type="button" class="btn alt" id="awFw">Traer las de mi página web</button>':"")+'<div class="err" id="awHe" role="alert"></div><button class="btn" id="awHs">Guardar</button>')
       +secAvi()
       +sec("des","Desconectar mi WhatsApp","",'<p class="mute small" style="margin-top:0">El asistente deja de contestar. De aquí se borran el permiso de Meta, los chats que tenía el asistente, lo que aprendió y las preguntas que esperan, y no se pueden recuperar. Tu WhatsApp Business sigue igual, con todos tus chats.</p><div class="err" id="awDe" role="alert"></div><button class="btn alt" id="awDx" style="color:var(--bad)">Desconectar</button>');
     Array.prototype.forEach.call($("awA").querySelectorAll("details"),function(d){d.ontoggle=function(){abiertas[d.dataset.k]=d.open;if(d.open&&d.dataset.k==="apr")aprendido()}});
+    actualizarEstilo();
     if(abiertas.apr)aprendido();
-    $("awOn").onchange=function(){var x=this;aj({activo:x.checked},x.checked?"Listo ✓ el asistente contesta":"En pausa ⏸️")};
+    $("awOn").onchange=function(){if(guardando)return;
+      var n=intento,valor=this.checked;guardando=true;lectura++;reflejaActivo(null);
+      call("POST","ajustes",{activo:valor}).then(function(j){
+        if(n!==intento||!vivo()||vista!=="panel")return;
+        guardando=false;
+        if(j.error==="no_es_dueno")return fuera();
+        if(j.error==="no_conectado")return cargar();
+        if(j.error||j.activo!==valor)toast("Verificando si el cambio quedó guardado.");
+        return alDia()
+      })};
     $("awM").onchange=function(){aj({modo:this.value},"Guardado ✓").then(function(){if(PEND)dibPend(true)})};
     var F=P.map(function(x){return {p:String(x&&x.p||""),r:String(x&&x.r||"")}});
     function leeF(){Array.prototype.forEach.call($("awF").querySelectorAll(".awFx"),function(d,i){F[i]={p:d.querySelector("input").value,r:d.querySelector("textarea").value}})}
@@ -330,7 +489,9 @@
     if($("awFw"))$("awFw").onclick=function(){leeF();var n=0;(B.web.faqs||[]).forEach(function(x){var p=String(x&&x.q||"").trim().slice(0,160),r=String(x&&x.a||"").trim().slice(0,300);if(p&&r&&F.length<MAXF&&!F.some(function(y){return y.p.trim().toLowerCase()===p.toLowerCase()})){F.push({p:p,r:r});n++}});dibF();toast(n?"Se agregaron "+n+". Revisalas y tocá Guardar.":"Ya estaban todas")};
     $("awHs").onclick=function(){leeF();var L=F.map(function(x){return {p:x.p.trim(),r:x.r.trim()}}).filter(function(x){return x.p||x.r}),e=$("awHe");e.textContent="";
       if(L.some(function(x){return !x.p||!x.r})){e.textContent="Hay una pregunta sin respuesta, o una respuesta sin pregunta.";return}
-      aj({atiende:$("awAt").value.trim(),trato:$("awTr").value,pagos:$("awPg").value.trim(),preguntas:L},"Guardado ✓",e,this)};
+      var datos={atiende:$("awAt").value.trim(),pagos:$("awPg").value.trim(),preguntas:L};
+      if(!$("awTr").disabled)datos.trato=$("awTr").value;
+      aj(datos,"Guardado ✓",e,this)};
     ataAvi();
     $("awDx").onclick=function(){var b=this;if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Tocá otra vez para desconectar";setTimeout(function(){if(b.isConnected&&!b.disabled){b.dataset.ok="";b.textContent="Desconectar"}},6000);return}
       var n=intento;b.disabled=true;b.textContent="Desconectando…";$("awDe").textContent="";
@@ -345,7 +506,7 @@
     return call("POST","ajustes",o).then(function(j){if(n!==intento||!vivo())return;if(b){b.disabled=false;b.textContent=t0}
       if(j.error){if(j.error==="no_conectado"){cargar();return}if(j.error==="no_es_dueno")traer();if(e)e.textContent=errTxt(j.error);else{toast(errTxt(j.error));reAj(o)}return}
       if(Object.keys(o).some(function(k){return !(k in j)})){if(e)e.textContent=errTxt("servidor");else{toast(errTxt("servidor"));reAj(o)}return} // no se dice «guardado» si el Worker no lo devuelve
-      toma(j);dibCab();dibUso();var P=o.avisoTel?cod(j.avisoPendiente):null,falta=!!P&&P.tel===u4(o.avisoTel);
+      delete j.activo;toma(j);dibCab();dibUso();var P=o.avisoTel?cod(j.avisoPendiente):null,falta=!!P&&P.tel===u4(o.avisoTel);
       if(!falta&&!Object.keys(o).every(function(k){return igual(k,o[k],j[k])&&(k!=="avisoTel"||j.avisoPendiente==null)})){if(e)e.textContent="No quedó guardado como lo pusiste. Revisalo y probá otra vez.";else{reAj(o);toast("No cambió: la pantalla te enseña cómo está ahora. Probá otra vez.")}return} // devolvió otra cosa: lo escrito no se borra
       reAj(o);toast(falta?"Falta un paso: mandá el código que ves aquí":ok)})}
   /* Lo que se pidió contra lo que quedó. El Worker junta los espacios, y del otro WhatsApp solo devuelve los últimos 4. */
@@ -355,7 +516,7 @@
     if(k==="avisoTel")return typeof b==="string"&&u4(a)===u4(b);
     return typeof a==="boolean"?a===b:limpio(a)===limpio(b)}
   /* Al guardar otro ajuste no se pierde lo que estaba escribiendo en «Lo que les dice». */
-  function reAj(o){var q=function(){return $("awA")&&$("awA").querySelector('[data-k="hab"]')},v=q();dibAj();if(v&&q()&&!("atiende" in o))q().replaceWith(v)}
+  function reAj(o){var q=function(){return $("awA")&&$("awA").querySelector('[data-k="hab"]')},v=q();dibAj();if(v&&q()&&!("atiende" in o))q().replaceWith(v);actualizarEstilo()}
   function aprendido(){if(APR){dibApr();return}if(cargando)return;cargando=1;var n=intento;
     call("GET","aprendido").then(function(j){cargando=0;if(n!==intento||!vivo()||!$("awR"))return;if(j.error){$("awR").innerHTML='<p class="small">'+esc(errTxt(j.error))+'</p>';return}if(!Array.isArray(j.aprendido)){$("awR").innerHTML='<p class="small">'+esc(errTxt("servidor"))+'</p>';return}APR=j.aprendido;dibApr()})}
   function dibApr(){if(!$("awR"))return;

@@ -21,7 +21,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="../cfg.js?v=20261228c"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261209a"></script><script src="frases.js?v=20261124a"></script>
+<script src="../cfg.js?v=20261230st8"></script><script src="novedades-auto.js?v=1"></script><script src="novedades.js?v=20261209a"></script><script src="frases.js?v=20261124a"></script>
 <style>
 .screen{display:none}.screen.on{display:block}
 html.ent:not(.entok){background:#6a4bff}html.ent:not(.entok) body{visibility:hidden} /* ?entrada=1: el fondo de la entrada mientras llega app/entrada.js, como mucho 1,5 s y una vez por apertura */
@@ -1939,10 +1939,13 @@ function stuOn(){var w=B&&B.web&&B.web.studio;return !!(w&&w.on)}
 /* sigue en la página aunque ya no se le dé a este negocio (con el apagado general, o en otro tipo de negocio, la página ya no lo muestra) */
 function stuQueda(){var s=C.studio;return !!(stuOn()&&s&&s.on&&s.tipos.indexOf(B.type)>=0)}
 /* Lo que falta para que la página de reservas muestre Studio: "" si está completo. Son las mismas condiciones de studioOn() en r/index.html */
-function stuPide(){if(modOn("vehiculo")&&(B.veh||[]).length)return "veh";var n=C.lanes({lanes:lanesPub(B)}),sv=(B.services||[]).slice(0,(C.plans[tier()]||{}).svcMax||999);
-  return prosOn(B).filter(function(p){return p.k<n&&sv.some(function(s){return C.proCan(p,[s])})}).length<2?"equipo":""}
-function stuRow(){var r=$("stuRow");if(!r)return;var h=!stuOk()&&!stuQueda();if(r.hidden!==h)r.hidden=h;if(!h)$("stuN").textContent=!stuOk()?"Sigue en tu página de reservas. Tocá para quitarlo":stuOn()&&can("stu")?({veh:"No se está viendo: no va con precio según vehículo",equipo:"No se está viendo: faltan 2 personas con algún servicio"})[stuPide()]||"Encendido ✓ en tu página de reservas":"Diseños especiales para tu página de reservas"}
-function stuFalta(){sheet('<h2>Primero, tu equipo</h2><p class="mute">Citaly Studio le muestra a tu cliente las personas que atienden para que escoja con quién. Encendé «Elegir con quién» y poné al menos 2 personas, cada una con algún servicio.</p><button class="btn" id="stQ">Ir a «Elegir con quién»</button>',function(){$("stQ").onclick=function(){openSet("quien")}})}
+function stuPide(){if(modOn("vehiculo")&&(B.veh||[]).length)return "veh";var pub=pubOf(B);
+  if(B.quien&&!pub.quien)return "equipo";
+  if(!pub.services.length)return "servicio";
+  return C.studioGente(pub,true).some(function(p){return pub.services.some(function(s){return C.proCan(p,[s])})})?"":"equipo"}
+function stuRow(){var r=$("stuRow");if(!r)return;var h=!stuOk()&&!stuQueda();if(r.hidden!==h)r.hidden=h;if(!h)$("stuN").textContent=!stuOk()?"Sigue en tu página de reservas. Tocá para quitarlo":stuOn()&&can("stu")?({veh:"No se está viendo: no va con precio según vehículo",equipo:"Revisá tu equipo y sus servicios",servicio:"Agregá un servicio para empezar"})[stuPide()]||(!B.quien&&B.web.studio.individual!==true?"Abrí Studio para publicar tu perfil individual":"Encendido ✓ en tu página de reservas"):"Diseños especiales para tu página de reservas"}
+function stuFalta(){if(stuPide()==="servicio"){sheet('<h2>Agregá un servicio</h2><p class="mute">Studio necesita al menos un servicio para que tus clientes puedan reservar. Agregalo en Ajustes y volvé a abrir Studio.</p><button class="btn" id="stListo">Entendido</button>',function(){$("stListo").onclick=function(){closeSheet()}});return}
+  sheet('<h2>Revisá cómo atendés</h2><p class="mute">Si atendés por tu cuenta, usá un solo cupo y dejá apagado «Elegir con quién». Para mostrar un equipo, activá esa opción y revisá las personas y sus servicios.</p><button class="btn" id="stQ">Ir a «Elegir con quién»</button>',function(){$("stQ").onclick=function(){openSet("quien")}})}
 function stuVeh(){sheet('<h2>Studio no va con precio según vehículo</h2><p class="mute">Tu negocio cobra según el tipo de vehículo, y los diseños de Citaly Studio todavía no lo preguntan. Tus clientes siguen reservando en la página de siempre, sin ningún problema.</p><button class="btn" id="stV">Entendido</button>',function(){$("stV").onclick=closeSheet})}
 /* Se apagó para este negocio con el diseño ya publicado: no se edita, pero el dueño lo puede quitar */
 function stuQuita(){if(ROL==="equipo"){toast("Solo el dueño del negocio cambia esto");return}
@@ -1955,18 +1958,20 @@ function stuOpen(){if(ROL==="equipo"){toast("Solo el dueño del negocio cambia e
   .then(function(){return StudioEd.abre()}).then(function(r){if(r==="pocos")stuFalta()}).catch(function(e){console.error(e);toast("No se pudo abrir Studio. Revisá tu internet e intentá otra vez.")})
   .then(function(){clearTimeout(lento);stuVa=false})}
 /* Quien sale del equipo se lleva su foto: se quita de Studio y se borra. L = las personas que quedan. Devuelve {web, fotos} o null si no hay nada que quitar. */
-function stuLimpia(L){var w=B.web&&B.web.studio;if(!w||!w.eq)return null;var eq={},f=[];Object.keys(w.eq).forEach(function(k){var e=w.eq[k]||{};if(L.some(function(p){return String(p.k)===k&&(+p.at||0)===(+e.at||0)}))eq[k]=e;else f.push(e.foto||"")});
+function stuLimpia(L){var w=B.web&&B.web.studio;if(!w||!w.eq)return null;var eq={},f=[];Object.keys(w.eq).forEach(function(k){var e=w.eq[k]||{};if(k==="-1"||L.some(function(p){return String(p.k)===k&&(+p.at||0)===(+e.at||0)}))eq[k]=e;else f.push(e.foto||"")});
   return f.length?{web:Object.assign({},B.web,{studio:Object.assign({},w,{eq:eq})}),fotos:f.filter(function(x){return /^[\w-]{1,60}$/.test(x)})}:null}
 function saveBiz(p,quiet){var ok=quiet?null:p.hours?"hor":p.services?"svc":(p.logo!=null||p.color)?"look":null;if(ok&&!(B.onb&&B.onb[ok])){p.onb=Object.assign({},B.onb||{});p.onb[ok]=true;setTimeout(function(){cheer(ok)},500)}
   Object.keys(p).forEach(function(k){B[k]=p[k]});
-  function lote(){var bt=db.batch();bt.update(db.doc("biz/"+BID),p);bt.set(db.doc("pub/"+B.slug),pubOf(B));return bt.commit()}
+  var destino=BID,ruta=B.slug;
+  function mismaCuenta(){return !!(B&&BID===destino&&B.slug===ruta)}
+  function lote(){var bt=db.batch();bt.update(db.doc("biz/"+destino),p);bt.set(db.doc("pub/"+ruta),pubOf(B));return bt.commit()}
   /* Las reglas no dejan que pub muestre más de lo que da el plan (30 nov). Si el plan acaba de bajar y a la app todavía no le
      llegó el cambio, ese guardado se rechaza: se lee subs otra vez y, si el plan cambió, se reintenta una vez con el plan nuevo. */
   var k0=tier()+"|"+lim("vid");/* el plan con el que se armó este guardado (antes de mandar: el cambio puede llegar mientras tanto) */
   return lote().catch(function(e){
-    if(!(e&&e.code==="permission-denied"&&BID))throw e;
-    return db.doc("subs/"+BID).get().then(function(d){SUB=d.exists?d.data():null;if(tier()+"|"+lim("vid")===k0)throw e;return lote()},function(){throw e})})
-  .then(function(r){if(p.services)retoTry();return r})/* reto de la prueba: si con estos servicios ya cumple, se piden los días */
+    if(!(e&&e.code==="permission-denied"&&destino&&mismaCuenta()))throw e;
+    return db.doc("subs/"+destino).get().then(function(d){if(!mismaCuenta())throw e;SUB=d.exists?d.data():null;if(tier()+"|"+lim("vid")===k0)throw e;return lote()},function(){throw e})})
+  .then(function(r){if(p.services&&mismaCuenta())retoTry();return r})/* reto de la prueba: si con estos servicios ya cumple, se piden los días */
   .catch(function(e){toast(errEs(e));throw e})}
 Array.prototype.forEach.call(document.querySelectorAll("[data-s]"),function(b){b.onclick=function(){openSet(b.dataset.s)}});
 $("out").onclick=$("payOut").onclick=function(){if(confirm("¿Cerrar sesión?"))auth.signOut()};
@@ -2067,8 +2072,8 @@ function openSet(s){
           if(qOn){if(!B.quien){P2.quienAt=Date.now();P2.lanes0=C.lanes(B)}P2.lanes=Math.max(1,C.proLanes({pros:QL}))}
           else if(B.quien)P2.lanes=Math.max(1,Math.round(+B.lanes0)||1);
           var hoyQ=ymd(new Date()),viejas=qOn&&!B.quien&&JOBS.some(function(j){return active(j)&&j.st!=="Lista"&&j.date>=hoyQ&&typeof j.wk!=="number"});
-          var sl=stuLimpia(QL);if(sl)P2.web=sl.web;
-          saveBiz(P2).then(function(){if(sl)sl.fotos.forEach(function(f){db.doc("pub/"+B.slug+"/fotos/"+f).delete().catch(function(){})});closeSheet();toast(!qOn?"Guardado ✓":viejas?"Listo ✓ Las citas que ya tenías quedaron sin asignar: abrilas y decí quién las atiende":"Listo: tus clientes ya pueden elegir con quién ✓")})}})}
+          var sl=stuLimpia(QL),equipoBid=BID,equipoSlug=B.slug;if(sl)P2.web=sl.web;
+          saveBiz(P2).then(function(){if(!B||BID!==equipoBid||B.slug!==equipoSlug)return;if(sl)sl.fotos.forEach(function(f){db.doc("pub/"+equipoSlug+"/fotos/"+f).delete().catch(function(){})});closeSheet();toast(!qOn?"Guardado ✓":viejas?"Listo ✓ Las citas que ya tenías quedaron sin asignar: abrilas y decí quién las atiende":"Listo: tus clientes ya pueden elegir con quién ✓")})}})}
   if(s==="res")sheet('<h2>Reglas de reserva</h2><label for="rL">¿Con cuánta anticipación mínima pueden reservar?</label><select id="rL">'+[[0,"Sin mínimo"],[1,"1 hora antes"],[2,"2 horas antes"],[4,"4 horas antes"],[12,"12 horas antes"],[24,"1 día antes"],[48,"2 días antes"]].map(function(o){return '<option value="'+o[0]+'"'+((B.lead==null?2:+B.lead)===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select><label for="rA">¿Hasta cuántos días adelante?</label><select id="rA">'+[7,14,21,30,45,60,90].map(function(d){return '<option value="'+d+'"'+((+B.ahead||21)===d?" selected":"")+'>'+d+' días</option>'}).join("")+'</select><label for="rP">¿Cada cuánto se ofrecen horas para reservar?</label><select id="rP">'+[[30,"Cada 30 minutos (8:00, 8:30, 9:00…)"],[60,"Cada hora (8:00, 9:00, 10:00…)"],[90,"Cada hora y media"],[120,"Cada 2 horas"],["fix","Solo a las horas que yo elija"]].map(function(o){var fx=(B.fixed||[]).length>0;return '<option value="'+o[0]+'"'+((o[0]==="fix"?fx:!fx&&(+B.slot||30)===o[0])?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select><div id="rFw"'+((B.fixed||[]).length?"":" hidden")+'><label for="rF">¿A qué horas pueden reservar?</label><input id="rF" inputmode="text" maxlength="200" placeholder="Ej: 8:00, 10:30, 1:30 pm, 3:30 pm" value="'+esc((B.fixed||[]).map(h12).join(", "))+'"><p class="mute small" style="margin:4px 0 0">Separalas con comas. Al cliente solo le salen esas horas.</p></div><label for="rC">¿Cuántos clientes podés atender a la misma hora?'+(can("cupos")?"":' <span class="lk">Turbo</span>')+'</label><select id="rC"'+(can("cupos")&&!prosOn().length?"":" disabled")+'>'+[1,2,3,4,5,6,8,10].map(function(n){return '<option value="'+n+'"'+(C.lanes(B)===n?" selected":"")+'>'+(n===1?"1 a la vez":n+" al mismo tiempo")+'</option>'}).join("")+'</select><p class="mute small" style="margin:4px 0 0">'+(prosOn().length?"Con «Elegir con quién» encendido, cada persona de tu lista atiende a un cliente a la vez: los cupos son tu gente.":"Si tenés varias personas o espacios trabajando a la par (sillas, bahías, lavadores), subilo y la página va a ofrecer esa hora hasta que se llenen los cupos.")+'</p><div style="height:16px"></div><button class="btn" id="rS">Guardar</button>',
     function(){$("rP").onchange=function(){$("rFw").hidden=this.value!=="fix"};
       $("rS").onclick=function(){var fx=$("rP").value==="fix",fl=fx?parseHoras($("rF").value):[];if(fx&&!fl.length){toast("Escribí al menos una hora, por ejemplo 8:00, 10:30");$("rF").focus();return}
@@ -2884,7 +2889,7 @@ function favSheet(){sheet('<div id="fvW"><h2>⭐ Mis atajos</h2><p class="mute s
 if($("favEd"))$("favEd").onclick=favSheet;
 if(typeof B!=="undefined"&&B)renderFavs();
 </script>
-<script src="apariencia.js?v=8"></script><script src="ajustes.js?v=1"></script><script src="numeros.js?v=3" onload="window.rubListo&&rubListo()"></script>
+<script src="apariencia.js?v=8"></script><script src="ajustes.js?v=2455a312-p2"></script><script src="numeros.js?v=3" onload="window.rubListo&&rubListo()"></script>
 <script>/* Agenda sencilla (opción, apagada de fábrica): sencilla.js solo se baja con el enlace de prueba ?sencilla=1 */try{if(/[?&]sencilla=1(?:&|$)/.test(location.search)){var snS=document.createElement("script");snS.src="sencilla.js?v=1";document.body.appendChild(snS)}}catch(e){}</script>
 <script src="menus.js?v=2"></script><!-- Menú de abajo del teléfono. Para apagarlo: DEFECTO="" en menus.js y subir ?v= -->
 </body>

@@ -54,13 +54,13 @@ var CITALY = {
   // Un negocio solo la ve si además la encendió (pub.web.studio.on), su plan está en planes y su tipo en tipos. Nada de carros.
   // abierto: true = el editor sale en la app de todos esos negocios. En false (piloto) solo sale donde el admin encendió el módulo «studio».
   // v: súbalo cuando cambie algo en r/studio/ o en app/studio/ (es el ?v= de esos archivos).
-  studio: { on: true, abierto: true, v: 4, planes: ["turbo", "nitro"], tipos: ["barberia", "salon", "unas", "spa", "tatuajes", "salud"] },
+  studio: { on: true, abierto: true, v: 8, planes: ["turbo", "nitro"], tipos: ["barberia", "salon", "unas", "spa", "tatuajes", "salud"] },
   // Módulos que se encienden por negocio desde el admin. Para agregar uno nuevo:
   // 1) se registra aquí, 2) se programa en la app/página revisando modOn(B, "clave").
   mods: {
     vehiculo: { n: "Precio según tipo de vehículo", ic: "🚙", d: "El cliente elige su vehículo al reservar y los servicios marcados cambian de precio según el tipo." },
     insumos:  { n: "Control de insumos", ic: "📦", d: "Lista de materiales con existencias, compras, uso y alerta cuando se están acabando." },
-    studio:   { n: "Citaly Studio", ic: "🪄", d: "Diseños especiales para la página de reservas, con la foto de cada persona del equipo. Solo barbería, salón, uñas, spa, tatuajes y consultorio, con plan Turbo, Nitro o en prueba." }
+    studio:   { n: "Citaly Studio", ic: "🪄", d: "Diseños especiales para la página de reservas, con tu foto o las de tu equipo. Solo barbería, salón, uñas, spa, tatuajes y consultorio, con plan Turbo, Nitro o en prueba." }
   },
   iaUrl: "https://bitter-brook-9ee2.citalyapp-cr.workers.dev/ia",
   fbLogin: true, // Facebook ya configurado y probado (Meta publicada, Firebase activo)
@@ -940,6 +940,16 @@ CITALY.anual = function (k) { var p = CITALY.plans[k]; return p && p.yr ? p.yr :
         days: arr(p.days).map(Number).filter(function (d, i, a) { return d >= 0 && d <= 6 && d === Math.round(d) && a.indexOf(d) === i; }) });
     });
     return out.sort(function (a, b) { return a.k - b.k; });
+  };
+  /* Studio individual solo representa la agenda de un cupo. La clave -1
+     queda fuera de pros, no crea empleados y nunca reserva un cupo de equipo.
+     Para una web antigua sin selector se exige la publicación individual del dueño. */
+  C.studioGente = function (b, editor) {
+    if (!b || !Array.isArray(b.services) || !b.services.length) return [];
+    if (b.quien) return C.pros(b).filter(function (p) { return p.k < C.lanes(b); });
+    var w = b.web && b.web.studio;
+    if (C.lanes(b) !== 1 || (!editor && (!w || w.individual !== true))) return [];
+    return [{ k: -1, at: 0, n: String(b.name || "Reservar").trim().slice(0, 30), sv: [], days: [] }];
   };
   /* Las personas que el cliente puede escoger. [] si está apagado o quedan menos de 2 (con una sola no hay nada que escoger). */
   C.pros = function (b) {

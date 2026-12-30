@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Citaly · Personalidad del asistente</title>
+<link rel="stylesheet" href="./fuentes.css">
+<link rel="stylesheet" href="./estilo.css">
+</head>
+<body hidden>
+<header class="top"><div class="wrap toolbar">
+  <button class="brand" id="back" title="Volver al asistente" aria-label="Volver al asistente"><i data-i="right"></i><img src="./citaly.png" alt="" width="38" height="38">Citaly</button>
+  <div class="crumb">Asistente de WhatsApp</div>
+  <div class="flex"></div>
+  <button id="demo" class="demo" aria-label="Acerca del modo de prueba"><i data-i="flask"></i><span>Modo de prueba</span></button>
+  <div id="biz" class="biz"><span class="shop"><i data-i="store"></i></span><span id="bizName"></span></div>
+</div></header>
+<main class="wrap">
+  <section class="title">
+    <div><h1>Personalidad del asistente</h1>
+    <p>Elegí cómo responde tu asistente y probalo como si fueras un cliente.</p></div>
+    <button class="primary" id="save" aria-label="Guardar cambios"><i data-i="check"></i><span>Guardar<span class="wide"> cambios</span></span></button>
+  </section>
+  <div class="layout">
+    <section class="panel config">
+      <div class="row sectionHead"><h2><i data-i="spark"></i>Estilo de conversación</h2>
+        <button class="sector" id="sector" aria-label="Ajustes de conversación" title="Ajustes de conversación"></button>
+      </div>
+      <div id="styles" class="styles" role="group" aria-label="Personalidades"></div>
+      <div class="customRow">
+        <button id="custom" class="custom" aria-pressed="false">
+          <span class="slot"><i data-i="sliders"></i></span>
+          <span><strong>Personalizada</strong><span class="smallSub">Creá un estilo propio para tu negocio</span></span>
+          <i data-i="right"></i>
+        </button>
+        <button id="mobileSettings" class="plain" aria-label="Ajustes de trato, emojis y respuestas"><i data-i="tune"></i>Ajustes</button>
+      </div>
+      <div class="fine">
+        <div class="row"><label id="formality"><i data-i="talk"></i>Trato al cliente</label>
+         <div class="segments" role="group" aria-labelledby="formality" id="trato"></div>
+        </div>
+        <div class="row"><label for="emoji"><i data-i="smile"></i>Usar emojis</label>
+          <button id="emoji" role="switch" class="switch" aria-label="Usar emojis" aria-checked="true"></button>
+        </div>
+      </div>
+    </section>
+    <section class="panel chat" aria-label="Chat de prueba de WhatsApp">
+      <div class="chatHeader row">
+        <div class="identity">
+          <div id="avatar"></div>
+          <div class="nameblock"><h2 id="chatName"></h2><span class="subname"><i data-i="wa"></i><span id="status">Simulador de WhatsApp</span></span></div>
+        </div>
+        <div class="actions">
+          <button class="plain" id="compare" title="Comparar respuestas"><i data-i="columns"></i>Comparar</button>
+          <button class="iconbtn" id="restart" aria-label="Empezar un chat nuevo" title="Empezar de nuevo"><i data-i="restart"></i></button>
+        </div>
+      </div>
+      <div class="wall" id="wall">
+        <div id="chatLog" role="log" aria-label="Conversación simulada" tabindex="0"></div>
+        <div class="suggestions" id="suggestions" aria-label="Mensajes sugeridos para el cliente"></div>
+        <form id="composer" autocomplete="off">
+          <div class="inputBox">
+            <button type="button" id="smile" class="iconbtn" title="Agregar emoji" aria-label="Agregar emoji"><i data-i="smile"></i></button>
+            <textarea rows="1" maxlength="500" id="entry" placeholder="Escribí como cliente…" aria-label="Escribí como cliente"></textarea>
+            <div id="picker" hidden></div>
+          </div>
+          <button id="send" type="submit" aria-label="Enviar mensaje de prueba"><i data-i="send"></i></button>
+        </form>
+      </div>
+      <button class="safety" id="safety"><i data-i="shield"></i><span>Datos ficticios<span class="sep"> · </span>Sin mensajes ni reservas reales</span></button>
+    </section>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modalHeader row"><h2 id="modalTitle"></h2><button id="close" class="iconbtn" aria-label="Cerrar"><i data-i="x"></i></button></div><div id="modalBody"></div><div id="modalFooter"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="./motor.js"></script>
+<script src="./graficos.js"></script>
+<script src="./interfaz.js"></script>
+</body></html>

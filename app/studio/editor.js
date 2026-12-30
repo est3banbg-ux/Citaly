@@ -35,10 +35,12 @@ const FABRICA = { barberia: ["portada", "vitral"], salon: ["espejos", "caracola"
 /* ---------- lo que se guarda, siempre en el mismo orden y sin lo que sobra: así dos diseños iguales se comparan como texto ---------- */
 function norma(w) {
   if (!w || typeof w !== "object") return null; const n = { v: 1, on: w.on !== false, tema: String(w.tema || "portada"), pal: String(w.pal || "vitral") }, t = (k, m) => { const v = typeof w[k] === "string" ? w[k].replace(/\s+/g, " ").trim().slice(0, m) : ""; if (v) n[k] = v };
-  if (w.pal === "propio" && w.base) n.base = String(w.base).toLowerCase(); t("pregunta", 40); t("lema", 60);
+  if (w.pal === "propio" && w.base) n.base = String(w.base).toLowerCase(); t("pregunta", 40); t("lema", 60); if (w.ent === "logo") n.ent = "logo"; if (w.bn === true && T.DOS.has(n.tema)) n.bn = true;      // las personas en blanco y negro solo cuentan en los de dos tintas
   const s = w.snd; if (s && typeof s === "object") { const x = {}; if (s.modo && s.modo !== "si") x.modo = s.modo; if (+s.v && +s.v !== 1) x.v = +s.v; if (s.p && s.p !== "casa") x.p = s.p; const m = {}; Object.keys(s.m || {}).sort().forEach(k => { if (s.m[k] !== (s.p || "casa")) m[k] = s.m[k] }); if (Object.keys(m).length) x.m = m; if (Object.keys(x).length) n.snd = x }
-  n.eq = {}; C.prosAll(B).forEach(p => {                       // también los que están en pausa: al volver conservan su foto
+  if (w.individual === true) n.individual = true;
+  n.eq = {}; personasGuardadas().forEach(p => {                       // también los que están en pausa: al volver conservan su foto
     const e = w.eq && w.eq[p.k]; if (!e || (+e.at || 0) !== (+p.at || 0)) return; const o = { at: +p.at || 0 }, x = typeof e.x === "string" ? e.x.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+    if (p.k === -1 && typeof e.alias === "string" && e.alias.trim()) o.alias = e.alias.replace(/\s+/g, " ").trim().slice(0, 30);
     if (x) o.x = x; if (e.c) o.c = String(e.c).toLowerCase(); if (e.s) o.s = String(e.s); if (e.foto) { o.foto = String(e.foto); if (e.marco === true) o.marco = true } if (Object.keys(o).length > 1) n.eq[p.k] = o;
   }); return n;
 }
@@ -46,9 +48,10 @@ const texto = w => JSON.stringify(norma(w)), fotosDe = w => Object.values((w && 
 const publicado = () => norma((B.web || {}).studio), sinPublicar = () => { const p = publicado(); return !p || !p.on || texto({ ...W, on: true }) !== texto(p) };
 const mismaGente = j => { try { return JSON.stringify(norma(JSON.parse(j))) } catch { return j } };      // lo publicado de antes, sin quien ya salió del equipo: que alguien se vaya no es «otro diseño»
 let dudoso = false; const pendiente = () => dudoso || sinPublicar();      // dudoso = se mandó a guardar y no sabemos si llegó: se puede volver a intentar
-const deQuien = ids => C.prosAll(B).filter(p => { const e = W.eq[p.k]; return e && ids.includes(e.foto) }).map(p => p.n).join(" y ");
+const personasGuardadas = () => C.prosAll(B).concat({ k: -1, at: 0, n: "Tu perfil" });
+const deQuien = ids => personasGuardadas().filter(p => { const e = W.eq[p.k]; return e && ids.includes(e.foto) }).map(p => p.n).join(" y ");
 const eqDe = p => { const e = W.eq[p.k]; return e && (+e.at || 0) === (+p.at || 0) ? e : W.eq[p.k] = { at: +p.at || 0 } };
-function rehace() { N.web = { studio: { ...W, on: true } }; D = T.limpia(N, GENTE); D.muestra = true; D.op.forEach(o => { if (F[o.fid]) o.foto = F[o.fid]; else { delete o.foto; delete o.marco } }) }
+function rehace() { if (!N.quien) W.individual = true; else delete W.individual; N.web = { studio: { ...W, on: true } }; D = T.limpia(N, GENTE); D.muestra = true; D.op.forEach(o => { if (F[o.fid]) o.foto = F[o.fid]; else { delete o.foto; delete o.marco } }) }
 const gente = () => D.op, laDe = k => D.op.find(o => o.k === k);
 
 /* ---------- borradores en este aparato ---------- */
@@ -132,7 +135,7 @@ function oyeVista(e) {
   if (d.op === "listo") { m.listo = true; clearTimeout(m.t); m.tiene.clear(); return manda1(m, true) } if (d.op === "mal") return malVista(); if (d.op !== "toca" || Ed.modo === "probar") return;
   const campo = id => { abreTab("textos"); setTimeout(() => $(id)?.focus({ preventScroll: true }), 60) };
   if (d.que === "persona") return laDe(d.k) && abrePersona(d.k); if (d.que === "equipo") return abreTab("equipo"); if (d.que === "son") return abreTab("son"); if (d.que === "lema") return campo("tLem"); if (d.que === "pregunta") return campo("tPre");
-  if (d.que === "nombre") return avisa("El nombre del negocio se cambia en Ajustes, en «Mi negocio»."); if (d.que === "servicio") return avisa("Los servicios y sus precios se cambian en Ajustes, en «Servicios y precios»."); if (d.que === "hora") return avisa("Las horas libres salen solas de tu agenda."); if (d.que === "fijo") return avisa("Este texto se arma solo con lo que escoge el cliente.");
+  if (d.que === "nombre") return avisa(conLogo() && D.logo ? "El logo se cambia en Ajustes, en «Logo y color»." : "El nombre del negocio se cambia en Ajustes, en «Mi negocio»."); if (d.que === "servicio") return avisa("Los servicios y sus precios se cambian en Ajustes, en «Servicios y precios»."); if (d.que === "hora") return avisa("Las horas libres salen solas de tu agenda."); if (d.que === "fijo") return avisa("Este texto se arma solo con lo que escoge el cliente.");
   if (d.que === "seguir") { const L = PANT.map(p => p[0]); verPantalla(L[(L.indexOf(Ed.pant) + 1) % L.length]) }
 }
 
@@ -216,38 +219,53 @@ function ajusteFoto(p, Cx) {
 
 /* ---------- panel ---------- */
 function mini(d, m, an, al) {
-  const e = document.createElement("div"); e.className = "mini"; e.dataset.m = m; e.style.cssText = `position:relative;overflow:hidden;width:${an}px;height:${al}px`; T.ponColores(e, d);
-  const x = document.createElement("div"); x.className = "esc"; x.inert = true; x.style.cssText = `inset:auto;left:0;top:0;width:390px;height:${390 * al / an}px;transform:scale(${an / 390});transform-origin:0 0`; e.append(x); e.pinta = () => T.pintaEsc(x, d, m); return e;
+  if (d.op.length > 6 && T.DOS.has(m) !== T.DOS.has(d.tema)) d = { ...d, grupos: T.agrupa(d.op, m), g: 0 };      // los de dos tintas van en un solo grupo
+  const e = document.createElement("div"), ci = T.CON_ESCENA.has(m); e.className = "mini" + (ci ? " ci" : ""); e.dataset.m = m; e.style.cssText = `position:relative;overflow:hidden;width:${an}px;height:${al}px`; T.ponColores(e, d, m);
+  const x = document.createElement("div"); x.className = "esc"; x.inert = true; x.style.cssText = `inset:auto;left:0;top:0;width:390px;height:${390 * al / an}px;transform:scale(${an / 390});transform-origin:0 0`; e.append(x);
+  /* los tres de escena propia van en un archivo aparte: si todavía no llegó, la miniatura toma sus colores y se pinta apenas llegue */
+  e.pinta = () => { T.pintaEsc(x, d, m); if (ci && !x.firstChild) T.traeCine(R).then(() => { if (!e.isConnected) return; T.ponColores(e, d, m); T.pintaEsc(x, d, m) }).catch(() => { }) }; return e;
 }
 /* el color del negocio y otros tres; si uno es casi el mismo, no se repite */
 const unSolo = () => { const n = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), b = /^#[0-9a-f]{6}$/i.test(B.color || "") ? B.color.toLowerCase() : "#6c4cf5"; return [b, ...["#1f3dd8", "#0b6b4b", "#c2183c", "#e0561f"].filter(c => n(c).reduce((s, x, i) => s + Math.abs(x - n(b)[i]), 0) > 40)].slice(0, 4) };
 const puntos = (sel, cs) => cs.map(c => `<button class="pt${c === sel ? " on" : ""}" data-c="${c}" style="--k:${c}" aria-label="Color ${c}" aria-pressed="${c === sel}"></button>`).join("") + `<label class="pt mas" title="Otro color"><input type="color" value="${sel || "#6c4cf5"}" aria-label="Otro color"></label>`;
 const cara = o => `<div class="ft" style="--cx:39px;--cy:${o.marco ? 28 : 43}px;--f:${o.marco ? .2 : .34}">${T.foto(o, D)}</div>`;
+const dosT = () => T.DOS.has(D.tema);      // el diseño escogido va en dos tintas
+const escena = () => T.CON_ESCENA.has(D.tema), conLogo = () => dosT() || escena();      // escena = Contraste, Visita o Carta. Todos estos abren siempre con el logo
 const temaSirve = k => nitro() || T.DE_TURBO.tema.includes(k), paqSirve = k => nitro() || T.DE_TURBO.son.includes(k);
 const ajena = (Cx, f) => { const y = Cx.scrollTop, x = Cx.querySelector(".e-fila")?.scrollLeft; f(); Cx.scrollTop = y; const z = Cx.querySelector(".e-fila"); if (z && x) z.scrollLeft = x };      // volver a pintar sin perder el lugar
 
+/* la entrada abre con el nombre o con el logo. Los de dos tintas y los de escena propia siempre abren con el logo, si el negocio ya lo puso */
+const conQue = () => {
+  const l = D.logo, d = conLogo(); if (!l) return `<p class="ayu">${d ? "Este diseño abre con tu logo. Como todavía no lo pusiste, sale el nombre." : "Si ponés tu logo, la página puede abrir con él."} Se pone en Ajustes, en «Logo y color».</p>`;
+  return d ? '<p class="ayu">Este diseño abre con tu logo. Se cambia en Ajustes, en «Logo y color».</p>' : `<p class="sub">Con qué abre la página</p><div class="ssg abr" role="group" aria-label="Con qué abre la página">${[["", "Con el nombre"], ["1", "Con el logo"]].map(([k, n]) => `<button data-e="${k}" class="${!!k === !!D.ent ? "on" : ""}" aria-pressed="${!!k === !!D.ent}">${n}</button>`).join("")}</div>`;
+};
 const VISTAS = {
   tema(Cx) {
-    Cx.innerHTML = `<div class="e-fila temas"></div>`; const L = Cx.firstChild, ancho = innerWidth >= 900, an = ancho ? 104 : 92, al = ancho ? 162 : 142, ms = [];
+    Cx.innerHTML = `<div class="e-fila temas"></div><div class="gbn"></div>`; const L = Cx.firstChild, G = Cx.lastChild, ancho = innerWidth >= 900, an = ancho ? 104 : 92, al = ancho ? 162 : 142, ms = [];
     T.TEMAS.forEach(t => { const b = document.createElement("button"), on = t.k === D.tema, si = temaSirve(t.k); b.className = "tm" + (on ? " on" : "") + (si ? "" : " cerr"); b.dataset.t = t.k; b.setAttribute("aria-pressed", on); const m = mini(D, t.k, an, al); b.append(m, t.n); if (!si) b.insertAdjacentHTML("beforeend", "<em>Nitro</em>"); L.append(b); ms.push(m); m.pinta() });
-    const on = L.querySelector(".on"); if (on) L.scrollLeft = Math.max(0, on.offsetLeft - 130); const v = turno; Promise.all(Object.values(T.LETRAS).flat().map(l => document.fonts.load(l))).then(() => { if (v === turno) ms.forEach(m => m.isConnected && m.pinta()) }).catch(() => { });
-    L.onclick = e => { const b = e.target.closest(".tm"); if (!b) return; const k = b.dataset.t; if (!temaSirve(k)) return pideNitro("Con Nitro tenés los nueve diseños."); if (k === W.tema && k === D.tema) return; if (Ed.pant !== "esc") verPantalla("esc", null); cambia(w => w.tema = k); L.querySelectorAll(".tm").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b) }) };
+    const on = L.querySelector(".tm.on"); if (on) L.scrollLeft = Math.max(0, on.offsetLeft - 130); const v = turno; Promise.all(Object.values(T.LETRAS).flat().map(l => document.fonts.load(l))).then(() => { if (v === turno) ms.forEach(m => m.isConnected && m.pinta()) }).catch(() => { });
+    /* solo en los de dos tintas: las personas a color (así vienen) o en blanco y negro. Queda siempre a la vista, abajo de la lista */
+    const opBN = () => { G.innerHTML = dosT() ? `<b>Las personas</b><div class="ssg" role="group" aria-label="Las personas">${[["", "A color"], ["1", "En blanco y negro"]].map(([k, n]) => `<button data-bn="${k}" class="${!!k === D.bn ? "on" : ""}" aria-pressed="${!!k === D.bn}">${n}</button>`).join("")}</div>` : "" }; opBN();
+    G.onclick = e => { const b = e.target.closest("button"); if (!b || !!b.dataset.bn === D.bn) return; if (Ed.pant !== "esc") verPantalla("esc", null); cambia(w => { if (b.dataset.bn) w.bn = true; else delete w.bn }); opBN(); G.querySelector(".on").focus({ preventScroll: true }); ms.forEach(m => T.DOS.has(m.dataset.m) && T.ponColores(m, D, m.dataset.m)) };
+    L.onclick = e => { const b = e.target.closest(".tm"); if (!b) return; const k = b.dataset.t; if (!temaSirve(k)) return pideNitro("Con Nitro tenés los quince diseños."); if (k === W.tema && k === D.tema) return; if (Ed.pant !== "esc") verPantalla("esc", null); cambia(w => w.tema = k); L.querySelectorAll(".tm").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b) }); opBN(); if (dosT()) b.scrollIntoView({ block: "nearest", inline: "nearest" }) };
   },
   color(Cx) {
-    Cx.innerHTML = `<div class="e-fila pals">${T.COLORES.map(p => `<button class="pl${D.pal === p.k ? " on" : ""}" data-k="${p.k}" style="--pa:${p.p}" aria-pressed="${D.pal === p.k}"><i>${p.c.slice(0, 4).map(c => `<s style="background:${c}"></s>`).join("")}</i>${p.n}</button>`).join("")}</div><div class="pro"><span>Un solo color</span>${puntos(D.pal === "propio" ? D.base : "", unSolo())}</div>`;
-    const L = Cx.firstChild, on = L.querySelector(".on"), limpia = w => Object.values(w.eq).forEach(o => delete o.c), otra = () => ajena(Cx, () => VISTAS.color(Cx)), propio = c => w => { w.pal = "propio"; w.base = c; limpia(w) }; if (on) L.scrollLeft = Math.max(0, on.offsetLeft - 130);
+    const dos = dosT(), pals = dos ? [...T.COLORES].sort((x, y) => !!y.a - !!x.a) : T.COLORES;
+    Cx.innerHTML = `<div class="e-fila pals">${pals.map(p => `<button class="pl${D.pal === p.k ? " on" : ""}" data-k="${p.k}" style="--pa:${p.p}" aria-pressed="${D.pal === p.k}">${p.a ? `<i class="par" style="--a:${p.a};--b:${p.b}"></i>` : `<i>${p.c.slice(0, 4).map(c => `<s style="background:${c}"></s>`).join("")}</i>`}${p.n}</button>`).join("")}</div>${dos ? '<p class="ayu">Este diseño va en dos tintas: escogé uno de los pares. Con los demás colores sale en papel y tinta.</p>' : ""}<div class="pro"><span>Un solo color</span>${puntos(D.pal === "propio" ? D.base : "", unSolo())}</div>`;
+    const L = Cx.firstChild, on = L.querySelector(".on"), limpia = w => Object.values(w.eq).forEach(o => delete o.c), otra = () => ajena(Cx, () => VISTAS.color(Cx)), propio = c => w => { w.pal = "propio"; w.base = c; limpia(w) }; if (on && (!dos || on.querySelector(".par"))) L.scrollLeft = Math.max(0, on.offsetLeft - 130);
     L.onclick = e => { const b = e.target.closest(".pl"); if (b) { cambia(w => { w.pal = b.dataset.k; delete w.base; limpia(w) }); otra() } };
     Cx.querySelector(".pro").onclick = e => { const b = e.target.closest("button"); if (b) { cambia(propio(b.dataset.c)); otra() } }; const i = Cx.querySelector("input"); i.onfocus = i.onpointerdown = recuerda; i.oninput = () => { propio(i.value)(W); repinta() }; i.onchange = otra;
   },
   equipo(Cx) {
     const o = Ed.per !== null && laDe(Ed.per); if (o) return persona(Cx, o);
     const sin = GENTE.length - gente().length;
-    Cx.innerHTML = `<div class="e-fila gente">${gente().map(o => `<button class="pe" data-k="${o.k}" style="--k:${T.colorDe(D, o)}"><div class="ca">${cara(o)}</div><span>${esc(o.n)}</span></button>`).join("")}</div><p class="ayu">Tocá a alguien para ponerle foto, color y sonido.${sin > 0 ? ` ${sin === 1 ? "Hay una persona que no sale" : `Hay ${sin} personas que no salen`} porque no tiene${sin === 1 ? "" : "n"} servicios.` : ""}</p><div class="bot"><button id="aEquipo">Agregar, quitar o cambiar nombres</button></div>`;
+    Cx.innerHTML = `<div class="e-fila gente">${gente().map(o => `<button class="pe" data-k="${o.k}" style="--k:${T.colorDe(D, o)}"><div class="ca">${cara(o)}</div><span>${esc(o.n)}</span></button>`).join("")}</div><p class="ayu">${N.quien ? "Tocá a alguien para ponerle foto, color y sonido." : "Tocá tu perfil para elegir tu nombre público, foto y color."}${sin > 0 ? ` ${sin === 1 ? "Hay una persona que no sale" : `Hay ${sin} personas que no salen`} porque no tiene${sin === 1 ? "" : "n"} servicios.` : ""}</p><div class="bot"><button id="aEquipo">${N.quien ? "Agregar, quitar o cambiar nombres" : "Configurar un equipo"}</button></div>`;
     Cx.firstChild.onclick = e => { const b = e.target.closest(".pe"); if (b) abrePersona(+b.dataset.k) }; Cx.querySelector("#aEquipo").onclick = async () => { await cierra(); openSet("quien") };
   },
   textos(Cx) {
     const pre = T.limpia({ ...N, web: { studio: { ...W, pregunta: "", lema: "" } } }, GENTE);
-    Cx.innerHTML = `<label class="cam">La pregunta para escoger<input id="tPre" value="${esc(W.pregunta || "")}" maxlength="40" placeholder="${esc(pre.pregunta)}"></label><label class="cam">Frase debajo del nombre, en la entrada<input id="tLem" value="${esc(W.lema || "")}" maxlength="60" placeholder="${esc(pre.lema || "Por ejemplo: con cita, sin hacer fila")}"></label><p class="ayu">Si dejás un campo vacío, sale el texto en gris. A tus clientes la página les habla de usted.</p>`;
+    Cx.innerHTML = `<label class="cam">${D.op.length === 1 ? "Título de bienvenida" : "La pregunta para escoger"}<input id="tPre" value="${esc(W.pregunta || "")}" maxlength="40" placeholder="${esc(pre.pregunta)}"></label><label class="cam">Frase debajo del nombre, en la entrada<input id="tLem" value="${esc(W.lema || "")}" maxlength="60" placeholder="${esc(pre.lema || "Por ejemplo: con cita, sin hacer fila")}"></label><p class="ayu">Si dejás un campo vacío, sale el texto en gris. A tus clientes la página les habla de usted.</p>${conQue()}`;
+    Cx.querySelectorAll(".abr button").forEach(b => b.onclick = () => { cambia(w => { if (b.dataset.e) w.ent = "logo"; else delete w.ent }); verPantalla("por", null); ajena(Cx, () => VISTAS.textos(Cx)) });
     Cx.oninput = e => { const k = { tPre: "pregunta", tLem: "lema" }[e.target.id]; if (!k) return; if (e.target.value.trim()) W[k] = e.target.value; else delete W[k]; repinta() };
     Cx.onfocusin = null; Cx.querySelectorAll("input").forEach(i => i.onfocus = () => { recuerda(); verPantalla(i.id === "tLem" ? "por" : "esc", null) });
   },
@@ -279,11 +297,15 @@ const VISTAS = {
 };
 function persona(Cx, o) {
   const p = o.p, e = eqDe(p), P2 = T.paleta(D), c = T.colorDe(D, o), sinX = T.limpia({ ...N, web: { studio: { ...W, eq: {} } } }, GENTE).op.find(z => z.k === o.k)?.x || "";
-  Cx.innerHTML = `<div class="ce" style="--k:${c}"><div class="ca" id="cFoto"><div class="ft" style="--cx:48px;--cy:${o.marco ? 28 : 34}px;--f:.2">${T.foto(o, D)}</div></div><div><p class="nomp">${esc(o.n)}</p><label class="cam">Qué hace<input id="cDet" value="${esc(e.x || "")}" maxlength="40" placeholder="${esc(sinX || "Por ejemplo: color y mechas")}"></label></div></div>
+  Cx.innerHTML = `<div class="ce" style="--k:${c}"><div class="ca" id="cFoto"><div class="ft" style="--cx:48px;--cy:${o.marco ? 28 : 34}px;--f:.2">${T.foto(o, D)}</div></div><div>${p.k === -1 ? `<label class="cam">Nombre público<input id="cAlias" maxlength="30" value="${esc(e.alias || "")}" placeholder="${esc(N.name)}"></label>` : `<p class="nomp">${esc(o.n)}</p>`}<label class="cam">Qué hace<input id="cDet" value="${esc(e.x || "")}" maxlength="40" placeholder="${esc(sinX || "Por ejemplo: color y mechas")}"></label></div></div>
   <div class="bot"><label class="pri" id="cSube">${o.foto ? "Cambiar foto" : "Poner foto"}<input type="file" id="cArch" accept="image/*"></label>${o.foto ? `<button id="cSin">Sin foto</button>` : ""}</div>${o.foto ? "" : `<p class="ayu">De frente, con buena luz y desde la cintura. El fondo se quita solo, en este aparato.</p>`}
-  <p class="sub" id="cColor">Color</p><div class="pts">${puntos(o.c || c, P2.c)}</div>
+  <p class="sub" id="cColor">Color</p><div class="pts">${puntos(o.c || c, P2.c)}</div>${conLogo() ? `<p class="ayu">El diseño que tenés ${escena() ? "usa los mismos colores para todos" : "va en dos tintas"} y no usa el color de cada persona. Se ve si escogés otro.</p>` : ""}
   <p class="sub">Cómo suena al escoger a esta persona${nitro() ? "" : " <em>Nitro</em>"}</p>${nitro() ? `<div class="msr per"><select id="cSon" aria-label="Su sonido"><option value="">Sin sonido propio</option>${T.SONIDOS_P.map(k => `<option value="${k}"${k === e.s ? " selected" : ""}>${SPER[k] || k}</option>`).join("")}</select><button class="oir" id="cOir" aria-label="Oír su sonido">${svg("oir")}</button></div>` : `<div class="bot"><button id="cNit">Ver los 34 sonidos</button></div>`}`;
   const q = s => Cx.querySelector(s), otra = () => { if (viendo(o.k)) ajena(Cx, () => persona(Cx, laDe(o.k))) }; Cx.oninput = Cx.onchange = Cx.onclick = null; q("#cFoto .ft").firstElementChild?.setAttribute("draggable", "false");
+  if (q("#cAlias")) {
+    q("#cAlias").onfocus = recuerda;
+    q("#cAlias").oninput = ev => { const x = eqDe(p); if (ev.target.value.trim()) x.alias = ev.target.value; else delete x.alias; repinta() };
+  }
   q("#cDet").onfocus = recuerda; q("#cDet").oninput = ev => { const x = eqDe(p); if (ev.target.value.trim()) x.x = ev.target.value; else delete x.x; repinta() };
   q(".pts").onclick = ev => { const b = ev.target.closest("button"); if (b) { cambia(() => eqDe(p).c = b.dataset.c); otra() } }; const ic = q(".pts input"); ic.onfocus = ic.onpointerdown = recuerda; ic.oninput = () => { eqDe(p).c = ic.value; repinta() }; ic.onchange = otra;
   if (q("#cSin")) q("#cSin").onclick = () => { sueltaAjuste(); cambia(() => { const x = eqDe(p); delete x.foto; delete x.marco }); otra() }; q("#cArch").onchange = ev => { const f = ev.target.files[0]; if (f) subeFoto(f, p, Cx) };
@@ -318,8 +340,16 @@ async function faltantes() {
 async function bajaFotos(w, fo) {
   const no = []; await Promise.all(fotosDe(norma(w)).filter(id => !fo[id]).map(id => conTope(refFoto(id).get(), 9000).then(d => { const u = d.exists ? T.fotoBuena((d.data() || {}).img) : ""; if (u) fo[id] = u; else no.push(id) }).catch(() => { no.push(id) }))); return no;
 }
+// La sesión puede seguir siendo la misma aunque otro dispositivo cambie el equipo.
+const modalidad = n => JSON.stringify([n.tier, n.type, n.quien, n.lanes, n.pros, n.services]);
+function sigueEnModo(yo) {
+  if (!sigo(yo)) return false;
+  if (ROL !== "equipo" && !stuPide() && modalidad(pubOf(B)) === modalidad(N)) return true;
+  avisa("La configuración cambió. Cerrá y volvé a abrir Studio para revisar el diseño antes de publicar.", 7000);
+  return false;
+}
 async function publica() {
-  if (ocupado || !pendiente()) return; if (sueltaAjuste()) panel(); const v = turno, yo = YO, sigue = () => ab && v === turno && sigo(yo); if (!sigue()) return; const ahora = JSON.stringify(publicado()), otro = ahora !== mismaGente(base) && ahora !== mio;
+  if (ocupado || !pendiente()) return; if (sueltaAjuste()) panel(); const v = turno, yo = YO, sigue = () => ab && v === turno && sigueEnModo(yo); if (!sigue()) return; const ahora = JSON.stringify(publicado()), otro = ahora !== mismaGente(base) && ahora !== mio;
   if (otro && await pregunta("Tu página cambió", "Alguien publicó otro diseño desde otro aparato mientras editabas este. Si seguís, queda el tuyo.", [["si", "Publicar el mío", "pri"], ["no", "Mejor no"]]) !== "si") return; if (!sigue()) return;
   if (otro) YA = new Set(); fotosDe(publicado()).forEach(id => { if (F[id] || otro) YA.add(id); SUBI.add(id) });
   let no; trabaja("Publicando…"); try { no = await faltantes() } catch (e) { console.error(e); if (v === turno) avisa("No se pudo revisar una foto. Revisá tu internet e intentá otra vez.", 6000); return } finally { if (v === turno) trabaja("") } if (!sigue()) return;
@@ -328,6 +358,7 @@ async function publica() {
   envio = null;                                            // si uno anterior quedó sin confirmar y contesta ahora, ya no manda: podría borrar las fotos que está subiendo este
   try {
     for (const id of usa) if (!ya.has(id)) { su.add(id); await conTope(refFoto(id, yo).set({ img: fo[id] }), 45000); if (!sigue()) throw new Error("corte"); ya.add(id) } if (JSON.stringify(publicado()) !== ahora) throw new Error("cambio")      // primero las fotos: la página nunca queda apuntando a una que no está
+    if (!sigue()) return;
     mio = JSON.stringify(nuevo); await guardaWeb(nuevo, () => { if (v === turno) base = JSON.stringify(nuevo); if (!sigo(yo)) return; const viva = new Set([...usa, ...fotosDe(publicado()), ...fotosDe(W)]); for (const id of [...su]) if (!viva.has(id)) { su.delete(id); ya.delete(id); refFoto(id, yo).delete().catch(() => { }) } });
   } catch (e) { mal = e } finally { if (v === turno) trabaja("") }
   if (mal && mal.message === "cambio" && sigue()) return publica();      // otro aparato publicó mientras subían las fotos: se vuelve a preguntar
@@ -351,7 +382,8 @@ async function monta() {
   const h = document.createElement("div"); h.id = "stuEd"; h.hidden = true; const r = h.attachShadow({ mode: "open" }); r.innerHTML = HTML; document.body.append(h);
   try { await Promise.all([hoja(r, RAIZ + "studio/studio.css" + v), hoja(r, BASE + "editor.css" + VER), hoja(document.head, RAIZ + "studio/pagina.css" + v)]) } catch (e) { h.remove(); throw e } host = h; R = r;
   $("sale").onclick = () => cierra(); $("pub").onclick = publica; $("probar").onclick = () => ponModo(Ed.modo === "probar" ? "editar" : "probar"); $("reint").onclick = () => { $("vmal").hidden = true; $("mesa").classList.remove("mal"); ["cel", "compu"].forEach(quitaMarco); ponDisp(Ed.disp) };
-  $("pant").onclick = e => { const b = e.target.closest("button"); if (!b) return; const a = b.dataset.p ? `[data-p="${b.dataset.p}"]` : `[data-d="${b.dataset.d}"]`; b.dataset.p ? verPantalla(b.dataset.p) : ponDisp(b.dataset.d); $("pant").querySelector(a)?.focus({ preventScroll: true }) };
+  /* «Equipo» en Visita enseña el local con todos; tocar a alguien lo acerca */
+  $("pant").onclick = e => { const b = e.target.closest("button"); if (!b) return; const a = b.dataset.p ? `[data-p="${b.dataset.p}"]` : `[data-d="${b.dataset.d}"]`; b.dataset.p ? verPantalla(b.dataset.p, b.dataset.p === "esc" && D.tema === "visita" ? null : undefined) : ponDisp(b.dataset.d); $("pant").querySelector(a)?.focus({ preventScroll: true }) };
   addEventListener("message", oyeVista); new ResizeObserver(() => { if (!ab) return; if (Ed.disp === "dos" && !cabenDos()) ponDisp("compu"); mide() }).observe($("mesa")); addEventListener("pagehide", () => ab && guardaYa()); document.addEventListener("visibilitychange", () => { if (ab && document.hidden) { ronda++; guardaYa() } });
   R.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && $("dlg").hidden) return cierra(); if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches?.("input:not([type=checkbox]):not([type=color]):not([type=range])")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); deshaz() } else if (k === "y" || k === "z") { e.preventDefault(); rehaz() } });
   const vv = window.visualViewport, teclado = () => { if (!ab) return; const a = R.activeElement, si = !!(vv && a && /^(text|)$/.test(a.type || "") && a.tagName === "INPUT" && innerHeight - vv.height > 120); $("app").classList.toggle("tecl", si); host.style.height = si ? vv.height + "px" : ""; host.style.top = si ? vv.offsetTop + "px" : ""; mide(); if (si) a.scrollIntoView({ block: "nearest" }) }; if (vv) { vv.addEventListener("resize", teclado); vv.addEventListener("scroll", teclado); R.addEventListener("focusout", () => setTimeout(teclado, 120)) }
@@ -361,7 +393,7 @@ const FONDO = () => [...document.body.children].filter(n => n !== host && !/^(SC
 let inertes = []; const frena = () => FONDO().forEach(n => { if (!n.inert) { n.inert = true; inertes.push(n) } }), vigia = new MutationObserver(frena);      // la app de atrás no se toca, tampoco lo que aparezca después (un aviso de novedades)
 async function abre() {
   if (ab) return; const v = ++turno; await monta(); if (v !== turno || !B) return; YO = { bid: BID, slug: B.slug }; const k = "d:" + BID;
-  N = JSON.parse(JSON.stringify(pubOf(B))); GENTE = prosOn(B); H = []; X = []; F = {}; ocupado = false; $("app").classList.remove("ocupa"); Object.assign(Ed, { tab: "tema", per: null, pant: "esc", k: null, disp: innerWidth >= 1200 ? "dos" : "cel", modo: "editar" });
+  N = JSON.parse(JSON.stringify(pubOf(B))); GENTE = C.studioGente(N, true); H = []; X = []; F = {}; ocupado = false; $("app").classList.remove("ocupa"); Object.assign(Ed, { tab: "tema", per: null, pant: "esc", k: null, disp: innerWidth >= 1200 ? "dos" : "cel", modo: "editar" });
   const pub = publicado(), f = FABRICA[B.type] || FABRICA.barberia; base = JSON.stringify(pub); mio = ""; YA = new Set(fotosDe(pub)); SUBI = new Set(YA); W = pub ? copia(pub) : { v: 1, on: true, tema: nitro() ? f[0] : "portada", pal: f[1], eq: {} }; W.eq ||= {};
   await cola; const { v: g, mal } = await Caja.lee(k), fotos = {}, lejos = [], idas = []; await Promise.all(fotosDe(pub).map(id => conTope(refFoto(id).get(), 12000).then(d => { const u = d.exists ? T.fotoBuena((d.data() || {}).img) : ""; if (u) fotos[id] = u; else idas.push(id) }).catch(() => { lejos.push(id) }))); if (v !== turno || !sigo()) return;
   F = fotos; idas.forEach(id => YA.delete(id)); let dudo = null;
@@ -370,7 +402,8 @@ async function abre() {
     if (pub && pub.on && texto({ ...g.w, on: true }) === base) { if (!dudoso) { enFila(() => Caja.quita(k)); bota(g.subidas || []) } }      // ya estaba publicado: no queda nada pendiente
     else if (mismaGente(g.base) === base) seguir(); else { dudo = seguir; Caja.ciego.add(k) }                      // hasta que escoja, ese borrador no se borra ni se pisa
   }
-  rehace(); if (D.op.length < 2) return "pocos"; ab = true; host.hidden = false; host.toggleAttribute("osc", isDark()); inertes = []; frena(); vigia.observe(document.body, { childList: true }); abre.of = document.body.style.overflow; document.body.style.overflow = "hidden"; if (!(history.state && history.state.stu)) history.pushState({ stu: 1 }, "");
+  if (!N.quien) W.individual = true; else delete W.individual;
+  rehace(); if (!D.op.length) return "pocos"; ab = true; host.hidden = false; host.toggleAttribute("osc", isDark()); inertes = []; frena(); vigia.observe(document.body, { childList: true }); abre.of = document.body.style.overflow; document.body.style.overflow = "hidden"; if (!(history.state && history.state.stu)) history.pushState({ stu: 1 }, "");
   $("app").dataset.modo = "editar"; $("vmal").hidden = true; $("mesa").classList.remove("mal"); ponDisp(Ed.disp); panel(); pintaPub(); $("sale").focus({ preventScroll: true }); if (H.tocado) estado("Borrador sin publicar");
   if (dudo) {
     const r = await pregunta("Tenés un borrador viejo", "Después de ese borrador se publicó otro diseño. ¿Con cuál seguís?", [["pub", "Con lo publicado", "pri"], ["borr", "Con mi borrador"]]); if (v !== turno) return;
