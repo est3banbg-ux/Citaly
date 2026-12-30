@@ -6,6 +6,15 @@
 var D = document, H = D.documentElement, $ = function (i) { return D.getElementById(i) };
 var auth = $("auth"), signup = $("signup"), load = $("load");
 if (!auth || !signup || !load || $("entF")) return;
+// Si el formulario de siempre ya está en uso, no reordenar sus campos ni ocultar el que se está llenando.
+function enUso(seccion) {
+  return seccion.classList.contains("on") && (seccion.contains(D.activeElement) ||
+    seccion.querySelector("[data-ent-elegido]") ||
+    [].some.call(seccion.querySelectorAll("input"), function (i) { return i.value !== i.defaultValue }));
+}
+if (!H.classList.contains("ent") && (enUso(signup) || enUso(auth))) return;
+var aros = false;
+try { var estilos = new URLSearchParams(location.search).getAll("estilo"); aros = estilos.length === 1 && estilos[0] === "aros" } catch (e) {}
 var quieto = false; try { quieto = matchMedia("(prefers-reduced-motion:reduce)").matches } catch (e) {}
 var dedo = false; try { dedo = matchMedia("(pointer:coarse)").matches } catch (e) {}
 var dias = (window.CITALY && CITALY.trialDays) || 7;
@@ -112,9 +121,36 @@ css.textContent = [
 "html.ent #suT{align-content:flex-start;min-height:124px}html.ent #suT .suGr{display:none}html.ent #suT .chip{border-color:transparent;background:var(--bg)}html.ent #suT .chip[aria-pressed=true]{background:var(--acc);color:#fff}",
 "html.ent #signup[data-g='0'] #suT .chip:not([data-g='0']),html.ent #signup[data-g='1'] #suT .chip:not([data-g='1']),html.ent #signup[data-g='2'] #suT .chip:not([data-g='2']){display:none}",
 "html.ent #signup .row{gap:8px}html.ent #suMon{margin:-4px 3px 0!important}",
+/* Contraste del formulario sobre la hoja oscura. */
+"html.ent[data-mode=dark] :is(#auth,#signup){--bg:#302458;--card:#23193f;--mute:#c1b6d9;--acc:#bdadff;--line:#493a70}",
+"html.ent.entAros[data-mode=dark] :is(#auth,#signup){--bg:#291f40;--card:#19112b;--line:#392c4f}",
+"html.ent[data-mode=dark] :is(#auth,#signup) input::placeholder{color:#b6aace;opacity:1}",
+"html.ent[data-mode=dark] #suT .chip[aria-pressed=true]{background:#6747f4}",
+"@media (prefers-color-scheme:dark){html.ent:not([data-mode=light]) :is(#auth,#signup){--bg:#302458;--card:#23193f;--mute:#c1b6d9;--acc:#bdadff;--line:#493a70}html.ent.entAros:not([data-mode=light]) :is(#auth,#signup){--bg:#291f40;--card:#19112b;--line:#392c4f}html.ent:not([data-mode=light]) :is(#auth,#signup) input::placeholder{color:#b6aace;opacity:1}html.ent:not([data-mode=light]) #suT .chip[aria-pressed=true]{background:#6747f4}}",
+/* Segunda entrada opcional, ?entrada=1&estilo=aros */
+"#entF .aros{position:absolute;left:91%;top:calc(var(--u)*16*var(--sa,1));width:calc(var(--u)*192);transform:translate(-50%,-50%) scale(var(--sa,1));transition:transform 1s cubic-bezier(.28,.8,.16,1),top 1s,left 1s;pointer-events:none}",
+"#entF .aros svg{width:100%;display:block;transform:rotate(0);transition:transform 1.2s cubic-bezier(.36,.7,.1,1)}",
+"html[data-ent=splash] #entF .aros{left:50%;top:45%;transform:translate(-50%,-50%) scale(0);transition:none}",
+"html[data-ent=splash] #entF .aros svg{transform:rotate(-235deg);transition:none}",
+"html[data-ent=splash] #entF.despliega .aros{transform:translate(-50%,-50%) scale(.57);transition:transform .65s cubic-bezier(.5,0,.55,1)}",
+"html[data-ent=splash] #entF.despliega .aros svg{transform:rotate(-110deg);transition:transform .65s}",
+"html[data-ent=crear] #entF .aros,html[data-ent=negocio] #entF .aros{left:104%;top:10%;transform:translate(-50%,-50%) scale(.57) rotate(96deg)}",
+"html.entAros #entF .noche,html.entAros #entF .brillo{display:none}",
+"html.entAros #entF{background:#191033;transition:background .6s}",
+"html.entAros[data-ent=splash] #entF{background:#694aff;transition:none}",
+"html.entAros #entD-entrar{right:calc(var(--u)*21)}html.entAros #entD-entrar h2{font-size:clamp(23px,calc(var(--u)*7.5),34px)}",
+"html.entAros #entD-entrar h2 span{display:inline-block}html.entAros #entD-entrar h2 span+span{margin-left:.22em}",
+"html.entAros.ent #auth.on,html.entAros.ent #signup.on{border-radius:calc(var(--u)*8) calc(var(--u)*8) var(--er) var(--er)}",
+"html.entAros.ent :is(#auth,#signup).on::before,html.entAros.ent :is(#auth,#signup).on::after{content:'';position:absolute;top:-16px;left:30%;right:auto;height:34px;width:12px;border-radius:8px;background:linear-gradient(#ffb88d,#ff7544);mask:none;pointer-events:none}",
+"html.entAros.ent :is(#auth,#signup).on::after{left:auto;right:30%}",
+"html.entAros.ent #auth>.wrap,html.entAros.ent #signup>.wrap{padding-top:25px!important}",
+"html.entAros.ent #auth input:not(:focus){background-color:transparent;border-bottom:1px solid var(--line);border-radius:0}",
+"html.entAros.ent #auth .or{order:9}html.entAros.ent #auth #gIn,html.entAros.ent #auth #fIn{order:10}",
 /* mientras entra: la ruedita de siempre, en blanco */
 "html.ent #load.on{display:block;position:fixed;left:var(--ex);width:var(--ew);top:calc(var(--ey) + var(--eh)*.6);z-index:41}html.ent #load .spin{border-color:rgba(255,255,255,.3);border-top-color:#fff}",
 "html[data-ent=splash] #load{display:none!important}",
+"#entF .entConectando{display:none;position:absolute;top:calc(45% + 62px);left:0;width:100%;text-align:center;color:white;font-weight:600;font-size:16px}",
+"html[data-ent=splash] #entF .entConectando{display:block}",
 "html.ent.entBajo #auth .card,html.ent.entBajo #signup .card{gap:8px}html.ent.entBajo #auth input,html.ent.entBajo #signup input,html.ent.entBajo #signup select{height:46px}html.ent.entBajo #auth .btn:not(.gbtn),html.ent.entBajo #signup .btn:not(.gbtn){height:48px}html.ent.entBajo .gbtn{height:42px!important}html.ent.entBajo .entOjo button{top:-42px}html.ent.entBajo #suT{min-height:112px}",
 "@media (prefers-reduced-motion:reduce){#entF *,#entF *::before{animation:none!important;transition:none!important}}"
 ].join("\n");
@@ -141,7 +177,7 @@ function cinta(i) {
   var x0 = -LARGO - 4, y0 = arriba - 3, w = 2 * LARGO + 8, h = abajo - arriba + 13, forma = "M" + a.join("L") + "L" + b.reverse().join("L") + "Z", c = COLORES[i], d = D.createElement("div");
   d.className = "cinta";
   d.style.cssText = "--i:" + i + ";--k:" + (i - 2) + ";--t:" + [7, 9, 8, 11, 10][i] + "s;--x0:calc(var(--u)*" + x0 + ");--y0:calc(var(--u)*" + y0.toFixed(2) + ");width:calc(var(--u)*" + w + ");height:calc(var(--u)*" + h.toFixed(2) + ")";
-  d.innerHTML = '<svg viewBox="' + x0 + " " + y0.toFixed(2) + " " + w + " " + h.toFixed(2) + '" preserveAspectRatio="none"><defs><linearGradient id="entG' + i + '" gradientUnits="userSpaceOnUse" x1="-95" y1="0" x2="95" y2="0"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".5" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient><filter id="entS' + i + '" x="-5%" y="-60%" width="110%" height="220%"><feGaussianBlur stdDeviation="2.1"/></filter><filter id="entH' + i + '" x="-5%" y="-150%" width="110%" height="400%"><feGaussianBlur stdDeviation="2.3"/></filter><clipPath id="entC' + i + '"><path d="' + forma + '"/></clipPath></defs><path d="' + forma + '" transform="translate(0 2.6)" fill="#0b0422" opacity="' + (i ? .36 : .5) + '" filter="url(#entS' + i + ')"/><path d="' + forma + '" fill="url(#entG' + i + ')"/><g clip-path="url(#entC' + i + ')"><path d="M' + a.join("L") + '" transform="translate(0 -3.4)" fill="none" stroke="#fff" stroke-opacity="' + [.1, .2, .34, .4, .26][i] + '" stroke-width="5.5" filter="url(#entH' + i + ')"/></g><path d="M' + a.join("L") + '" fill="none" stroke="#fff" stroke-opacity="' + [.1, .22, .5, .6, .4][i] + '" stroke-width=".3"/></svg>';
+  d.innerHTML = '<svg viewBox="' + x0 + " " + y0.toFixed(2) + " " + w + " " + h.toFixed(2) + '" preserveAspectRatio="none"><defs><linearGradient id="entGradiente' + i + '" gradientUnits="userSpaceOnUse" x1="-95" y1="0" x2="95" y2="0"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".5" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient><filter id="entS' + i + '" x="-5%" y="-60%" width="110%" height="220%"><feGaussianBlur stdDeviation="2.1"/></filter><filter id="entH' + i + '" x="-5%" y="-150%" width="110%" height="400%"><feGaussianBlur stdDeviation="2.3"/></filter><clipPath id="entC' + i + '"><path d="' + forma + '"/></clipPath></defs><path d="' + forma + '" transform="translate(0 2.6)" fill="#0b0422" opacity="' + (i ? .36 : .5) + '" filter="url(#entS' + i + ')"/><path d="' + forma + '" fill="url(#entGradiente' + i + ')"/><g clip-path="url(#entC' + i + ')"><path d="M' + a.join("L") + '" transform="translate(0 -3.4)" fill="none" stroke="#fff" stroke-opacity="' + [.1, .2, .34, .4, .26][i] + '" stroke-width="5.5" filter="url(#entH' + i + ')"/></g><path d="M' + a.join("L") + '" fill="none" stroke="#fff" stroke-opacity="' + [.1, .22, .5, .6, .4][i] + '" stroke-width=".3"/></svg>';
   return d;
 }
 function filo(lado) {
@@ -152,9 +188,25 @@ function filo(lado) {
   d.innerHTML = '<svg viewBox="-210 ' + y0 + ' 420 14" preserveAspectRatio="none"><path d="M-210,' + lado * 5 + "L" + p.join("L") + "L210," + lado * 5 + 'Z"/></svg>';
   return d;
 }
-F.insertBefore(filo(1), brillo); F.insertBefore(filo(-1), brillo);
-var caja = D.createDocumentFragment(); for (var ci = 0; ci < 5; ci++) caja.appendChild(cinta(ci));
-F.insertBefore(caja, brillo.nextSibling);
+if (aros) {
+  // Segunda muestra. Mismo formulario y transición, sin crear las cinco cintas ni sus filtros.
+  H.classList.add("entAros");
+  var or = auth.querySelector(".card .or");
+  if (or) or.textContent = "o seguí con";
+  var arte = D.createElement("div");
+  arte.className = "aros";
+  arte.innerHTML = '<svg viewBox="-250 -250 500 500" fill="none" stroke-linecap="round">' +
+    '<circle r="215" stroke="#35208e" stroke-width="60" pathLength="360" stroke-dasharray="183 177" transform="rotate(176)"/>' +
+    '<circle r="160" stroke="#7957fc" stroke-width="49" pathLength="360" stroke-dasharray="191 169" transform="rotate(-77)"/>' +
+    '<circle r="99" stroke="white" stroke-width="40" pathLength="360" stroke-dasharray="288 72" transform="rotate(179)"/>' +
+    '<circle r="46" stroke="#ff8b59" stroke-width="52" pathLength="360" stroke-dasharray="238 122" transform="rotate(208)"/>' +
+    '<circle cx="-42" cy="115" r="23" fill="#ff8b59"/></svg>';
+  F.insertBefore(arte, F.querySelector(".dice"));
+} else {
+  F.insertBefore(filo(1), brillo); F.insertBefore(filo(-1), brillo);
+  var caja = D.createDocumentFragment(); for (var ci = 0; ci < 5; ci++) caja.appendChild(cinta(ci));
+  F.insertBefore(caja, brillo.nextSibling);
+}
 D.body.appendChild(F);
 (function () {   // el borde de ola de la hoja y los dibujitos de los campos, como imágenes de CSS
   var p = []; for (var x = 0; x <= 100; x += 2.5) p.push(x + "," + (9 - (4.6 + 3.4 * Math.sin((x - 20) / 26))).toFixed(2));
@@ -198,6 +250,9 @@ var tarjeta = signup.querySelector(".card"), paso = D.createElement("div"), tabs
   tarjeta.insertBefore(cont, $("suErr").nextSibling);
 })();
 var grupo = 0, grupoTocado = false, pasoN = 1, teniaSesion = false;
+D.addEventListener("citaly:salir", function () {
+  grupo = 0; grupoTocado = false; pasoN = 1; teniaSesion = false;
+});
 function pintaGrupo() { signup.setAttribute("data-g", grupo); tabs.style.setProperty("--g", grupo); [0, 1, 2].forEach(function (g) { $("entG" + g).setAttribute("aria-selected", g === grupo) }) }
 function marcaTipos() {   // la app dibuja los tipos en tres grupos seguidos; aquí solo se anota a cuál pertenece cada uno
   var g = -1, elegido = -1;
@@ -261,6 +316,7 @@ function acomoda(mover) {
   H.style.setProperty("--y", y + "px"); F.style.setProperty("--y", y + "px"); yAhora = y;
   var libre = y - ola - fila, d = $("entD-" + estado);
   d.style.bottom = (m.h - y + ola + 12) + "px"; d.classList.toggle("corto", libre < 158); d.classList.toggle("nada", libre < 88);
+  if (aros) F.style.setProperty("--sa", fija((y - ola) / (80 * m.u), .45, 1));
   F.style.setProperty("--se", fija((y - ola) / (80 * m.u), .6, 1.15)); F.style.setProperty("--sc", fija((y - ola) / (94 * m.u), .6, 1.12)); F.style.setProperty("--sn", fija((y - ola) / (94 * m.u), .42, 1));
   if (mover && !quieto && antes != null && Math.abs(antes - y) > 1 && sec.animate) sec.animate([{ transform: "translateY(" + (antes - y) + "px)" }, { transform: "none" }], { duration: 620, easing: "cubic-bezier(.32,.72,0,1)" });
 }
@@ -294,12 +350,15 @@ function apaga() {   // ya entró: la app queda como siempre
 /* El toque que quita la capa NUNCA llega a lo que tapa (dictámenes 16c152d y fd8e654). En una pantalla táctil el clic nace al SOLTAR
    el dedo, no al ponerlo: por eso la capa no se quita mientras haya un dedo puesto (aunque ya se haya desvanecido o le toque irse sola),
    y el clic de ese toque se traga aunque caiga fuera de ella. */
-function quitaCap() {
-  if (dedo0) { quitaPend = true; return }
+function quitaCap(cambioPantalla) {
+  if (!cap) return;   // pudo quedar una retirada programada antes de volver a Iniciar sesión
+  if (dedo0 && !cambioPantalla) { quitaPend = true; return }
+  if (!dedo0) D.removeEventListener("touchstart", protegeContacto, true);
   quitaPend = false; cap = false; relojes.forEach(clearTimeout); relojes = []; H.classList.remove("entCap", "entIntro"); H.removeAttribute("data-ent"); F.classList.remove("fuera"); estado = "" }
 function corta() {
   var t = Date.now() - T0; relojes.forEach(clearTimeout); relojes = [];
   activa = false; revelada = true; logoListo = true; cap = true; yaSalio();
+  D.addEventListener("touchstart", protegeContacto, { capture: true, passive: false });
   H.classList.remove("ent", "entok", "entEspera", "entMarco", "entBajo"); H.classList.add("entok", "entCap"); paraPlaceholders(false);
   H.classList.add("entQuieto"); medir(true); void F.offsetWidth; H.classList.remove("entQuieto");
   M.classList.add("arma");
@@ -308,6 +367,9 @@ function corta() {
   en(ts - t, function () { H.classList.add("entIntro"); H.setAttribute("data-ent", "sale") });
   en(ts - t + 220, function () { F.classList.add("fuera") });
   en(ts - t + 580, quitaCap);
+  // Si se interrumpe el último paso, la capa transparente tampoco debe atrapar la agenda.
+  // Respetar el gesto en curso. Solo se quita cuando se hayan levantado todos los dedos.
+  setTimeout(function(){ if(cap) quitaCap() }, 3100);
 }
 function quieta(e) {   // sin entrada: ya puesta en su lugar
   H.classList.add("entQuieto"); H.classList.remove("entIntro", "entEspera"); M.classList.add("arma", "nombre", "hecho");
@@ -318,8 +380,10 @@ function revela() {   // el barrido: la noche cruza, las cintas vuelan y sube la
   H.classList.remove("entEspera"); H.classList.add("entIntro"); pon(pendiente, false, true);
   en(1600, function () { H.classList.remove("entIntro"); H.classList.add("entListo") });
 }
-function suelta() {   // se levantó el dedo (o pasaron 4 s sin noticia de él)
-  clearTimeout(relojDedo); if (!dedo0) return; dedo0 = false; traga = Date.now() + 700;
+var tactil = false;
+function suelta() {
+  clearTimeout(relojDedo); if (!dedo0) return; dedo0 = false; tactil = false; traga = Date.now() + 700;
+  if (!cap) D.removeEventListener("touchstart", protegeContacto, true);
   if (quitaPend) setTimeout(quitaCap, 260);   // la capa aguanta un momento más: el clic de ese toque cae en ella
 }
 function tragaClic(e) {   // el clic (o lo que el navegador saque de ese toque) no pasa
@@ -327,6 +391,7 @@ function tragaClic(e) {   // el clic (o lo que el navegador saque de ese toque) 
   e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "click") traga = 0;
 }
 function adelanta() {   // un toque durante la entrada: lo que falta corre cuatro veces más rápido
+  if (!cap && !dedo0) traga = 0;   // un gesto nuevo ya no pertenece a la capa
   if (cap) { relojes.forEach(clearTimeout); relojes = []; F.classList.add("fuera"); dedo0 = true; quitaPend = true; traga = Infinity; clearTimeout(relojDedo); relojDedo = setTimeout(suelta, 4000); return }
   if (!activa || H.classList.contains("entListo") || quieto) return;
   relojes.forEach(clearTimeout); relojes = []; logoListo = true; M.classList.add("arma", "nombre");
@@ -351,12 +416,12 @@ function mira() {
     return;
   }
   clearTimeout(relojPaso); relojPaso = 0;
-  if (cap) quitaCap();
+  if (cap) quitaCap(true);   // retirar la capa antes del saludo, conservando la protección del gesto
   if (l) { if (!activa && revelada) return; return }      // esperando: se queda como está
   prende();
   if (s) { signup.classList.toggle("entSolo", conSesion()); if (conSesion()) { pasoN = 2; teniaSesion = true } else if (teniaSesion) { pasoN = 1; teniaSesion = false } signup.classList.toggle("entP1", pasoN === 1 && !conSesion()); signup.classList.toggle("entP2", pasoN === 2 || conSesion()); $("entPasoN").textContent = conSesion() ? "Falta un paso" : "Paso " + pasoN + " de 2"; $("entPasoT").textContent = signup.classList.contains("entP1") ? "Tu cuenta" : "Tu negocio"; marcaTipos() }
   var e = a ? "entrar" : signup.classList.contains("entP1") ? "crear" : "negocio";
-  if (!revelada) { pendiente = e; H.classList.add("entEspera"); if (quieto) quieta(e); else if (logoListo) revela(); return }
+  if (!revelada) { pendiente = e; H.classList.add("entEspera"); if(!logoListo){clearTimeout(relojRescate);relojRescate=setTimeout(rescatarFormulario,3400)} if (quieto) quieta(e); else if (logoListo) revela(); return }
   if (!H.classList.contains("entListo") && !H.classList.contains("entIntro")) { quieta(e); return }
   if (e !== estado) pon(e, true); else acomoda(true);
 }
@@ -364,13 +429,36 @@ function mira() {
 
 addEventListener("resize", function () { if (cap) { medir(true); return } if (!activa) return; H.classList.add("entQuieto"); if (estado === "splash" || !estado) medir(); else acomoda(false); void F.offsetWidth; H.classList.remove("entQuieto") });
 D.addEventListener("pointerdown", adelanta, true);
-["pointerup", "pointercancel", "touchend", "touchcancel"].forEach(function (t) { addEventListener(t, function () { if (dedo0) suelta() }, true) });
+// El límite de 4 s rescata un pointerdown huérfano. Con contacto real esperamos al último dedo.
+function protegeContacto(e) {
+  if (!dedo0) return;
+  tactil = true; clearTimeout(relojDedo);
+  if (e.cancelable) e.preventDefault();   // impedir el clic de compatibilidad incluso si cambia la pantalla
+}
+["pointerup", "pointercancel"].forEach(function (t) { addEventListener(t, function () { if (dedo0 && !tactil) suelta() }, true) });
+["touchend", "touchcancel"].forEach(function (t) { addEventListener(t, function (e) { if (dedo0 && !e.touches.length) suelta() }, true) });
+addEventListener("blur", suelta);
+D.addEventListener("visibilitychange", function () { if (D.hidden) suelta() });
 ["click", "auxclick", "contextmenu", "dblclick"].forEach(function (t) { addEventListener(t, tragaClic, true) });
 if (dedo) {   // en el teléfono, al escribir, la hoja sube para que el teclado no tape el campo
   D.addEventListener("focusin", function (e) { if (activa && e.target.matches && e.target.matches("#auth input,#signup input")) { clearTimeout(relojFoco); if (!escribe) { escribe = true; acomoda(true) } } });
   D.addEventListener("focusout", function () { clearTimeout(relojFoco); relojFoco = setTimeout(function () { if (escribe) { escribe = false; acomoda(true) } }, 160) });
 }
 
+/* El acceso dispone de su propio rescate si la sesión tarda o la animación se interrumpe.
+   Nunca se cambia el estado de la cuenta desde la portada. */
+window.salirDePortada=function(){
+  if(cap||!activa||revelada&&estado!=="splash")return;
+  pendiente="";logoListo=true;revelada=true;apaga();
+};
+var relojRescate;
+function rescatarFormulario(){
+  if(activa && H.classList.contains("entEspera") && pendiente && !cap &&
+      (auth.classList.contains("on") || signup.classList.contains("on"))){
+    relojes.forEach(clearTimeout);relojes=[];logoListo=true;yaSalio();quieta(pendiente)
+  }
+}
+function arrancar(){
 /* ---------- Arranque ---------- */
 var enCarga = load.classList.contains("on") || (!auth.classList.contains("on") && !signup.classList.contains("on") && !D.querySelector(".screen.on"));
 var tarde = !H.classList.contains("ent");   // index.html ya se cansó de esperar este archivo y enseñó la pantalla de siempre
@@ -384,7 +472,20 @@ if (quieto) { revelada = false; logoListo = true; H.setAttribute("data-ent", "sp
 H.setAttribute("data-ent", "splash"); estado = "splash"; H.classList.add("entQuieto"); medir(); void F.offsetWidth; H.classList.remove("entQuieto");
 en(160, function () { M.classList.add("arma") });
 en(1060, function () { M.classList.add("nombre") });
+if (aros) en(1430, function () { F.classList.add("despliega") });
 en(1800, function () { logoListo = true; if (pendiente) revela() });
 if (D.fonts && D.fonts.ready) D.fonts.ready.then(function () { if (activa && estado === "splash") medir() });
 mira();
+}
+if(!window.accesoCitaly || !window.accesoCitaly.visible()){
+  arrancar();
+  if(estado==="splash"||quieto)setTimeout(function(){
+    if(!activa||!load.classList.contains("on")||H.getAttribute("data-ent")!=="splash")return;
+    var aviso=D.createElement("div");aviso.className="entConectando";
+    aviso.textContent="Comprobando tu sesión…";F.appendChild(aviso)
+  },2500);
+  // Resguardo independiente de la cola de animación si se pierde el fin del logo.
+  window.addEventListener("pageshow",function(e){if(e.persisted)rescatarFormulario()});
+  window.entradaIniciada=true;
+}
 })();

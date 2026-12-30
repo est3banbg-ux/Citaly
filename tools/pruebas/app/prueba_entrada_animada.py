@@ -197,6 +197,86 @@ with Banco() as b:
         c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); p.wait_for_timeout(1100)
     b.ok("Con dedo: el segundo toque, ya sin capa, sí llega al botón", any("Confirmar" in t for t in p.evaluate("()=>__AB")) and not p.evaluate(CAP), p.evaluate("()=>__AB"))
     p.context.close()
+    # Dictamen 31e8da1. Los tres casos usan el circuito táctil de Chromium.
+    def pone(c, x, y):
+        c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+
+    def levanta(c):
+        c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    def sobre_confirmar():
+        p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=100, antes=ESPIA)
+        p.wait_for_function(CAP)
+        p.wait_for_timeout(200)
+        c = p.context.new_cdp_session(p)
+        w = p.evaluate("()=>__WRITES.length")
+        pone(c, xc[1], xc[2])
+        p.wait_for_timeout(100)
+        return p, c, w
+
+    # A. El cierre tardío de la capa no puede borrar la pantalla que la reemplazó.
+    for momento in ("con el dedo puesto", "justo después de soltar"):
+        p, c, _ = sobre_confirmar()
+        if momento == "justo después de soltar":
+            levanta(c)
+        p.evaluate("()=>auth.signOut()")
+        p.wait_for_selector("#auth.on")
+        if momento == "con el dedo puesto":
+            levanta(c)
+        p.wait_for_timeout(1100)
+        saludo = p.evaluate("""()=>{const e=document.querySelector('#entD-entrar');
+            return e && e.getAttribute('aria-hidden')==='false' && getComputedStyle(e).opacity==='1'}""")
+        b.ok("Sesión caída " + momento + ": conserva el saludo y la cinta en su sitio",
+             saludo and p.evaluate(EST) == "entrar" and p.evaluate(LISTO) and not p.evaluate(CAP)
+             and not p.evaluate("()=>__AB.length") and not p.errs, [p.evaluate(EST), saludo, p.errs[:2]])
+        p.context.close()
+
+    # B. Retener solo el script hasta escribir en el formulario de siempre (sin alterar el HTML).
+    demora = """(()=>{const append=Node.prototype.appendChild;
+      Node.prototype.appendChild=function(n){
+        if(n.tagName==='SCRIPT' && new URL(n.src,location.href).pathname==='/app/entrada.js'){
+          Node.prototype.appendChild=append;
+          window.__entTarde=()=>new Promise((ok,fail)=>{
+            n.addEventListener('load',()=>ok(true));n.addEventListener('error',()=>fail(Error('entrada.js')));
+            append.call(this,n)});
+          return n;
+        }
+        return append.call(this,n);
+      }})();"""
+    p = b.abrir("/app/?nuevo=1&entrada=1", {}, None, ancho=390, alto=844, espera=1800, antes=demora)
+    p.wait_for_selector("#signup.on #suN")
+    campo = p.locator("#suN")
+    campo.scroll_into_view_if_needed()
+    r = campo.bounding_box()
+    c = p.context.new_cdp_session(p)
+    pone(c, r["x"] + r["width"]/2, r["y"] + r["height"]/2)
+    levanta(c)
+    p.wait_for_function("()=>document.activeElement.id==='suN'")
+    c.send("Input.insertText", {"text": "Negocio"})
+    llego = p.evaluate("()=>window.__entTarde()")
+    p.wait_for_timeout(400)
+    c.send("Input.insertText", {"text": " ficticio"})
+    b.ok("Crear cuenta en curso: la llegada tardía conserva campo, foco y escritura",
+         llego and campo.is_visible() and campo.input_value() == "Negocio ficticio"
+         and p.evaluate("()=>document.activeElement.id==='suN' && !document.querySelector('#signup.entP1')")
+         and not p.errs, [p.evaluate(EST), campo.input_value(), p.errs[:2]])
+    p.context.close()
+
+    # C. Pasar el límite de 4 s y soltar encima de Confirmar. Solo vale un toque posterior.
+    p, c, w = sobre_confirmar()
+    p.wait_for_timeout(5000)
+    retenida = p.evaluate(CAP)
+    levanta(c)
+    p.wait_for_timeout(500)
+    r = [p.evaluate("()=>__AB.slice()"), p.evaluate("(n)=>__WRITES.length-n", w),
+         p.evaluate("()=>!!document.querySelector('.sheet.on')"), p.evaluate(CAP)]
+    pone(c, xc[1], xc[2])
+    levanta(c)
+    p.wait_for_timeout(500)
+    b.ok("Cinco segundos sobre Confirmar: soltar no confirma y un toque nuevo sí llega",
+         retenida and r == [[], 0, False, False] and any("Confirmar" in t for t in p.evaluate("()=>__AB"))
+         and not p.errs, [retenida, r, p.errs[:2]])
+    p.context.close()
     # dedo que nunca avisa que se levantó: la capa igual se quita sola a los 4 s y la app no queda trabada
     p = b.abrir("/app/?entrada=1", d2, dueno, ancho=390, alto=1500, espera=100, antes=ESPIA); p.wait_for_function(CAP); p.wait_for_timeout(200)
     p.evaluate("()=>document.getElementById('entF').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:%d,clientY:%d}))" % (xc[1], xc[2])); p.wait_for_timeout(4600)

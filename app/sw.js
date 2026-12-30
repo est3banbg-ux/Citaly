@@ -8,10 +8,35 @@ self.addEventListener("fetch",function(e){
   var r=e.request;if(r.method!=="GET"||r.headers.has("range"))return;
   var u=new URL(r.url);if(!okUrl(u)||/\/(__\/|api\/|cdn-cgi\/)/.test(u.pathname))return;
   e.respondWith(new Promise(function(res){
-    var done=false,t=setTimeout(function(){fall()},5000);
-    function fall(){if(done)return;caches.match(r,{ignoreSearch:false}).then(function(c){if(c&&!done){done=true;clearTimeout(t);res(c)}})}
-    fetch(r).then(function(x){if(done)return;done=true;clearTimeout(t);if(x&&x.ok&&(x.type==="basic"||x.type==="cors")){var cp=x.clone();caches.open(CK).then(function(c){c.put(r,cp)}).catch(function(){})}res(x)}).catch(function(){
-      if(done)return;caches.match(r).then(function(c){if(c){done=true;clearTimeout(t);res(c)}else if(r.mode==="navigate"){caches.match("/app/").then(function(d){done=true;clearTimeout(t);res(d||new Response("<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;text-align:center;padding:40px'><h2>Sin conexión</h2><p>Revisá tu internet y volvé a intentar.</p>",{headers:{"content-type":"text/html; charset=utf-8"}}))})}else{done=true;clearTimeout(t);res(Response.error())}})})}))});
+    var done=false,nav=r.mode==="navigate",limite;
+    function fin(x){
+      if(done)return;
+      done=true;clearTimeout(t);clearTimeout(limite);res(x)
+    }
+    function sinRed(){
+      if(done)return;
+      fin(new Response("<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>Citaly · Sin conexión</title><body style='font:16px system-ui,sans-serif;text-align:center;padding:36px 16px;color:#271a4b'><h1 style='font-size:24px'>Sin conexión</h1><p>Revisá tu internet y volvé a intentar.</p><a href='' style='display:inline-block;background:#5933cc;color:white;font-weight:600;text-decoration:none;padding:14px 22px;border-radius:14px'>Volver a cargar</a></body></html>",{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}}))
+    }
+    function copia(clave){return caches.match(clave,{ignoreSearch:false}).catch(function(){return null})}
+    var t=setTimeout(function(){if(!done)copia(r).then(function(c){if(c)fin(c)})},5000);
+    /* En la primera recarga controlada puede faltar la copia. Si la red tampoco responde, ofrecé reintentar. */
+    if(nav)limite=setTimeout(sinRed,15000);
+    fetch(r).then(function(x){
+      if(done)return;
+      if(x&&x.ok&&(x.type==="basic"||x.type==="cors")){
+        var cp=x.clone();caches.open(CK).then(function(c){return c.put(r,cp)}).catch(function(){})
+      }
+      fin(x)
+    }).catch(function(){
+      if(done)return;
+      copia(r).then(function(c){
+        if(c){fin(c);return}
+        if(!nav){fin(Response.error());return}
+        copia("/app/").then(function(d){if(d)fin(d);else sinRed()})
+      })
+    })
+  }))
+});
 self.addEventListener("push",function(e){
   var p={};try{p=e.data?e.data.json():{}}catch(x){p={data:{body:e.data&&e.data.text()}}}
   var d=p.data||p,n=p.notification||{};
