@@ -43,7 +43,7 @@ globalThis.fetch = async (url, opciones) => {
   }
   if (destino.hostname !== "graph.facebook.com") return antes(url, opciones);
   const req = new Request(url, opciones);
-  graph.push({ url: req.url, method: req.method, body: await req.json(),
+  graph.push({ url: req.url, method: req.method, redirect:req.redirect, body: await req.json(),
     credencialCorrecta:req.headers.get("authorization")==="Bearer "+ENV.META_CAPI_TOKEN });
   if (pausaGraph) await pausaGraph();
   return falla ? Response.json({ error: { code:2, error_subcode:123, message: "error privado de prueba" } }, { status: 500 })
@@ -102,6 +102,7 @@ function evento(monto, moneda) {
   assert.equal(graph.length, 1);
   const { method, url, body } = graph[0];
   assert.equal(graph[0].credencialCorrecta,true);
+  assert.equal(graph[0].redirect,"manual","Cloudflare 2026-11-18 admite manual y no reenvía la autorización");
   assert.equal(new URL(url).origin, "https://graph.facebook.com");
   assert.equal(new URL(url).search, "");
   assert.ok(!JSON.stringify(body).includes(ENV.META_CAPI_TOKEN));

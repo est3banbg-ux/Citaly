@@ -1958,7 +1958,8 @@ async function metaEnviar(env,tk,path) {
     status=n>=6 ? "failed" : "pending";
     try {
       const r=await fetch("https://graph.facebook.com/v25.0/"+destino+"/events",{
-        method:"POST",redirect:"error",headers:{"content-type":"application/json",authorization:"Bearer "+env.META_CAPI_TOKEN},
+        // El runtime de 2026-11-18 rechaza "error". Con "manual" nunca se sigue un salto con el token.
+        method:"POST",redirect:"manual",headers:{"content-type":"application/json",authorization:"Bearer "+env.META_CAPI_TOKEN},
         body:JSON.stringify({data:[event]}),signal:AbortSignal.timeout(5500)});
       const res=await r.json().catch(()=>null);
       if(r.ok && res?.events_received===1)status="sent";
