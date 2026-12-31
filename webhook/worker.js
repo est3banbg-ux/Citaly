@@ -1830,12 +1830,12 @@ async function miCita(req,env) {
 
 /* Polar y medición de altas. La página de retorno nunca confirma dinero.
    Las órdenes y el historial de pagos son privados. En est/ solo va el estado público. */
-const META_PIXEL_CITALY = "1670659898178288";
-// Solo la configuración de Cloudflare puede definir el destino de servidor.
-// Una configuración inválida conserva el respaldo del navegador.
+// Citaly Web. No permitir que un campo del pago o una credencial mal emparejada
+// redirija los pedidos a otro conjunto del portafolio.
+const META_PIXEL_CITALY = "1980805383279311";
 function metaDestino(env) {
   const id=env.META_CAPI_DATASET_ID ?? META_PIXEL_CITALY;
-  return env.META_CAPI_TOKEN && typeof id==="string" && /^[1-9]\d{5,23}$/.test(id) ? id : null;
+  return id===META_PIXEL_CITALY ? id : null;
 }
 const META_VENTANA = 48 * 3600e3;
 const polarNombre = (env, p) => 'projects/' + env.FB_PROJECT + '/databases/(default)/documents/' + p;
@@ -1890,7 +1890,7 @@ async function metaCheckout(req, env) {
   const u=b && await fbUser(clip(b.idToken,4000),env);
   if (!u || !/^[\w-]{1,128}$/.test(u.localId)) return jr(req,{error:"sesion"},401);
   const destino=metaDestino(env);
-  if (!destino) return jr(req,{ok:true,canal:"pixel"});
+  if (!destino || !env.META_CAPI_TOKEN) return jr(req,{ok:true,canal:"pixel"});
   const tk=await token(env), path="metaCheckout/"+u.localId;
   const s=await polarLeer(env,tk,"subs/"+u.localId);
   if (!s) return jr(req,{error:"negocio"},403);
@@ -1909,7 +1909,8 @@ async function metaId(id) {
   const bytes=await crypto.subtle.digest("SHA-256",enc.encode("Citaly/Subscribe/"+id));
   return "citaly_"+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
 }
-const metaRecibo=p=>({mapValue:{fields:{id:p.metaId,value:p.charged,currency:p.currency,plan:p.tier,at:p.at}}});
+// Las pestañas antiguas solo reconocen «id» y enviaban al píxel personal.
+const metaRecibo=p=>({mapValue:{fields:{eventId:p.metaId,dataset:p.metaDataset,value:p.charged,currency:p.currency,plan:p.tier,at:p.at}}});
 async function metaEnviar(env,tk,path) {
   // La acreditación ya terminó. Solo puede añadir el recibo privado, nunca cambiar el plan.
   const doc=await polarLeer(env,tk,path);
@@ -1931,9 +1932,9 @@ async function metaEnviar(env,tk,path) {
   let status="skipped";
   const vigente=!p.refunded && now-p.at<META_VENTANA && !c.off && (!d || (c.at<=p.at+60000 && c.expires>now));
   // No trasladar el contexto ni un reintento pendiente a un destino distinto.
-  const api=vigente && c.ua && (c.fbp||c.fbc) && destino &&
-    (p.metaDataset ?? META_PIXEL_CITALY)===destino && (c.dataset ?? META_PIXEL_CITALY)===destino;
-  if (vigente && !api && n===1) {
+  const mismoDestino=destino && p.metaDataset===destino && (!d || c.dataset===destino);
+  const api=vigente && mismoDestino && env.META_CAPI_TOKEN && c.ua && (c.fbp||c.fbc);
+  if (vigente && mismoDestino && !api && n===1) {
     // Sin datos de coincidencia, la app exige inicio de pago en ese dispositivo, titular, plan y permiso.
     // Nunca habilitar este canal después de un intento de CAPI, incluso si aquel intento falló.
     const ruta="subs/"+p.biz, sd=await polarLeer(env,tk,ruta), s=dec(sd?.fields);
@@ -2016,7 +2017,8 @@ async function polarReembolso(env,tk,path,order,doc,amount) {
   }
   if(p.metaStatus==="browser" && p.biz && p.metaId) {
     const s=await polarLeer(env,tk,"subs/"+p.biz);
-    if(s && dec(s.fields).metaSubscription?.id===p.metaId) {
+    const recibo=s && dec(s.fields).metaSubscription;
+    if((recibo?.eventId ?? recibo?.id)===p.metaId) {
       const w=polarCambio(env,"subs/"+p.biz,{},s);
       w.updateMask.fieldPaths.push("metaSubscription");
       writes.push(w);
@@ -2092,11 +2094,11 @@ async function polarProcesar(ev,env,ctx) {
     const id=await metaId(o.id);
     pay.metaId=V(id);
     const destino=metaDestino(env);
-    if (destino) {
-      pay.metaDataset=V(destino);
+    if (destino) pay.metaDataset=V(destino);
+    if (destino && env.META_CAPI_TOKEN) {
       pay.metaStatus=V("pending");
       pay.metaNext=V(now+60000);
-    } else {
+    } else if (destino) {
       // El píxel solo lee el recibo privado si este dispositivo inició el pago. Nunca se publica en est/.
       pay.metaStatus=V("browser");
       sf.metaSubscription=metaRecibo(pay);

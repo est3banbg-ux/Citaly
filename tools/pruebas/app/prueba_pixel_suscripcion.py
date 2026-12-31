@@ -1,6 +1,10 @@
 """Solo el primer cobro confirmado por el Worker acredita la suscripción."""
 from ayuda import Banco, abrir_app, esperar, negocio, texto_hoja, html_mal
 
+HISTORICO = "1670659898178288"
+WEB = "1980805383279311"
+INICIO = [["set", "autoConfig", False, HISTORICO], ["init", HISTORICO], ["trackSingle", HISTORICO, "PageView"]]
+
 ANTES = """
 window.avisos=[];
 const fetchReal = window.fetch;
@@ -34,22 +38,24 @@ def tarjeta(p):
 
 
 def cobro(p, meta=None, **campos):
-    p.evaluate("""([meta,datos])=>{
+    p.evaluate("""([meta,datos,web])=>{
       window.__META_SNAPSHOT={'subs/U1':meta};
+      // El Worker reemplaza el mapa entero. __EXTERNO por sí solo mezclaría campos de recibos distintos.
+      delete window.__DB['subs/U1'].metaSubscription;
       window.__EXTERNO('subs/U1',{status:'active',tier:'turbo',demo:false,metaSubscription:{
-        id:'citaly_prueba',value:20.55,currency:'USD',plan:'turbo',at:Date.now()},...datos});
-    }""", [meta, campos])
+        dataset:web,eventId:'citaly_prueba',value:20.55,currency:'USD',plan:'turbo',at:Date.now()},...datos});
+    }""", [meta, campos, WEB])
     p.wait_for_function("()=>!!SUB.metaSubscription")
     p.wait_for_timeout(80)
 
 
 def suscripciones(p):
-    return p.evaluate("()=>fbq.queue.filter(a=>a[0]==='trackSingle').map(a=>Array.from(a))")
+    return [a for a in cola(p) if a[0] == "trackSingle" and a[2] == "Subscribe"]
 
 
-def eventos(p):
+def cola(p):
     # Banco bloquea fbevents.js. La cola conserva todas las llamadas del píxel real.
-    return p.evaluate("()=>window.fbq.queue.filter(a=>a[0]==='track').map(a=>a[1])")
+    return p.evaluate("()=>window.fbq.queue.map(a=>Array.from(a))")
 
 
 with Banco() as b:
@@ -58,10 +64,10 @@ with Banco() as b:
         p = abrir_app(b, datos, usuario, plan, ruta="/app/?pago=ok&value=4900", sin_sw=True)
         b.ok("El retorno muestra ayuda y limpia la URL · " + plan,
              "Polar confirma el pago" in texto_hoja(p) and "pago=ok" not in p.url, texto_hoja(p))
-        b.ok("El retorno no dispara ventas · " + plan, eventos(p) == ["PageView"] and not suscripciones(p), eventos(p))
+        b.ok("El retorno solo registra la visita en el píxel histórico · " + plan, cola(p) == INICIO, cola(p))
         p.reload()
         b.ok("Una recarga tampoco registra ventas · " + plan,
-             esperar(p, "()=>!!window.B") and eventos(p) == ["PageView"] and not p.errs, p.errs)
+             esperar(p, "()=>!!window.B") and cola(p) == INICIO and not p.errs, p.errs)
         p.context.close()
 
     p = b.abrir("/app/?nuevo=1&desde=pa-esteban&tipo=barberia", {}, None, sin_sw=True)
@@ -73,7 +79,8 @@ with Banco() as b:
     }""")
     b.ok("El alta conserva su origen y emite una sola vez CompleteRegistration",
          esperar(p, "()=>window.__DB['biz/UNUEVO']?.src==='pa-esteban'") and
-         eventos(p) == ["PageView", "CompleteRegistration"] and not p.errs, [eventos(p), p.errs])
+         cola(p) == INICIO + [["trackSingle", HISTORICO, "CompleteRegistration",
+                               {"content_name": "barberia", "status": True}]] and not p.errs, [cola(p), p.errs])
     p.context.close()
 
     p = cuenta(b)
@@ -93,21 +100,42 @@ with Banco() as b:
     p.reload()
     p.wait_for_function("()=>!!window.SUB")
     cobro(p, {"fromCache": True})
-    b.ok("El dato en caché aún no acredita la venta", not suscripciones(p))
+    b.ok("El dato en caché aún no activa Citaly Web", cola(p) == INICIO)
     p.evaluate("""()=>{__META_SNAPSHOT['subs/U1']={hasPendingWrites:true};__EXTERNO('subs/U1',{})}""")
     p.wait_for_timeout(100)
-    b.ok("Una escritura pendiente tampoco acredita la venta", not suscripciones(p))
+    b.ok("Una escritura pendiente tampoco activa Citaly Web", cola(p) == INICIO)
     p.evaluate("""()=>{__META_SNAPSHOT['subs/U1']={};__EXTERNO('subs/U1',{})}""")
-    esperar(p, "()=>fbq.queue.some(a=>a[0]==='trackSingle')")
-    b.ok("El servidor confirma los mismos datos y sale Subscribe con importe e id del Worker", suscripciones(p) == [[
-        "trackSingle", "1670659898178288", "Subscribe", {"value": 20.55, "currency": "USD", "content_name": "turbo"},
-        {"eventID": "citaly_prueba"}]], suscripciones(p))
+    esperar(p, "()=>fbq.queue.some(a=>a[2]==='Subscribe')")
+    inicio_web = [["set", "autoConfig", False, WEB], ["init", WEB]]
+    evento = ["trackSingle", WEB, "Subscribe", {"value": 20.55, "currency": "USD", "content_name": "turbo"},
+              {"eventID": "citaly_prueba"}]
+    b.ok("Solo al confirmar inicializa Citaly Web sin eventos automáticos y envía importe e id del Worker",
+         cola(p) == INICIO + inicio_web + [evento], cola(p))
     cobro(p, months=2)
     b.ok("Un cambio posterior no duplica el evento", len(suscripciones(p)) == 1 and not p.errs, p.errs)
     p.reload()
     p.wait_for_function("()=>!!window.SUB")
     cobro(p)
-    b.ok("Recargar no vuelve a medir", not suscripciones(p))
+    b.ok("Recargar no vuelve a medir ni inicia Citaly Web", cola(p) == INICIO)
+    p.context.close()
+
+    p = cuenta(b)
+    p.evaluate("()=>payInfo('turbo')")
+    tarjeta(p)
+    cobro(p, metaSubscription=dict(id="citaly_anterior", value=1, currency="USD", plan="turbo",
+                                   at=p.evaluate("Date.now()")))
+    b.ok("El recibo anterior a la migración conserva solo el destino original", cola(p) == INICIO + [[
+        "trackSingle", HISTORICO, "Subscribe", {"value": 1, "currency": "USD", "content_name": "turbo"},
+        {"eventID": "citaly_anterior"}]], cola(p))
+    for ident in ("citaly_uno", "citaly_dos"):
+        p.evaluate("()=>payInfo('turbo')")
+        tarjeta(p)
+        cobro(p, metaSubscription=dict(dataset=WEB, eventId=ident, value=1, currency="USD", plan="turbo",
+                                       at=p.evaluate("Date.now()")))
+    b.ok("Dos recibos web distintos en una sesión comparten un solo inicio de Citaly Web",
+         cola(p).count(["init", WEB]) == 1 and
+         [(a[1], a[4]["eventID"]) for a in suscripciones(p)] ==
+         [(HISTORICO, "citaly_anterior"), (WEB, "citaly_uno"), (WEB, "citaly_dos")], cola(p))
     p.context.close()
 
     # La pestaña se cierra con el POST aún pendiente. Tomar la foto dentro del mismo turno
@@ -181,16 +209,20 @@ with Banco() as b:
     for invalido in (dict(demo=True), dict(status="trial"), dict(status="suspended")):
         cobro(p, **invalido)
     for invalido in (dict(value=0), dict(value=-1), dict(value="1"), dict(currency="usd"),
-                     dict(id="email@ejemplo.test"), dict(plan="nitro"), dict(at=1),
+                     dict(eventId="email@ejemplo.test"), dict(plan="nitro"), dict(at=1),
+                     dict(dataset="999999999999999"), dict(dataset=HISTORICO), dict(dataset=None),
+                     dict(id="citaly_anterior"), dict(eventId=None),
                      dict(at=p.evaluate("Date.now()+3600000"))):
-        cobro(p, metaSubscription=dict(dict(id="citaly_ok", value=1, currency="USD", plan="turbo",
+        cobro(p, metaSubscription=dict(dict(dataset=WEB, eventId="citaly_ok", value=1, currency="USD", plan="turbo",
                                           at=p.evaluate("Date.now()")), **invalido))
-    b.ok("Una demo, prueba, pausa o confirmación inválida no emite Subscribe", not suscripciones(p), suscripciones(p))
+    cobro(p, metaSubscription=dict(id="citaly_anterior", dataset="999999999999999", value=1,
+                                   currency="USD", plan="turbo", at=p.evaluate("Date.now()")))
+    b.ok("Una demo, prueba, pausa, destino desconocido o recibo inválido no activa Citaly Web", cola(p) == INICIO, cola(p))
     p.evaluate("()=>{payInfo('turbo');document.getElementById('piMeta').click();payInfo('turbo')}")
     b.ok("La opción de no compartir persiste", not p.is_checked("#piMeta") and tarjeta(p))
     b.ok("Al desactivarla invalida el contexto sin cookies", p.evaluate("avisos.at(-1).body") == {"idToken":"token-falso","off":True})
     cobro(p)
-    b.ok("No emite Subscribe tras desactivarla", not suscripciones(p))
+    b.ok("No activa Citaly Web tras desactivarla", cola(p) == INICIO)
     p.context.close()
 
     for clave, valor in (("globalPrivacyControl", "true"), ("doNotTrack", "'1'")):
@@ -199,13 +231,13 @@ with Banco() as b:
         b.ok(clave + " desactiva compartir y mantiene el enlace de pago",
              p.is_disabled("#piMeta") and not p.is_checked("#piMeta") and tarjeta(p))
         cobro(p)
-        b.ok(clave + " envía solo la baja y no emite el evento", not suscripciones(p) and
+        b.ok(clave + " envía solo la baja y no carga Citaly Web", cola(p) == INICIO and
              p.evaluate("avisos[0].body") == {"idToken":"token-falso","off":True})
         p.context.close()
 
     p = cuenta(b)
     cobro(p)
-    b.ok("No se mide en un dispositivo ajeno sin inicio de checkout", not suscripciones(p))
+    b.ok("No se mide en un dispositivo ajeno sin inicio de checkout", cola(p) == INICIO)
     p.evaluate("()=>{ROL='equipo';payInfo('turbo')}")
     b.ok("Un miembro del equipo no puede iniciar medición", not p.query_selector("#piMeta") and tarjeta(p) and
          not p.evaluate("avisos") and not p.errs, p.errs)

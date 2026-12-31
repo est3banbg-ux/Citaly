@@ -106,7 +106,7 @@ function evento(monto, moneda) {
   assert.equal(new URL(url).search, "");
   assert.ok(!JSON.stringify(body).includes(ENV.META_CAPI_TOKEN));
   assert.equal(method, "POST");
-  assert.match(new URL(url).pathname, /\/1670659898178288\/events$/);
+  assert.match(new URL(url).pathname, /\/1980805383279311\/events$/);
   assert.equal(body.data.length, 1);
   const [e] = body.data;
   assert.equal(e.event_name, "Subscribe");
@@ -378,14 +378,17 @@ test("sin token de servidor se reserva el evento para el píxel del dueño", asy
   await polar("local", {}, { env: local });
   assert.equal(graph.length, 0);
   assert.equal(doc(PAGO + "local").metaStatus, "browser");
-  assert.ok(doc(SUB).metaSubscription);
+  const r=doc(SUB).metaSubscription;
+  assert.equal(r.dataset,"1980805383279311");
+  assert.equal(r.eventId,doc(PAGO+"local").metaId);
+  assert.ok(!("id" in r), "una pestaña antigua no envía al píxel personal");
   assert.ok(!doc("est/" + UID).metaSubscription);
   await polar("local", { status: "refunded", refunded_amount: 2200, refunded_tax_amount: 159 }, { tipo: "order.refunded", env: local });
   assert.ok(!doc(SUB).metaSubscription, "un reembolso evita que el navegador envíe un recibo todavía no procesado");
 });
 
 test("el conjunto comercial solo se configura en el servidor y viaja con la primera orden", async () => {
-  const destino="777777777777777", env={...ENV,META_CAPI_DATASET_ID:destino};
+  const destino="1980805383279311", env={...ENV,META_CAPI_DATASET_ID:destino};
   await checkout(env,{dataset:"999999999999999"});
   await polar("comercial",{metadata:{reference_id:UID,dataset:"888888888888888"}},{env});
   assert.equal(graph.length,1);
@@ -397,28 +400,50 @@ test("el conjunto comercial solo se configura en el servidor y viaja con la prim
   assert.ok(!doc("est/"+UID).metaDataset);
 });
 
-test("un destino inválido no expone el token ni interfiere con el pago", async () => {
-  const env={...ENV,META_CAPI_DATASET_ID:"invalido/otro"};
+for (const otro of ["invalido/otro","1670659898178288","777777777777777"]) test("un destino no autorizado no interfiere con el pago ni recibe eventos: "+otro, async () => {
+  const env={...ENV,META_CAPI_DATASET_ID:otro};
   await checkout(env);
   await polar("invalido",{},{env});
   assert.equal(graph.length,0);
-  assert.equal(doc(PAGO+"invalido").metaStatus,"browser");
+  assert.equal(doc(PAGO+"invalido").metaStatus,"skipped");
+  assert.ok(!doc(SUB).metaSubscription);
   assert.equal(doc(SUB).status,"active");
   assert.ok(!doc("metaCheckout/"+UID));
 });
 
 test("un reintento nunca cambia el conjunto que recibió el primer intento", async () => {
-  const env={...ENV,META_CAPI_DATASET_ID:"777777777777777"};
-  await checkout(env);
+  await checkout();
   falla=true;
-  await polar("destino",{},{env});
+  await polar("destino");
   assert.equal(graph.length,1);
+  S.DB.get(PAGO+"destino").metaDataset={stringValue:"777777777777777"};
   falla=false;
   S.AHORA+=3600e3;
-  await cron(); // Ejecutar deliberadamente con el destino original.
+  await cron();
   assert.equal(graph.length,1);
   assert.equal(doc(PAGO+"destino").metaStatus,"skipped");
   assert.ok(!doc(SUB).metaSubscription);
+});
+
+test("el contexto del píxel anterior no se transfiere a Citaly Web", async () => {
+  await checkout();
+  delete S.DB.get("metaCheckout/"+UID).dataset;
+  await polar("anterior");
+  assert.equal(graph.length,0);
+  assert.equal(doc(PAGO+"anterior").metaStatus,"skipped");
+  assert.ok(!doc(SUB).metaSubscription);
+});
+
+test("el reembolso también retira los recibos anteriores al cambio de píxel", async () => {
+  const env={...ENV,META_CAPI_TOKEN:""};
+  await polar("legado",{},{env});
+  const recibo=S.DB.get(SUB).metaSubscription.mapValue.fields;
+  recibo.id=recibo.eventId;
+  delete recibo.dataset;
+  delete recibo.eventId;
+  await polar("legado",{status:"refunded",refunded_amount:2200,refunded_tax_amount:159},{tipo:"order.refunded"});
+  assert.ok(!doc(SUB).metaSubscription);
+  assert.equal(graph.length,0);
 });
 
 for (const modo of ["sin cookies", "sin contexto", "cookies no utilizables"]) {
@@ -430,7 +455,9 @@ for (const modo of ["sin cookies", "sin contexto", "cookies no utilizables"]) {
     assert.ok((await polar("respaldo")).ok);
     const pago = doc(PAGO + "respaldo"), recibo = doc(SUB).metaSubscription;
     assert.equal(pago.metaStatus, "browser");
-    assert.ok(recibo?.id && recibo.id === pago.metaId);
+    assert.ok(recibo?.eventId && recibo.eventId === pago.metaId);
+    assert.equal(recibo.dataset,"1980805383279311");
+    assert.ok(!("id" in recibo));
     assert.equal(recibo.plan, "turbo");
     assert.equal(recibo.currency, "USD");
     assert.equal(S.DB.get(SUB).metaSubscription.mapValue.fields.value.doubleValue, 23.59);

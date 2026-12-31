@@ -466,7 +466,7 @@ nav.tabs .sbtn,nav.tabs .side{display:none}
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
 /* autoConfig apagado (como en /r/): sin eso Meta manda solos los clics en botones, y los enlaces de WhatsApp de la app llevan teléfono, nombre y montos del cliente */
-fbq('set','autoConfig',false,'1670659898178288');fbq('init','1670659898178288');fbq('track','PageView');
+fbq('set','autoConfig',false,'1670659898178288');fbq('init','1670659898178288');fbq('trackSingle','1670659898178288','PageView');
 </script>
 <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1670659898178288&ev=PageView&noscript=1"/></noscript>
 <!-- End Meta Pixel -->
@@ -1026,7 +1026,7 @@ $("suGo").onclick=function(){var e=$("suErr"),btn=this,c=suCountry(),n=$("suN").
   var wa=c[0]==="CR"?w:c[2]+w,f={type:SU.type,name:n,owner:own,wa:wa,cc:c[0]};
   btn.disabled=true;btn.textContent="Creando tu cuenta…";CREATING=true;
   var step=inn?Promise.resolve(U):auth.createUserWithEmailAndPassword(em,pw).then(function(r){U=r.user;r.user.updateProfile({displayName:own}).catch(function(){});r.user.sendEmailVerification().catch(function(){});return r.user});
-  step.then(function(){return createBiz(f)}).then(function(){CREATING=false;try{window.fbq&&fbq("track","CompleteRegistration",{content_name:SU.type,status:true})}catch(e){}stop();BID=U.uid;show("load");start(true)},function(x){console.error(x);CREATING=false;btn.disabled=false;btn.textContent="Crear cuenta gratis";
+  step.then(function(){return createBiz(f)}).then(function(){CREATING=false;try{window.fbq&&fbq("trackSingle","1670659898178288","CompleteRegistration",{content_name:SU.type,status:true})}catch(e){}stop();BID=U.uid;show("load");start(true)},function(x){console.error(x);CREATING=false;btn.disabled=false;btn.textContent="Crear cuenta gratis";
     e.textContent=x.code==="auth/email-already-in-use"?"Ese correo ya tiene cuenta. Tocá «Iniciar sesión» abajo.":x.code==="permission-denied"?"No se pudo crear el negocio. Escribinos por WhatsApp y te ayudamos.":errEs(x);
     if(x.code==="auth/email-already-in-use")$("suHave").hidden=false})};
 
@@ -2962,19 +2962,28 @@ function metaCheckout(uid,plan,permitir,turno,token){
     else auth.currentUser.getIdToken().then(enviar).catch(function(){})
   }catch(e){}
 }
-/* Solo el Worker confirma el alta en subs. Comparte el mismo id que la API de conversiones para deduplicar. */
+/* Solo el Worker confirma el alta en subs. El recibo fija el destino y el mismo ID que usa la API.
+   Antes de Citaly Web el recibo solo traía id. No mezclar los dos formatos ni aceptar otros destinos. */
+var META_WEB="1980805383279311",metaWebActiva=false;
 function metaSuscripcion(uid,md){
   var s=SUB,e=s&&s.metaSubscription;
   if(!md||md.fromCache!==false||md.hasPendingWrites!==false||!metaDueno(uid)||!e||s.demo||s.status!=="active")return;
-  if(typeof e.id!=="string"||!/^citaly_[a-zA-Z0-9_-]{1,128}$/.test(e.id)||TIERS.indexOf(e.plan)<0||
+  var web=e.dataset===META_WEB&&e.id===undefined,antiguo=e.dataset===undefined&&e.eventId===undefined;
+  if(!web&&!antiguo)return;
+  var id=web?e.eventId:e.id;
+  if(typeof id!=="string"||!/^citaly_[a-zA-Z0-9_-]{1,128}$/.test(id)||TIERS.indexOf(e.plan)<0||
     !Number.isFinite(e.value)||e.value<=0||typeof e.currency!=="string"||!/^[A-Z]{3}$/.test(e.currency)||
     !Number.isSafeInteger(e.at)||e.at>Date.now()||Date.now()-e.at>=48*3600000)return;
   function enviar(){
     try{
       var p=metaPendiente(uid);
       if(!p||p.at>e.at||p.plan!==e.plan||!metaDueno(uid)||SUB!==s||typeof window.fbq!=="function")return;
+      if(web&&!metaWebActiva){
+        fbq('set','autoConfig',false,META_WEB);fbq('init',META_WEB);
+        metaWebActiva=true
+      }
       localStorage.removeItem("citaly_meta_checkout:"+uid);
-      fbq("trackSingle","1670659898178288","Subscribe",{value:e.value,currency:e.currency,content_name:e.plan},{eventID:e.id})
+      fbq("trackSingle",web?META_WEB:"1670659898178288","Subscribe",{value:e.value,currency:e.currency,content_name:e.plan},{eventID:id})
     }catch(x){}
   }
   if(!metaPendiente(uid))return;

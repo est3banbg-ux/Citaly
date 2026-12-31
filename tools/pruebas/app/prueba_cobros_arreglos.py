@@ -282,8 +282,10 @@ def revisar(b):
     # [píxel] autoConfig apagado antes del init, en el HTML y en la cola real
     # ====================================================================================================
     app = open(os.path.join(RAIZ, "app/index.html"), encoding="utf-8").read()
-    b.ok("[píxel] app/index.html: fbq('set','autoConfig',false,…) justo antes del init del mismo píxel",
-         re.search(r"fbq\('set','autoConfig',false,'(\d+)'\);fbq\('init','\1'\)", app) is not None and app.count("fbq('init'") == 1, re.findall(r"fbq\([^)]*\)", app)[:4])
+    protegidos = re.findall(r"fbq\('set','autoConfig',false,('\d+'|META_WEB)\);fbq\('init',\1\)", app)
+    b.ok("[píxel] autoConfig apagado antes del init del píxel histórico y del respaldo de Citaly Web",
+         protegidos == ["'1670659898178288'", "META_WEB"] and len(re.findall(r"""fbq\(\s*['"]init['"]""", app)) == 2,
+         protegidos)
 
     # ====================================================================================================
     # [menores] asistente (ver_agenda) · reciboJs() reintenta · nombres con pares sustitutos
