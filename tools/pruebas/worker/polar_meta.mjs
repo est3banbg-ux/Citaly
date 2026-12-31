@@ -43,9 +43,10 @@ globalThis.fetch = async (url, opciones) => {
   }
   if (destino.hostname !== "graph.facebook.com") return antes(url, opciones);
   const req = new Request(url, opciones);
-  graph.push({ url: req.url, method: req.method, body: await req.json() });
+  graph.push({ url: req.url, method: req.method, body: await req.json(),
+    credencialCorrecta:req.headers.get("authorization")==="Bearer "+ENV.META_CAPI_TOKEN });
   if (pausaGraph) await pausaGraph();
-  return falla ? Response.json({ error: { message: "Servicio no disponible" } }, { status: 500 })
+  return falla ? Response.json({ error: { code:2, error_subcode:123, message: "error privado de prueba" } }, { status: 500 })
     : Response.json({ events_received: 1, messages: [] });
 };
 after(() => { globalThis.fetch = antes; });
@@ -100,6 +101,10 @@ function importe(id, campo) {
 function evento(monto, moneda) {
   assert.equal(graph.length, 1);
   const { method, url, body } = graph[0];
+  assert.equal(graph[0].credencialCorrecta,true);
+  assert.equal(new URL(url).origin, "https://graph.facebook.com");
+  assert.equal(new URL(url).search, "");
+  assert.ok(!JSON.stringify(body).includes(ENV.META_CAPI_TOKEN));
   assert.equal(method, "POST");
   assert.match(new URL(url).pathname, /\/1670659898178288\/events$/);
   assert.equal(body.data.length, 1);
@@ -379,6 +384,43 @@ test("sin token de servidor se reserva el evento para el píxel del dueño", asy
   assert.ok(!doc(SUB).metaSubscription, "un reembolso evita que el navegador envíe un recibo todavía no procesado");
 });
 
+test("el conjunto comercial solo se configura en el servidor y viaja con la primera orden", async () => {
+  const destino="777777777777777", env={...ENV,META_CAPI_DATASET_ID:destino};
+  await checkout(env,{dataset:"999999999999999"});
+  await polar("comercial",{metadata:{reference_id:UID,dataset:"888888888888888"}},{env});
+  assert.equal(graph.length,1);
+  assert.ok(graph[0].credencialCorrecta);
+  assert.equal(graph[0].url,"https://graph.facebook.com/v25.0/"+destino+"/events");
+  assert.equal(doc(PAGO+"comercial").metaDataset,destino);
+  assert.equal(doc(PAGO+"comercial").metaStatus,"sent");
+  assert.equal(graph[0].body.data[0].custom_data.value,23.59);
+  assert.ok(!doc("est/"+UID).metaDataset);
+});
+
+test("un destino inválido no expone el token ni interfiere con el pago", async () => {
+  const env={...ENV,META_CAPI_DATASET_ID:"invalido/otro"};
+  await checkout(env);
+  await polar("invalido",{},{env});
+  assert.equal(graph.length,0);
+  assert.equal(doc(PAGO+"invalido").metaStatus,"browser");
+  assert.equal(doc(SUB).status,"active");
+  assert.ok(!doc("metaCheckout/"+UID));
+});
+
+test("un reintento nunca cambia el conjunto que recibió el primer intento", async () => {
+  const env={...ENV,META_CAPI_DATASET_ID:"777777777777777"};
+  await checkout(env);
+  falla=true;
+  await polar("destino",{},{env});
+  assert.equal(graph.length,1);
+  falla=false;
+  S.AHORA+=3600e3;
+  await cron(); // Ejecutar deliberadamente con el destino original.
+  assert.equal(graph.length,1);
+  assert.equal(doc(PAGO+"destino").metaStatus,"skipped");
+  assert.ok(!doc(SUB).metaSubscription);
+});
+
 for (const modo of ["sin cookies", "sin contexto", "cookies no utilizables"]) {
   test("con CAPI pero " + modo + " queda un recibo privado, sin duplicado de servidor", async () => {
     if (modo !== "sin contexto") {
@@ -401,11 +443,40 @@ for (const modo of ["sin cookies", "sin contexto", "cookies no utilizables"]) {
   });
 }
 
+test("la pestaña se cerró y el contexto del clic llega después de la orden", async () => {
+  let trabajo;
+  const fin=new Promise(resolve=>{trabajo=resolve});
+  const previo=globalThis.fetch;
+  globalThis.fetch=async(url,opts)=>{
+    const r=await previo(url,opts);
+    if(String(url).endsWith("/metaCheckout/"+UID)&&r.status===404)trabajo();
+    return r;
+  };
+  try {
+    const envio=polar("cierre");
+    await Promise.race([fin,envio]);
+    assert.equal(doc(SUB).status,"active");
+    assert.equal(doc(PAGO+"cierre").metaStatus,"pending");
+    await checkout();
+    assert.ok((await envio).ok);
+    evento(23.59,"USD");
+    assert.equal(doc(PAGO+"cierre").metaStatus,"sent");
+    assert.equal(doc(PAGO+"cierre").metaHttp,200);
+    assert.ok(!doc(SUB).metaSubscription);
+  } finally {globalThis.fetch=previo}
+});
+
 test("un error 500 de Graph no interrumpe la acreditación de Polar", async () => {
   await checkout();
   falla = true;
   assert.ok((await polar("falla")).ok);
   assert.ok(graph.length > 0);
+  const estado=doc(PAGO+"falla");
+  assert.equal(estado.metaHttp,500);
+  assert.equal(estado.metaError,2);
+  assert.equal(estado.metaSubcode,123);
+  assert.ok(!JSON.stringify(estado).includes("error privado de prueba"));
+  assert.ok(!JSON.stringify(estado).includes(ENV.META_CAPI_TOKEN));
   assert.equal(importe("falla", "charged"), 23.59);
   assert.equal(doc(SUB).status, "active");
   assert.equal(doc(SUB).months, 1);
@@ -429,6 +500,9 @@ test("el cron reintenta con el mismo identificador, fecha y monto y deja de envi
   await cron();
   assert.equal(graph.length, 2);
   assert.deepEqual(graph[1].body.data[0], original);
+  assert.equal(doc(PAGO+"reintento").metaHttp,200);
+  assert.equal(doc(PAGO+"reintento").metaError,undefined);
+  assert.equal(doc(PAGO+"reintento").metaSubcode,undefined);
   await polar("reintento");
   S.AHORA += 3600e3;
   await cron();

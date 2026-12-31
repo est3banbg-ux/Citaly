@@ -1831,6 +1831,12 @@ async function miCita(req,env) {
 /* Polar y medición de altas. La página de retorno nunca confirma dinero.
    Las órdenes y el historial de pagos son privados. En est/ solo va el estado público. */
 const META_PIXEL_CITALY = "1670659898178288";
+// Solo la configuración de Cloudflare puede definir el destino de servidor.
+// Una configuración inválida conserva el respaldo del navegador.
+function metaDestino(env) {
+  const id=env.META_CAPI_DATASET_ID ?? META_PIXEL_CITALY;
+  return env.META_CAPI_TOKEN && typeof id==="string" && /^[1-9]\d{5,23}$/.test(id) ? id : null;
+}
 const META_VENTANA = 48 * 3600e3;
 const polarNombre = (env, p) => 'projects/' + env.FB_PROJECT + '/databases/(default)/documents/' + p;
 const polarNum = x => Number.isInteger(x) ? V(x) : {doubleValue:x};
@@ -1883,7 +1889,8 @@ async function metaCheckout(req, env) {
   const b=await req.json().catch(()=>null);
   const u=b && await fbUser(clip(b.idToken,4000),env);
   if (!u || !/^[\w-]{1,128}$/.test(u.localId)) return jr(req,{error:"sesion"},401);
-  if (!env.META_CAPI_TOKEN) return jr(req,{ok:true,canal:"pixel"});
+  const destino=metaDestino(env);
+  if (!destino) return jr(req,{ok:true,canal:"pixel"});
   const tk=await token(env), path="metaCheckout/"+u.localId;
   const s=await polarLeer(env,tk,"subs/"+u.localId);
   if (!s) return jr(req,{error:"negocio"},403);
@@ -1894,7 +1901,7 @@ async function metaCheckout(req, env) {
   }
   // El rechazo sustituye cualquier identificador previo. Sin cookies tampoco guardamos el agente.
   if(f.fbp || f.fbc)f.ua=V(ua);
-  const data={...f,off:V(off),at:V(Date.now()),expires:V(Date.now()+META_VENTANA)};
+  const data={...f,off:V(off),dataset:V(destino),at:V(Date.now()),expires:V(Date.now()+META_VENTANA)};
   const w=await waCommit(env,tk,[{update:polarDoc(env,path,data)}]);
   return jr(req,{ok:w.ok},w.ok ? 200 : 503);
 }
@@ -1909,10 +1916,23 @@ async function metaEnviar(env,tk,path) {
   if (!doc) return;
   const p=dec(doc.fields), now=Date.now();
   if (!p.firstSubscription || p.metaStatus!=="pending" || !p.biz || !(p.charged>0) || !p.metaId) return;
-  const key="metaCheckout/"+p.biz, d=await polarLeer(env,tk,key), c=dec(d?.fields), n=(p.metaAttempts||0)+1;
+  const key="metaCheckout/"+p.biz, n=(p.metaAttempts||0)+1, destino=metaDestino(env);
+  let d=await polarLeer(env,tk,key);
+  if(!d && n===1 && destino && !p.refunded && now-p.at<60000) {
+    // Si Polar se adelantó al último POST del navegador, la orden ya está acreditada.
+    // Esperar aquí no demora la respuesta a Polar (waitUntil). Un rechazo explícito siempre gana.
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    d=await polarLeer(env,tk,key);
+    const actualPago=await polarLeer(env,tk,path);
+    if(!actualPago || actualPago.updateTime!==doc.updateTime || dec(actualPago.fields).refunded)return;
+  }
+  const c=dec(d?.fields);
+  const diagnostico={};
   let status="skipped";
   const vigente=!p.refunded && now-p.at<META_VENTANA && !c.off && (!d || (c.at<=p.at+60000 && c.expires>now));
-  const api=vigente && c.ua && (c.fbp||c.fbc) && env.META_CAPI_TOKEN;
+  // No trasladar el contexto ni un reintento pendiente a un destino distinto.
+  const api=vigente && c.ua && (c.fbp||c.fbc) && destino &&
+    (p.metaDataset ?? META_PIXEL_CITALY)===destino && (c.dataset ?? META_PIXEL_CITALY)===destino;
   if (vigente && !api && n===1) {
     // Sin datos de coincidencia, la app exige inicio de pago en ese dispositivo, titular, plan y permiso.
     // Nunca habilitar este canal después de un intento de CAPI, incluso si aquel intento falló.
@@ -1936,15 +1956,21 @@ async function metaEnviar(env,tk,path) {
       custom_data:{value:p.charged,currency:p.currency,content_name:p.tier,content_category:p.type}};
     status=n>=6 ? "failed" : "pending";
     try {
-      const r=await fetch("https://graph.facebook.com/v25.0/"+META_PIXEL_CITALY+"/events",{
+      const r=await fetch("https://graph.facebook.com/v25.0/"+destino+"/events",{
         method:"POST",redirect:"error",headers:{"content-type":"application/json",authorization:"Bearer "+env.META_CAPI_TOKEN},
         body:JSON.stringify({data:[event]}),signal:AbortSignal.timeout(5500)});
-      if(r.ok && (await r.json()).events_received===1)status="sent";
+      const res=await r.json().catch(()=>null);
+      if(r.ok && res?.events_received===1)status="sent";
+      // Solo números para diagnosticar permisos y errores transitorios. Nunca el mensaje ni los datos enviados.
+      diagnostico.metaHttp=V(r.status);
+      if(Number.isSafeInteger(res?.error?.code))diagnostico.metaError=V(res.error.code);
+      if(Number.isSafeInteger(res?.error?.error_subcode))diagnostico.metaSubcode=V(res.error.error_subcode);
     }catch(_) { /* Se conserva el mismo event_id. No registrar credenciales ni respuestas. */ }
   }
-  const f={metaStatus:V(status),metaAttempts:V(n)};
+  const f={metaStatus:V(status),metaAttempts:V(n),...diagnostico};
   if(status==="pending")f.metaNext=V(now+Math.min(6*3600e3,60000*Math.pow(3,n)));
   const w=polarCambio(env,path,f,doc);
+  for(const k of ["metaHttp","metaError","metaSubcode"])if(!f[k] && k in p)w.updateMask.fieldPaths.push(k);
   if(!f.metaNext)w.updateMask.fieldPaths.push("metaNext");
   const guardado=await waCommit(env,tk,[w]);
   // Un checkout nuevo nunca debe invalidar la confirmación que acabamos de recibir de Meta.
@@ -2065,7 +2091,9 @@ async function polarProcesar(ev,env,ctx) {
   if(nueva && !m.devuelto && now-at<META_VENTANA) {
     const id=await metaId(o.id);
     pay.metaId=V(id);
-    if (env.META_CAPI_TOKEN) {
+    const destino=metaDestino(env);
+    if (destino) {
+      pay.metaDataset=V(destino);
       pay.metaStatus=V("pending");
       pay.metaNext=V(now+60000);
     } else {

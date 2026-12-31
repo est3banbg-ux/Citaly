@@ -2924,11 +2924,25 @@ function metaPendiente(uid){
 function metaCookie(nombre){
   try{
     var par=document.cookie.split(/;\s*/).find(function(c){return c.startsWith(nombre+"=")}),v=par&&par.slice(nombre.length+1);
-    if(v&&/^fb\.\d+\.\d{10,13}\.[a-zA-Z0-9_-]{1,500}$/.test(v))return v
+    if(v&&/^fb\.\d\.\d{10,13}\.[a-zA-Z0-9_.-]{1,420}$/.test(v))return v
   }catch(e){}
 }
-function metaCheckout(uid,plan,permitir){
-  if(!metaDueno(uid))return;
+/* Preparar solo la sesión en memoria. Al tocar la tarjeta el navegador puede cerrar la app
+   antes de que se resuelva una promesa. Con un token reciente iniciamos fetch en ese mismo clic. */
+function metaPreparar(uid,plan,tarjeta){
+  var turno=turnoSesion,desde=Date.now(),token;
+  function vigente(){return turno===turnoSesion&&metaDueno(uid)}
+  try{
+    auth.currentUser.getIdToken().then(function(t){if(vigente()&&$("piCard")===tarjeta)token=t}).catch(function(){})
+  }catch(e){}
+  return function(permitir){
+    if(!vigente()||$("piCard")!==tarjeta||!$("sh").classList.contains("on"))return;
+    var edad=Date.now()-desde;
+    metaCheckout(uid,plan,permitir,turno,edad>=0&&edad<60000?token:null)
+  }
+}
+function metaCheckout(uid,plan,permitir,turno,token){
+  if(!metaDueno(uid)||turno!==turnoSesion)return;
   var medir=permitir&&metaPermitido()&&SUB&&!SUB.demo,boot=C.pushUrl||"";
   try{
     var llave="citaly_meta_checkout:"+uid;
@@ -2938,12 +2952,14 @@ function metaCheckout(uid,plan,permitir){
   try{
     if(!/^https:\/\/[^/?#@]+\/push$/.test(boot))return;
     var url=boot.replace(/\/push$/,"")+"/meta/checkout";
-    auth.currentUser.getIdToken().then(function(idToken){
-      if(!idToken||!metaDueno(uid))return;
-      var datos=medir&&metaPermitido()?{idToken:idToken,fbp:metaCookie("_fbp"),fbc:metaCookie("_fbc")}:{idToken:idToken,off:true};
+    function enviar(idToken){
+      if(!idToken||turno!==turnoSesion||!metaDueno(uid))return;
+      var datos=medir&&metaPermitido()&&SUB&&!SUB.demo?{idToken:idToken,fbp:metaCookie("_fbp"),fbc:metaCookie("_fbc")}:{idToken:idToken,off:true};
       return fetch(url,{method:"POST",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",keepalive:true,
-        headers:{"content-type":"application/json"},body:JSON.stringify(datos)})
-    }).catch(function(){})
+        headers:{"content-type":"application/json"},body:JSON.stringify(datos)}).catch(function(){})
+    }
+    if(token)enviar(token);
+    else auth.currentUser.getIdToken().then(enviar).catch(function(){})
   }catch(e){}
 }
 /* Solo el Worker confirma el alta en subs. Comparte el mismo id que la API de conversiones para deduplicar. */
@@ -2976,13 +2992,14 @@ function payInfo(k,yr){k=k||(SUB&&SUB.tier)||C.promoPlan;var P=C.plans[k],Y=yr&&
   +(!intl()?'<div class="card" style="box-shadow:none;margin-top:6px"><b>'+(card?"O por SINPE Móvil":"Pagá por SINPE Móvil")+'</b><p style="margin:6px 0 0">1. Enviá <b>'+(yr?pa:priceNow(k))+'</b> al <b>'+esc(C.sinpe)+'</b> ('+esc(C.sinpeName)+').</p><p style="margin:6px 0 0">2. Mandanos el comprobante y activamos tu '+(yr?"año":"mes")+'.</p></div>':"")
   +'<a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,payMsg(k,yr))+'">'+(intl()&&!card?"Activar por WhatsApp":"Enviar comprobante por WhatsApp")+'</a>',function(){
     $("piCh").onclick=function(){closeSheet();setTimeout(function(){planSheet(yr?"anual":"mes")},250)};
-    var opt=$("piMeta"),uid=BID;
+    var opt=$("piMeta"),tarjeta=$("piCard");
     if(!opt)return;
+    var checkout=metaPreparar(BID,k,tarjeta);
     opt.onchange=function(){
       try{localStorage.setItem("citaly_meta_off",opt.checked?"0":"1")}catch(e){opt.checked=false}
-      if(!opt.checked)metaCheckout(uid,k,false)
+      if(!opt.checked)checkout(false)
     };
-    $("piCard").onclick=function(){metaCheckout(uid,k,opt.checked)}
+    tarjeta.onclick=function(){checkout(opt.checked)}
   })}
 function renderPay(){var trial=SUB&&SUB.status==="trial";
   $("payT").textContent=trial?"Tu prueba gratis terminó":"Tu cuenta está pausada";

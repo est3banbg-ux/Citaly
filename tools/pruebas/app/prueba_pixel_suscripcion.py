@@ -6,7 +6,9 @@ window.avisos=[];
 const fetchReal = window.fetch;
 window.fetch=(url,opt)=>{
   if(String(url).endsWith('/meta/checkout')){
-    avisos.push({url,body:JSON.parse(opt.body),redirect:opt.redirect,method:opt.method});
+    avisos.push({url,body:JSON.parse(opt.body),redirect:opt.redirect,method:opt.method,
+      keepalive:opt.keepalive,credentials:opt.credentials,referrerPolicy:opt.referrerPolicy});
+    if(window.__PAGO_LENTO)return new Promise(()=>{});
     return Promise.reject(new Error('Worker sin red'));
   }
   return fetchReal(url,opt);
@@ -85,6 +87,7 @@ with Banco() as b:
     b.ok("El pago sigue abriendo Polar aunque falle el Worker", tarjeta(p))
     b.ok("El POST al Worker solo incluye las cookies de Meta y el token de prueba", p.evaluate("avisos") == [{
         "method": "POST", "redirect": "error", "url": p.evaluate("C.pushUrl.slice(0,-5)+'/meta/checkout'"),
+        "keepalive": True, "credentials": "omit", "referrerPolicy": "no-referrer",
         "body": {"idToken": "token-falso", "fbp": "fb.1.1730000000000.12345", "fbc": "fb.1.1730000000000.ejemplo_abc-123"}
     }], p.evaluate("avisos"))
     p.reload()
@@ -105,6 +108,70 @@ with Banco() as b:
     p.wait_for_function("()=>!!window.SUB")
     cobro(p)
     b.ok("Recargar no vuelve a medir", not suscripciones(p))
+    p.context.close()
+
+    # La pestaña se cierra con el POST aún pendiente. Tomar la foto dentro del mismo turno
+    # del clic, antes de que el navegador pueda resolver una promesa o renovar la sesión.
+    p = cuenta(b)
+    p.evaluate("""()=>{
+        window.__PAGO_LENTO=true;window.pedidos=0;
+        __USER.getIdToken=()=>Promise.resolve('memoria-'+(++pedidos));
+        payInfo('nitro',true);
+    }""")
+    b.ok("Al abrir prepara la sesión sin contactar al Worker", p.evaluate("pedidos===1&&!avisos.length"))
+    r = p.evaluate("""()=>{
+        document.cookie='_fbp=fb.1.1730000000000.12345.sufijo';
+        document.cookie='_fbc=fb.1.1730000000000.abc.def-123';
+        const a=document.getElementById('piCard');
+        let abre=false;
+        a.addEventListener('click',e=>{abre=!e.defaultPrevented;e.preventDefault()},{once:true});
+        a.click();
+        return {abre:abre&&a.target==='_blank'&&a.href.startsWith('https://buy.polar.sh/'),
+                pedidos,avisos:avisos.slice(),plan:JSON.parse(localStorage.getItem('citaly_meta_checkout:U1')).plan,
+                guardado:[localStorage,sessionStorage].some(s=>JSON.stringify(s).includes('memoria-1'))};
+    }""")
+    p.close()
+    p.context.close()
+    b.ok("Cierre inmediato con aviso iniciado en el clic, sin guardar el token ni bloquear Polar",
+         r["abre"] and r["pedidos"] == 1 and r["plan"] == "nitro" and not r["guardado"] and
+         len(r["avisos"]) == 1 and r["avisos"][0]["keepalive"] is True, r)
+    b.ok("Lee las cookies con sufijo en el clic y no al abrir la hoja", r["avisos"] and r["avisos"][0]["body"] ==
+         {"idToken": "memoria-1", "fbp": "fb.1.1730000000000.12345.sufijo", "fbc": "fb.1.1730000000000.abc.def-123"}, r)
+
+    p = cuenta(b)
+    p.evaluate("""()=>{
+        window.pedidos=0;
+        __USER.getIdToken=()=>Promise.resolve('corto-'+(++pedidos));
+        document.cookie='_fbp=fb.1.1730000000000.'+'1'.repeat(420);
+        document.cookie='_fbc=fb.1.1730000000000.'+'2'.repeat(421);
+        payInfo('arranque');
+    }""")
+    p.evaluate("()=>{const antes=Date.now;Date.now=()=>antes()+120000}")
+    b.ok("Tras dos minutos pide un token vigente y respeta el límite de 420 del servidor",
+         tarjeta(p) and p.evaluate("avisos[0].body") ==
+         {"idToken": "corto-2", "fbp": "fb.1.1730000000000." + "1"*420})
+    p.evaluate("""()=>{
+        avisos.length=0;
+        __USER.getIdToken=()=>++pedidos===3?Promise.reject(new Error('precarga fallida')):Promise.resolve('recuperado');
+        payInfo('turbo');
+    }""")
+    b.ok("Si falla la precarga, vuelve a pedir sesión al tocar la tarjeta",
+         tarjeta(p) and p.evaluate("avisos[0].body.idToken==='recuperado'") and not p.errs, p.errs)
+    p.context.close()
+
+    p = cuenta(b)
+    p.evaluate("()=>{payInfo('arranque');window.anterior=document.getElementById('piCard').onclick;payInfo('turbo')}")
+    p.evaluate("()=>anterior()")
+    b.ok("El botón de un plan anterior no inicia el pago medido", not p.evaluate("avisos"))
+    p.evaluate("()=>{turnoSesion++}")
+    b.ok("No reutiliza la precarga de otra sesión del mismo titular", tarjeta(p) and not p.evaluate("avisos"))
+    p.evaluate("""()=>{
+        __USER.getIdToken=()=>new Promise(resolve=>{window.resolver=resolve});
+        payInfo('turbo');
+    }""")
+    b.ok("Mientras espera el token permite abrir Polar", tarjeta(p))
+    p.evaluate("()=>{__USER.uid='otraCuenta';resolver('tardío')}")
+    b.ok("Si cambió la cuenta no se envía el token tardío", not p.evaluate("avisos") and not p.errs, p.errs)
     p.context.close()
 
     p = cuenta(b)
