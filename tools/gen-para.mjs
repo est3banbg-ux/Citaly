@@ -7,10 +7,11 @@
 // y después de regenerar hay que correr tools/pruebas/venta/.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import crypto from "node:crypto";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://citalyapp.com";
 const ctx = { window: {}, console };
 vm.createContext(ctx);
@@ -240,7 +241,7 @@ const ogDe = pathUrl => {
   const v = crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0, 8);
   return `<meta property="og:image" content="${ORIGIN}/${rel}?v=${v}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`;
 };
-const head = (t, desc, pathUrl, ld, conCarro, icono) => `<!DOCTYPE html>
+const head = (t, desc, pathUrl, ld, conCarro, icono, rubro) => `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -256,9 +257,11 @@ ${ogDe(pathUrl)}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
-${conCarro ? `<link rel="preload" as="image" href="/img/venta/capo-m.webp" media="(max-width:760px)">
-<link rel="preload" as="image" href="/img/venta/capo.webp" media="(min-width:761px)">
+${conCarro || rubro ? `<link rel="preload" as="image" href="/img/venta/${rubro || "capo"}-m.webp" media="(max-width:760px)">
+<link rel="preload" as="image" href="/img/venta/${rubro || "capo"}.webp" media="(min-width:761px)">
 ` : ""}${icono ? `<link rel="preload" as="image" href="/img/ic/${icono}.png">
+<link rel="stylesheet" href="/fotos-rubro.css">
+<script type="module" src="/fotos-rubro.js"></script>
 ` : ""}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
 <style>${css}</style>
 ${PIXEL}
@@ -284,7 +287,7 @@ const foot = otros => `<footer class="pata"><div class="caja">
 const guion = datos => `${datos ? `<script>window.CITALY_RAIZ="/";window.CITALY_DEMO=${JSON.stringify(datos).replace(/</g, "\\u003c")}</script>\n` : ""}<script>${GUION}</script>`;
 
 const foto = (archivo, extra = "") => `<picture><source media="(max-width:760px)" srcset="/img/venta/${archivo}-m.webp"><img ${extra}src="/img/venta/${archivo}.webp" alt="" width="1920" height="1080" loading="lazy"></picture>`;
-// El escenario de los rubros que no son de carros: luces y el ícono grabado del rubro. `viva` = encendido, `opaca` = apagado.
+// Respaldo de portada y cierre mientras fotos-rubro.js prepara las dos fotos: luces y el ícono grabado del rubro. `viva` = encendido, `opaca` = apagado.
 const pieza = ic => `<span class="pza"><img src="/img/ic/${ic}.png" alt="" width="256" height="256" decoding="async"></span>`;
 const arte = (clase, ic, extra = "") => `<div class="arte ${clase}" ${extra}aria-hidden="true"><i class="luz b"></i><i class="luz"></i>${pieza(ic)}</div>`;
 // Cierre. En carros el capó termina de pulirse; sin capó (`esc` = {ic, luz}) es el mismo escenario de la portada, apagado,
@@ -301,12 +304,12 @@ const cierre = (titulo, texto, carpeta, tipo, escena) => `
 
 // La portada cuenta la misma historia que la página de venta: el cliente pregunta, nadie contesta y se va con otro;
 // con Citaly reserva solo. `monto` es el precio del servicio estrella del rubro (cfg.js).
-// `o` (rubros sin carros): {ic, luz, res, cli, ella}. Sin `o` es la portada de carros de siempre, con la foto del capó.
+// `o` (rubros sin carros): {carpeta, ic, luz, res, cli, ella}. Sin `o` es la portada de carros de siempre, con la foto del capó.
 function carro(svc, varia, chat, monto, o) {
   const horas = ["9:47", "9:52"], plata = monto > 0 ? crc(monto) : "", solo = o && o.ella ? "sola" : "solo";
   const res = o ? esc(o.res).replace(/ ([ap])\. m\./g, "&nbsp;$1.&nbsp;m.") : `${esc(svc)}${varia ? ", SUV" : ""}. Sábado 9:00&nbsp;a.&nbsp;m.`;
   return `
-  <div class="carro${o ? " rb" : ""}" id="carro"${o ? ` style="--rl:${o.luz}"` : ""}>
+  <div class="carro${o ? " rb" : ""}" id="carro"${o ? ` data-foto="${o.carpeta}" style="--rl:${o.luz}"` : ""}>
     ${o ? arte("viva", o.ic) : `<picture><source media="(max-width:760px)" srcset="/img/venta/capo-m.webp"><img class="foto" src="/img/venta/capo.webp" alt="Capó de un carro negro recién pulido, con el reflejo de dos luces de taller" width="1920" height="1080" fetchpriority="high"></picture>`}
     <div class="lado sin" id="ladoSin">
       ${o ? arte("opaca", o.ic) : `<picture><source media="(max-width:760px)" srcset="/img/venta/capo-opaco-m.webp"><img class="foto" src="/img/venta/capo-opaco.webp" alt="" width="1920" height="1080"></picture>`}
@@ -401,7 +404,7 @@ function paginaTipo(carpeta, T) {
   }
   const portada = car
     ? carro(estrella[0], !!estrella[4], PORTADA[carpeta].chat, estrella[4] ? redondo((+estrella[1] || 0) * 115 / 100) : +estrella[1] || 0)
-    : carro(R.svc, false, R.chat, R.monto, { ic: R.ic, luz: R.luz, res: R.res, cli: R.cli, ella: T.ella });
+    : carro(R.svc, false, R.chat, R.monto, { carpeta, ic: R.ic, luz: R.luz, res: R.res, cli: R.cli, ella: T.ella });
   const caso = car ? `
 <section class="caso osc" id="caso">
   <div class="caja">
@@ -428,7 +431,7 @@ function paginaTipo(carpeta, T) {
     </div>
   </div>
 </section>`;
-  return head(T.title, T.desc, `/para/${carpeta}/`, ld, car, car ? "" : R.ic) + nav(carpeta, tipo) + `
+  return head(T.title, T.desc, `/para/${carpeta}/`, ld, car, car ? "" : R.ic, car ? "" : carpeta) + nav(carpeta, tipo) + `
 <main>
 <section class="portada osc" id="portada">
   <div class="texto">

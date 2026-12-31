@@ -1,0 +1,47 @@
+/* El selector y la cinta siguen siendo los de la portada. */
+:root { --fotos-rubro: 1 }
+.cierre.rb .fondo picture { display:none }
+.cierre.rb .arte { display:block }
+.cierre.rb .arte .pza { left:50%; height:44%; bottom:9% }
+.rb.con-fotos .arte { background:var(--laca) }
+.rb.con-fotos .arte::before, .rb.con-fotos .arte::after,
+.rb.con-fotos .arte .luz, .rb.con-fotos .arte .pza { display:none }
+
+/* Centrar las tomas completas, incluidos los dos tubos. Difuminar solo los bordes. */
+.rb .arte img.escena {
+  position:absolute; top:auto; bottom:0; left:50%; transform:translateX(-50%);
+  width:auto; max-width:none; height:100%; pointer-events:none;
+  --vertical:linear-gradient(transparent,#000 7%,#000 94%,transparent);
+  --horizontal:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);
+  -webkit-mask-image:var(--vertical),var(--horizontal);
+  -webkit-mask-composite:source-in;
+  mask-image:var(--vertical),var(--horizontal);
+  mask-composite:intersect;
+}
+.carro.rb .arte img.escena { height:calc(100% - var(--txt) - 38px) }
+.cierre.rb .arte img.escena { height:70% }
+.carro.rb.con-fotos .perilla { top:0 }
+.carro.rb.con-fotos .pista { top:auto; bottom:14px }
+@media (min-width:1051px) and (max-width:1250px) {
+  .carro.rb .chat { left:2vw; width:26vw }
+  .carro.rb .aviso { right:2vw; width:29vw }
+}
+/* En pantallas angostas, las tarjetas pasan debajo para no tapar el servicio. */
+@media (max-width:1050px) {
+  .carro.con-fotos {
+    --alto:min(86vw,380px);
+    height:calc(565px + var(--alto));
+    -webkit-mask-image:linear-gradient(transparent,#000 155px);
+    mask-image:linear-gradient(transparent,#000 155px);
+  }
+  .carro.rb.con-fotos .arte img.escena { top:168px; bottom:auto; height:var(--alto) }
+  .carro.rb.con-fotos .chat, .carro.rb.con-fotos .aviso { top:calc(178px + var(--alto)) }
+  .carro.rb.con-fotos .linea { top:115px }
+  .carro.rb.con-fotos .cinta { top:128px }
+}
+@media (min-width:901px) and (max-width:1050px) {
+  .carro.rb.con-fotos .pista { bottom:32px }
+}
+@media (max-width:760px) {
+  .rb .arte img.escena { --horizontal:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent) }
+}

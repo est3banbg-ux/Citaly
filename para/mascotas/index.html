@@ -14,7 +14,11 @@
 <link rel="icon" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="/img/venta/mascotas-m.webp" media="(max-width:760px)">
+<link rel="preload" as="image" href="/img/venta/mascotas.webp" media="(min-width:761px)">
 <link rel="preload" as="image" href="/img/ic/pata.png">
+<link rel="stylesheet" href="/fotos-rubro.css">
+<script type="module" src="/fotos-rubro.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Citaly","description":"Agenda para grooming y mascotas: los dueños ven el precio y reservan el baño o el corte solos, a toda hora. 7 días gratis, sin tarjeta. Desde ₡4.900/mes.","url":"https://citalyapp.com/para/mascotas/","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","offers":[{"@type":"Offer","name":"Arranque","price":"4900","priceCurrency":"CRC"},{"@type":"Offer","name":"Turbo","price":"9900","priceCurrency":"CRC"},{"@type":"Offer","name":"Nitro","price":"19900","priceCurrency":"CRC"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Citaly","item":"https://citalyapp.com/"},{"@type":"ListItem","position":2,"name":"Para tu negocio","item":"https://citalyapp.com/para/"},{"@type":"ListItem","position":3,"name":"Citas para grooming y mascotas","item":"https://citalyapp.com/para/mascotas/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Necesito tarjeta para probar Citaly?","acceptedAnswer":{"@type":"Answer","text":"No. Son 7 días gratis con el plan Nitro completo, sin tarjeta y sin contrato. Después elegís tu plan."}},{"@type":"Question","name":"¿Cuánto cuesta?","acceptedAnswer":{"@type":"Answer","text":"El plan Arranque cuesta ₡500 el primer mes y después ₡4.900 al mes, o ₡49.000 si pagás el año. Si una sola cita al mes que hoy se te pierde vale más que eso, el plan se paga solo."}},{"@type":"Question","name":"¿Sigo usando mi WhatsApp?","acceptedAnswer":{"@type":"Answer","text":"Sí. Confirmar y recordar citas con un toque desde tu propio WhatsApp es gratis en todos los planes. Citaly agenda; vos seguís hablando con tus clientes como siempre."}},{"@type":"Question","name":"¿Funciona en iPhone y Android?","acceptedAnswer":{"@type":"Answer","text":"Sí. Se instala desde el navegador del celular y también se usa en computadora."}},{"@type":"Question","name":"¿Es difícil de configurar?","acceptedAnswer":{"@type":"Answer","text":"Elegís «Mascotas y grooming» al crear tu cuenta y Citaly carga servicios de ejemplo para que solo cambiés nombres, precios y horario. Si te trabás, te ayudamos por WhatsApp al 6150-6610."}},{"@type":"Question","name":"¿Se pueden agendar varias mascotas del mismo dueño?","acceptedAnswer":{"@type":"Answer","text":"Sí. El dueño las agenda juntas en la misma visita, cada una con sus propios servicios."}},{"@type":"Question","name":"¿Sirve si hago grooming a domicilio?","acceptedAnswer":{"@type":"Answer","text":"Sí. El plan Turbo trae servicio a domicilio con zonas, tiempo de traslado y aviso de «voy en camino»."}}]}]}</script>
 <style>
 :root{
@@ -567,7 +571,7 @@ else if(a.classList.contains("wa-demo")||/wa\.me|whatsapp/.test(h))fbq("track","
     <p class="bajada sube d1">Los dueños eligen el baño o el corte, ven el precio y apartan la hora de su mascota solos. Vos seguís con el peludo en la tina.</p>
     <div class="hacer sube d2"><a class="btn btn-p" href="/app/?nuevo=1&desde=para-mascotas&tipo=mascotas">Crear mi cuenta gratis</a><span class="nota">7 días gratis, sin tarjeta y sin contrato.</span></div>
   </div>
-  <div class="carro rb" id="carro" style="--rl:#7fdca4">
+  <div class="carro rb" id="carro" data-foto="mascotas" style="--rl:#7fdca4">
     <div class="arte viva" aria-hidden="true"><i class="luz b"></i><i class="luz"></i><span class="pza"><img src="/img/ic/pata.png" alt="" width="256" height="256" decoding="async"></span></div>
     <div class="lado sin" id="ladoSin">
       <div class="arte opaca" aria-hidden="true"><i class="luz b"></i><i class="luz"></i><span class="pza"><img src="/img/ic/pata.png" alt="" width="256" height="256" decoding="async"></span></div>
@@ -923,6 +927,7 @@ function fija(){if(!anc)return;var d=anc.getBoundingClientRect().top-ancY;if(Mat
   try{scrollTo({top:scrollY+d,behavior:"instant"})}catch(e){scrollTo(0,scrollY+d)}}
 function fija2(){fija();requestAnimationFrame(fija)}
 /* si la persona empieza a moverse por la página, se suelta: no hay que pelearle el scroll */
+if($("rub2"))addEventListener("scroll",function(){if(anc&&Math.abs(anc.getBoundingClientRect().top-ancY)>2)anc=null},{passive:true});
 ["wheel","touchmove","keydown"].forEach(function(n){addEventListener(n,function(){anc=null},{passive:true})});
 addEventListener("pointerdown",function(e){if(anc&&!anc.contains(e.target))anc=null},{passive:true});
 /* Arriba del todo no hay scroll que corregir si el texto se encoge. Por eso el titular y la bajada no se achican durante

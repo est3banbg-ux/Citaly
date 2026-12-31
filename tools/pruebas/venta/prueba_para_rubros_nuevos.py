@@ -1,6 +1,6 @@
 """Páginas de venta por rubro que no son de carros (/para/barberia/, /para/consultorio/…), 28 nov 2026.
 Las genera tools/gen-para.mjs con el mismo diseño y guion de la página de venta, pero sin nada de carros: la portada
-usa el «escenario» con el ícono del rubro en vez del capó, la demo no pregunta el vehículo y el cierre se enciende sin foto.
+usa la foto del rubro y conserva el ícono de respaldo. La demo no pregunta el vehículo y el cierre usa la misma pareja.
 También revisa que todas las páginas de rubro (las de carros incluidas) manden el tipo de cfg.js a la app (&tipo=…)
 y que el índice /para/ liste los 12 rubros por grupos."""
 import json, os, re, sys
@@ -89,12 +89,13 @@ with Banco() as b:
                      [[q["name"], q["acceptedAnswer"]["text"]] for q in g.get("FAQPage", {}).get("mainEntity", [])] == h["faq"] and len(h["faq"]) >= 6, len(h["faq"]))
                 b.ok("%s: la migaja dice «Para tu negocio» y la página" % e, [i["item"] for i in g.get("BreadcrumbList", {}).get("itemListElement", [])][-1:] == [url])
 
-            # ---- portada: escenario con el ícono del rubro, sin capó
-            esc = p.evaluate("""()=>{const c=document.getElementById('carro');return {rb:c.classList.contains('rb'),pic:c.querySelectorAll('picture,img.foto').length,
+            # ---- portada con dos fotos, sin capó y con el dibujo como respaldo
+            esc = p.evaluate("""()=>{const c=document.getElementById('carro');return {rb:c.classList.contains('rb'),pic:[...c.querySelectorAll('img.escena')].map(i=>i.complete && i.naturalWidth && i.getAttribute('src')),
                 ic:[...c.querySelectorAll('.arte .pza img')].map(i=>i.getAttribute('src')),arte:[...c.querySelectorAll('.arte')].map(a=>getComputedStyle(a).display),
                 capo:[...document.querySelectorAll('img,source')].some(i=>/capo/.test(i.getAttribute('src')||i.getAttribute('srcset')||''))}}""")
-            b.ok("%s: portada con el escenario del rubro, su ícono existe y no hay fotos del capó" % e,
-                 esc["rb"] and esc["pic"] == 0 and not esc["capo"] and len(esc["ic"]) == 2 and len(set(esc["ic"])) == 1
+            par = ["/img/venta/" + carpeta + lado + ("-m.webp" if ancho <= 760 else ".webp") for lado in ("", "-opaco")]
+            b.ok("%s: portada con foto y dibujo de respaldo sin imágenes del capó" % e,
+                 esc["rb"] and esc["pic"] == par and not esc["capo"] and len(esc["ic"]) == 2 and len(set(esc["ic"])) == 1
                  and os.path.exists(os.path.join(RAIZ, esc["ic"][0].lstrip("/"))) and esc["arte"] == ["block", "block"], esc)
 
             # ---- la historia: se cuenta sola al entrar en pantalla, completa y con el mismo monto que cfg.js
@@ -159,9 +160,10 @@ with Banco() as b:
             p.wait_for_timeout(2400)
             ci = p.evaluate("""()=>{const c=document.getElementById('cierre'),br=document.getElementById('brillo');return {rb:c.classList.contains('rb'),
                 arte:[...c.querySelectorAll('.arte')].map(a=>getComputedStyle(a).display),clip:br?br.style.clipPath:'?',ic:[...c.querySelectorAll('.pza img')].map(i=>i.complete&&i.naturalWidth>0),
+                par:[...c.querySelectorAll('img.escena')].map(i=>i.complete && i.naturalWidth && i.getAttribute('src')),
                 btn:c.querySelectorAll('a.btn').length}}""")
             b.ok("%s: el cierre usa el escenario (sin capó), se enciende completo y trae sus dos botones" % e,
-                 ci["rb"] and ci["arte"] == ["block", "block"] and ci["clip"] in ("inset(0px 0% 0px 0px)", "inset(0px 0px 0px 0px)", "inset(0px)", "none") and all(ci["ic"]) and len(ci["ic"]) == 2 and ci["btn"] == 2, ci)
+                 ci["rb"] and ci["par"] == par[::-1] and ci["arte"] == ["block", "block"] and ci["clip"] in ("inset(0px 0% 0px 0px)", "inset(0px 0px 0px 0px)", "inset(0px)", "none") and all(ci["ic"]) and len(ci["ic"]) == 2 and ci["btn"] == 2, ci)
             b.ok("%s: sigue sin errores de JavaScript" % e, not p.errs, p.errs[:3])
             p.context.close()
 

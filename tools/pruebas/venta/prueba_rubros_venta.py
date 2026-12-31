@@ -52,7 +52,12 @@ with Banco() as b:
             b.ok("%s · %s: cambian titular, bajada, mensajes y frase, sin restos de carros" % (nombre, k),
                  e["dos"] != e0["dos"] and e["baj"] != e0["baj"] and e["ms"][:2] != e0["ms"][:2] and e["lema"] != e0["lema"]
                  and not re.search(r"\b(carro|lavado|veh[ií]culo)\b", " ".join([e["dos"], e["baj"], e["lema"], e["res"]] + e["ms"] + e["demo"]), re.I), e)
-            b.ok("%s · %s: sin capó; sale el ícono del rubro y su archivo existe" % (nombre, k), not e["capo"] and e["veh"] == 0 and len(e["ic"]) == 2 and os.path.exists(os.path.join(b.raiz, e["ic"][0])), e["ic"])
+            b.ok("%s · %s: sin capó, conserva el ícono de respaldo" % (nombre, k), not e["capo"] and e["veh"] == 0 and len(e["ic"]) == 2 and os.path.exists(os.path.join(b.raiz, e["ic"][0])), e["ic"])
+            foto = "consultorio" if k == "salud" else k
+            par = p.locator("#carro .escena").evaluate_all("imgs=>imgs.map(i=>i.complete && i.naturalWidth && i.getAttribute('src'))")
+            sufijo = "-m.webp" if ancho <= 760 else ".webp"
+            b.ok("%s · %s: carga el par del rubro" % (nombre, k),
+                 par == ["/img/venta/" + foto + lado + sufijo for lado in ("", "-opaco")], par)
             b.ok("%s · %s: todos los botones de registro llevan el rubro" % (nombre, k), all(h.endswith("&tipo=" + k) and h.count("tipo=") == 1 for h in e["ctas"]), e["ctas"])
             b.ok("%s · %s: «precio según el vehículo» apagado y «elegir con quién» encendido (ya existe: nada sale como próximamente)" % (nombre, k), "veh" not in e["on"] and "lista" in e["on"] and ("quien" in e["on"]) == (k != "mascotas") and e["pr"] == [], (e["on"], e["pr"]))
             b.ok("%s · %s: nada se sale de la pantalla" % (nombre, k), not p.evaluate("document.documentElement.scrollWidth>innerWidth"))

@@ -973,6 +973,7 @@ function fija(){if(!anc)return;var d=anc.getBoundingClientRect().top-ancY;if(Mat
   try{scrollTo({top:scrollY+d,behavior:"instant"})}catch(e){scrollTo(0,scrollY+d)}}
 function fija2(){fija();requestAnimationFrame(fija)}
 /* si la persona empieza a moverse por la página, se suelta: no hay que pelearle el scroll */
+if($("rub2"))addEventListener("scroll",function(){if(anc&&Math.abs(anc.getBoundingClientRect().top-ancY)>2)anc=null},{passive:true});
 ["wheel","touchmove","keydown"].forEach(function(n){addEventListener(n,function(){anc=null},{passive:true})});
 addEventListener("pointerdown",function(e){if(anc&&!anc.contains(e.target))anc=null},{passive:true});
 /* Arriba del todo no hay scroll que corregir si el texto se encoge. Por eso el titular y la bajada no se achican durante
