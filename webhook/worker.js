@@ -20,7 +20,7 @@ const b64u = (s) => (typeof s === "string" ? btoa(s) : b64(s)).replace(/=/g, "")
 
 async function verify(req, body, secret) {
   const id = req.headers.get("webhook-id"), ts = req.headers.get("webhook-timestamp"), sig = req.headers.get("webhook-signature") || "";
-  if (!id || !ts || Math.abs(Date.now() / 1000 - +ts) > 300) return false;
+  if (!secret || !id || !ts || !/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - +ts) > 300) return false;
   secret = (secret || "").trim();
   const keys = [enc.encode(secret)];
   try { keys.push(Uint8Array.from(atob(secret.replace(/^whsec_/, "")), (c) => c.charCodeAt(0))); } catch (e) {}
@@ -1828,9 +1828,229 @@ async function miCita(req,env) {
   }
 }
 
+/* Polar y medición de altas. La página de retorno nunca confirma dinero.
+   Las órdenes y el historial de pagos son privados. En est/ solo va el estado público. */
+const META_PIXEL_CITALY = "1670659898178288";
+const META_VENTANA = 48 * 3600e3;
+const polarNombre = (env, p) => 'projects/' + env.FB_PROJECT + '/databases/(default)/documents/' + p;
+const polarNum = x => Number.isInteger(x) ? V(x) : {doubleValue:x};
+const polarDoc = (env, path, fields) => ({name:polarNombre(env,path), fields});
+const polarGuard = d => d ? (d.updateTime ? {updateTime:d.updateTime} : {exists:true}) : {exists:false};
+const polarCambio = (env, p, f, actual) => ({update:polarDoc(env,p,f),updateMask:{fieldPaths:Object.keys(f)},currentDocument:polarGuard(actual)});
+async function polarLeer(env, tk, path) {
+  const r=await fetch(fs(env)+'/'+path,{headers:{authorization:'Bearer '+tk}});
+  if (r.status===404) return null;
+  if (!r.ok) throw new Error('lectura de pago');
+  return r.json();
+}
+function polarImporte(o) {
+  const moneda=String(o.currency || "usd").toUpperCase();
+  if (!/^[A-Z]{3}$/.test(moneda)) throw new Error('moneda inválida');
+  // Polar expresa los importes en centésimos. Solo las versiones antiguas omiten total_amount.
+  const total=o.total_amount ?? o.amount ?? ((o.net_amount ?? 0)+(o.tax_amount ?? 0));
+  const ajuste=o.applied_balance_amount ?? 0, dev=o.refunded_amount ?? 0, imp=o.refunded_tax_amount ?? 0;
+  if (![total,ajuste,dev,imp].every(Number.isSafeInteger) || dev<0 || imp<0) throw new Error('importe inválido');
+  return {moneda, cobrado:Math.max(0,total+ajuste)/100, devuelto:(dev+imp)/100};
+}
+async function metaCheckout(req, env) {
+  // Solo acepta el navegador que inicia el pago. No recibe importes ni ids de otros negocios.
+  if (!ORIGINS.includes(req.headers.get("origin"))) return jr(req,{error:"origen"},403);
+  const b=await req.json().catch(()=>null);
+  const u=b && await fbUser(clip(b.idToken,4000),env);
+  if (!u || !/^[\w-]{1,128}$/.test(u.localId)) return jr(req,{error:"sesion"},401);
+  if (!env.META_CAPI_TOKEN) return jr(req,{ok:true,canal:"pixel"});
+  const tk=await token(env), path="metaCheckout/"+u.localId;
+  const s=await polarLeer(env,tk,"subs/"+u.localId);
+  if (!s) return jr(req,{error:"negocio"},403);
+  const f={}, ua=clip(req.headers.get('user-agent')||'',512);
+  if (b.off!==true && req.headers.get('sec-gpc')!=='1' && req.headers.get('dnt')!=='1' && ua) {
+    for (const k of ["fbp","fbc"]) if (typeof b[k]==="string" && /^fb\.\d\.\d{10,13}\.[a-zA-Z0-9_.-]{1,420}$/.test(b[k])) f[k]=V(b[k]);
+  }
+  // Reemplazo completo para no retener identificadores anteriores si el dueño desactiva la medición.
+  const data=Object.keys(f).length ? {...f,ua:V(ua),at:V(Date.now()),expires:V(Date.now()+META_VENTANA)} : null;
+  const w=await waCommit(env,tk,[data ? {update:polarDoc(env,path,data)} : {delete:polarNombre(env,path)}]);
+  return jr(req,{ok:w.ok},w.ok ? 200 : 503);
+}
+async function metaId(id) {
+  const bytes=await crypto.subtle.digest("SHA-256",enc.encode("Citaly/Subscribe/"+id));
+  return "citaly_"+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function metaEnviar(env,tk,path) {
+  // Esta operación no escribe en subs ni en est. La entrega de la orden ya terminó.
+  const doc=await polarLeer(env,tk,path);
+  if (!doc) return;
+  const p=dec(doc.fields), now=Date.now();
+  if (!p.firstSubscription || p.metaStatus!=="pending" || !p.biz || !(p.charged>0) || !p.metaId) return;
+  const key="metaCheckout/"+p.biz, d=await polarLeer(env,tk,key), c=dec(d?.fields), n=(p.metaAttempts||0)+1;
+  let status="skipped";
+  const actual=d && c.at<=p.at+60000 && c.expires>now && c.ua && (c.fbp||c.fbc);
+  if (actual && !p.refunded && now-p.at<META_VENTANA && env.META_CAPI_TOKEN) {
+    const user_data={client_user_agent:c.ua};
+    if(c.fbp)user_data.fbp=c.fbp;
+    if(c.fbc)user_data.fbc=c.fbc;
+    const event={event_name:"Subscribe",event_time:Math.floor(p.at/1000),event_id:p.metaId,
+      action_source:"website",event_source_url:"https://citalyapp.com/app/",user_data,
+      custom_data:{value:p.charged,currency:p.currency,content_name:p.tier,content_category:p.type}};
+    status=n>=6 ? "failed" : "pending";
+    try {
+      const r=await fetch("https://graph.facebook.com/v25.0/"+META_PIXEL_CITALY+"/events",{
+        method:"POST",redirect:"error",headers:{"content-type":"application/json",authorization:"Bearer "+env.META_CAPI_TOKEN},
+        body:JSON.stringify({data:[event]}),signal:AbortSignal.timeout(5500)});
+      if(r.ok && (await r.json()).events_received===1)status="sent";
+    }catch(_) { /* Se conserva el mismo event_id. No registrar credenciales ni respuestas. */ }
+  }
+  const f={metaStatus:V(status),metaAttempts:V(n)};
+  if(status==="pending")f.metaNext=V(now+Math.min(6*3600e3,60000*Math.pow(3,n)));
+  const w=polarCambio(env,path,f,doc);
+  if(!f.metaNext)w.updateMask.fieldPaths.push("metaNext");
+  const guardado=await waCommit(env,tk,[w]);
+  // Un checkout nuevo nunca debe invalidar la confirmación que acabamos de recibir de Meta.
+  if(guardado.ok && d && c.at<=p.at+60000 && status!=="pending") {
+    await waCommit(env,tk,[{delete:polarNombre(env,key),currentDocument:polarGuard(d)}]);
+  }
+}
+async function metaCola(env) {
+  // Una entrega por ejecución como máximo. Los documentos sin metaNext no se recorren.
+  const tk=await token(env);
+  async function vencidos(collectionId,fieldPath,limit) {
+    const r=await fetch(fs(env)+":runQuery",{method:"POST",headers:{authorization:"Bearer "+tk,"content-type":"application/json"},
+      body:JSON.stringify({structuredQuery:{from:[{collectionId}],where:{fieldFilter:{field:{fieldPath},op:"LESS_THAN_OR_EQUAL",value:V(Date.now())}},limit}})});
+    if(!r.ok)return [];
+    return (await r.json()).map(v=>v.document).filter(Boolean);
+  }
+  const [d]=await vencidos("payments","metaNext",1);
+  if(d && d.updateTime && /\/payments\/polar_[\w-]+$/.test(d.name)) {
+    const path="payments/"+d.name.split("/").pop();
+    // Reclamar el trabajo antes de llamar a Graph. Si se corta el proceso vuelve a quedar disponible.
+    const reserva=await waCommit(env,tk,[polarCambio(env,path,{metaNext:V(Date.now()+300000)},d)]);
+    if(reserva.ok)await metaEnviar(env,tk,path);
+  }
+  const old=await vencidos("metaCheckout","expires",15);
+  if(old.length)await waCommit(env,tk,old.map(x=>({delete:x.name,currentDocument:polarGuard(x)})));
+}
+async function polarReembolso(env,tk,path,order,doc,amount) {
+  const p=dec(doc?.fields);
+  if(p.currency && p.currency!==amount.moneda)return new Response("moneda distinta",{status:409});
+  const charged=p.charged ?? amount.cobrado;
+  const n=order.status==="refunded" ? charged : Math.min(charged,amount.devuelto);
+  if(n<=(p.refunded||0))return new Response("reembolso ya incluido");
+  const f={refunded:polarNum(n),charged:polarNum(charged),currency:V(amount.moneda)};
+  // Si la devolución llegó primero, guardar solo su acumulado, sin at, negocio ni importe contable.
+  if(!doc)f.refundPending=V(true);
+  const writes=[polarCambio(env,path,f,doc)];
+  if(p.metaStatus==="pending"){
+    f.metaStatus=V("skipped");
+    writes[0].updateMask.fieldPaths.push("metaStatus","metaNext");
+  }
+  if(p.metaStatus==="browser" && p.biz && p.metaId) {
+    const s=await polarLeer(env,tk,"subs/"+p.biz);
+    if(s && dec(s.fields).metaSubscription?.id===p.metaId) {
+      const w=polarCambio(env,"subs/"+p.biz,{},s);
+      w.updateMask.fieldPaths.push("metaSubscription");
+      writes.push(w);
+    }
+  }
+  const r=await waCommit(env,tk,writes);
+  return r.ok ? new Response("reembolso registrado") : new Response("reintentar",{status:503});
+}
+async function polarProcesar(ev,env,ctx) {
+  if(!["order.paid","order.refunded"].includes(ev.type))return new Response("ignorado");
+  const o=ev.data || {};
+  if(typeof o.id!=="string" || !/^[\w-]{1,128}$/.test(o.id))return new Response("orden inválida",{status:400});
+  if(ev.type==="order.paid" && (o.paid===false || (o.status && o.status!=="paid")))return new Response("sin cobro confirmado",{status:400});
+  const path="payments/polar_"+o.id, tk=await token(env), m=polarImporte(o);
+  const previo=await polarLeer(env,tk,path);
+  if(ev.type==="order.refunded")return polarReembolso(env,tk,path,o,previo,m);
+  if(previo) {
+    const anterior=dec(previo.fields);
+    if(!anterior.refundPending)return new Response("orden ya registrada");
+    if(anterior.currency!==m.moneda)return new Response("moneda distinta",{status:409});
+    m.devuelto=Math.max(anterior.refunded,m.devuelto);
+  }
+  const email=String(o.customer?.email||"").trim().toLowerCase();
+  const name=String(o.product?.name||"").toLowerCase();
+  const tier=Object.keys(TIERS).find(t=>name.includes(t));
+  const iv=String(o.subscription?.recurring_interval || o.product?.recurring_interval || "").toLowerCase();
+  const anual=iv==="year" || /\banual\b|\bannual\b/.test(name);
+  const razon=String(o.billing_reason||""), cambio=razon==="subscription_update";
+  const md={...o.subscription?.metadata,...o.checkout?.metadata,...o.metadata};
+  const ref=String(md.reference_id || md.ref || "");
+  let bid=/^[\w-]{1,128}$/.test(ref) ? ref : "", sd=bid && await polarLeer(env,tk,"subs/"+bid);
+  if(!sd && email) {
+    const otro=await find(env,tk,email);
+    bid=/^[\w-]{1,128}$/.test(otro||"") ? otro : "";
+    sd=bid && await polarLeer(env,tk,"subs/"+bid);
+  }
+  if(!sd)bid="";
+  const now=Date.now(), at=Math.min(now, Date.parse(ev.timestamp) || now);
+  const usd=m.moneda==="USD" ? m.cobrado : 0;
+  const pay={name:V(email||"?"),amt:V(m.moneda==="CRC"?m.cobrado:usd*TC),at:V(at),type:V(anual?"anual":"mes"),
+    what:V("Polar · "+name+(cambio?" (cambio de plan)":"")),src:V("polar"),currency:V(m.moneda),
+    tier:V(tier||""),charged:polarNum(m.cobrado),refunded:polarNum(m.devuelto),billingReason:V(razon),
+    firstSubscription:V(false),metaStatus:V("unmatched")};
+  if(m.moneda==="USD")pay.usd=polarNum(usd);
+  const crear={update:polarDoc(env,path,pay),currentDocument:polarGuard(previo)};
+  if(!bid || !tier) {
+    const w=await waCommit(env,tk,[crear]);
+    return w.ok ? new Response("pago guardado sin cuenta") : new Response("reintentar",{status:503});
+  }
+  pay.biz=V(bid);
+  const s=sd.fields||{};
+  const months = +((s.months || {}).integerValue || 0), until = s.until && s.until.timestampValue ? Date.parse(s.until.timestampValue) : 0;
+  const left = !!(s.leftPromo || {}).booleanValue, lim = promoLim(s, months);
+  const finP = Date.parse((o.subscription && o.subscription.current_period_end) || "") || 0, ahora = Date.now();
+  const solo = cambio && finP > ahora; // cambio de plan con el fin del período que dice Polar: vence ahí y no se suma tiempo (sin esa fecha, como un pago normal)
+  /* Precio de la promo: lo decide lo que Polar cobró de verdad (US$1 contra US$11), así queda bien aunque el descuento de Polar no calce
+     con la regla (por ejemplo, si todavía dura 3 meses). Sin monto (cupón del 100 %), la regla de siempre. */
+  const enUsd = m.moneda === "USD"; // el monto solo se compara si Polar cobró en dólares
+  const promo = !anual && !solo && tier === PROMO.plan && (enUsd && usd > 0 ? (o.net_amount ?? Math.round(usd*100)) <= PROMO.usd * 200 : !left && months < lim);
+  /* En un cambio de plan no se acorta lo que el negocio ya tenía (días de la prueba, meses por SINPE, días regalados): se toma la fecha más
+     lejana. Salvo de anual a mensual: ahí manda Polar, que acredita lo no usado y lo va gastando en renovaciones de US$0 (cada una suma su mes). */
+  const eraAnual = (s.ciclo || {}).stringValue === "anual";
+  const base = (s.demo || {}).booleanValue ? ahora : Math.max(ahora, until);
+  /* ciclo: "anual" o "mensual" (la app lo usa para «Tu plan … anual»). El anual suma 12 meses y no lleva promo. plan sigue siendo «mensual»
+     a propósito: tier() en la app, tierDe() en las reglas y waPlan() aquí lo leen así, y el plan lo da tier. */
+  const nu = T(solo ? (eraAnual && !anual ? finP : Math.max(finP, until)) : anual ? addMonths(base, 12) : addMonth(base)), sf = { plan: V("mensual"), ciclo: V(anual ? "anual" : "mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(anual ? ANUAL[tier] : promo ? PROMO.price : TIERS[tier]), until: nu };
+  if (!solo) sf.months = V(months + (anual ? 12 : 1));
+  if (tier === PROMO.plan && !anual && !solo && !left && !(s.promoMeses || {}).integerValue) sf.promoMeses = V(lim); // la promo que le tocó queda anotada (1, o 3 si venía con la vieja)
+  if (tier !== PROMO.plan) sf.leftPromo = V(true); // como en el admin: quien paga otro plan ya no vuelve a la promo de Arranque
+  const nueva=(!razon || razon==="subscription_create") && months===0 && !s.demo?.booleanValue &&
+    s.plan?.stringValue==="trial" && m.cobrado>0;
+  pay.firstSubscription=V(nueva);
+  pay.metaStatus=V("skipped");
+  if(nueva && !m.devuelto && now-at<META_VENTANA) {
+    const id=await metaId(o.id);
+    pay.metaId=V(id);
+    if (env.META_CAPI_TOKEN) {
+      pay.metaStatus=V("pending");
+      pay.metaNext=V(now+60000);
+    } else {
+      // El píxel solo lee el recibo privado si este dispositivo inició el pago. Nunca se publica en est/.
+      pay.metaStatus=V("browser");
+      sf.metaSubscription={mapValue:{fields:{id:V(id),value:pay.charged,currency:pay.currency,plan:pay.tier,at:pay.at}}};
+    }
+  }
+  // Crear la orden una sola vez y mover subs y est en el mismo commit. Un fallo transitorio se reintenta
+  // desde Polar. Nunca volver a sumar meses o dividir el lote en escrituras que puedan quedar a medias.
+  const w=await waCommit(env,tk,[polarCambio(env,"subs/"+bid,sf,sd),
+    {update:polarDoc(env,"est/"+bid,{status:V("active"),until:nu})},crear]);
+  if(!w.ok){
+    const existe=w.dup && await polarLeer(env,tk,path);
+    if(existe && !dec(existe.fields).refundPending)return new Response("orden ya registrada");
+    return new Response("reintentar",{status:503});
+  }
+  if(pay.metaNext) {
+    const tarea=metaEnviar(env,tk,path).catch(()=>{}); // La orden ya está en la cola privada.
+    if(ctx?.waitUntil)ctx.waitUntil(tarea);
+    else await tarea;
+  }
+  return new Response("plan activado");
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
+    if (path === "/meta/checkout") return req.method === "OPTIONS" ? new Response(null,{status:204,headers:cors(req)}) : req.method === "POST" ? metaCheckout(req,env) : new Response("método",{status:405});
     if (path === "/mi-cita") return miCita(req, env);
     if (path === "/prueba/extra") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? pruebaExtra(req, env) : new Response("ok");
     const im = path.match(/^\/ics\/([\w-]{1,60})\/([\w-]{10,60})\.ics$/);
@@ -1851,51 +2071,8 @@ export default {
     const body = await req.text();
     if (!(await verify(req, body, env.POLAR_WEBHOOK_SECRET))) return new Response("firma inválida", { status: 401 });
     const ev = JSON.parse(body);
-    if (ev.type !== "order.paid") return new Response("ignorado");
-    const o = ev.data || {}, email = String((o.customer && o.customer.email) || "").toLowerCase();
-    const name = String((o.product && o.product.name) || "").toLowerCase();
-    const tier = Object.keys(TIERS).find((t) => name.includes(t)) || "arranque";
-    /* Plan anual (5 dic 2026): el producto de Polar es anual (recurring_interval «year») o su nombre dice «Anual» (p. ej. «Citaly Turbo Anual») */
-    const iv = String((o.subscription && o.subscription.recurring_interval) || (o.product && o.product.recurring_interval) || "").toLowerCase();
-    const anual = iv === "year" || /\banual\b|\bannual\b/.test(name);
-    /* Cambio de plan a media mensualidad o media anualidad (Polar cobra o acredita la diferencia en ese momento: billing_reason
-       «subscription_update»): cambian plan, ciclo y precio, pero NO se suma un mes ni un año; el vencimiento es el fin del período que dice Polar. */
-    const cambio = String(o.billing_reason || "") === "subscription_update";
-    const usd = (o.net_amount != null ? o.net_amount : o.amount || 0) / 100, tk = await token(env);
-    const md = Object.assign({}, (o.subscription && o.subscription.metadata) || {}, (o.checkout && o.checkout.metadata) || {}, o.metadata || {});
-    const ref = String(md.reference_id || md.ref || "").replace(/[^A-Za-z0-9_-]/g, "");
-    let bid = ref && (await get(env, tk, "subs/" + ref)) ? ref : null; // 1° por el id que manda la app
-    if (!bid && email) bid = await find(env, tk, email); // 2° por correo
-    const amt = Math.round(usd * TC); // aprox. en colones, solo para el reporte
-    const pay = { name: V(email || "?"), amt: V(amt), usd: V(usd), at: V(Date.now()), type: V(anual ? "anual" : "mes"), what: V("Polar · " + name + (cambio ? " (cambio de plan)" : "")), src: V("polar") };
-    if (bid) pay.biz = V(bid);
-    await patch(env, tk, "payments/polar_" + o.id, pay);
-    if (!bid) return new Response("pago guardado sin cuenta");
-    const s = (await get(env, tk, "subs/" + bid)) || {};
-    const months = +((s.months || {}).integerValue || 0), until = s.until && s.until.timestampValue ? Date.parse(s.until.timestampValue) : 0;
-    const left = !!(s.leftPromo || {}).booleanValue, lim = promoLim(s, months);
-    const finP = Date.parse((o.subscription && o.subscription.current_period_end) || "") || 0, ahora = Date.now();
-    const solo = cambio && finP > ahora; // cambio de plan con el fin del período que dice Polar: vence ahí y no se suma tiempo (sin esa fecha, como un pago normal)
-    /* Precio de la promo: lo decide lo que Polar cobró de verdad (US$1 contra US$11), así queda bien aunque el descuento de Polar no calce
-       con la regla (por ejemplo, si todavía dura 3 meses). Sin monto (cupón del 100 %), la regla de siempre. */
-    const enUsd = String(o.currency || "usd").toLowerCase() === "usd"; // el monto solo se compara si Polar cobró en dólares
-    const promo = !anual && !solo && tier === PROMO.plan && (enUsd && usd > 0 ? usd <= PROMO.usd * 2 : !left && months < lim);
-    /* En un cambio de plan no se acorta lo que el negocio ya tenía (días de la prueba, meses por SINPE, días regalados): se toma la fecha más
-       lejana. Salvo de anual a mensual: ahí manda Polar, que acredita lo no usado y lo va gastando en renovaciones de US$0 (cada una suma su mes). */
-    const eraAnual = (s.ciclo || {}).stringValue === "anual";
-    const base = (s.demo || {}).booleanValue ? ahora : Math.max(ahora, until);
-    /* ciclo: "anual" o "mensual" (la app lo usa para «Tu plan … anual»). El anual suma 12 meses y no lleva promo. plan sigue siendo «mensual»
-       a propósito: tier() en la app, tierDe() en las reglas y waPlan() aquí lo leen así, y el plan lo da tier. */
-    const nu = T(solo ? (eraAnual && !anual ? finP : Math.max(finP, until)) : anual ? addMonths(base, 12) : addMonth(base)), sf = { plan: V("mensual"), ciclo: V(anual ? "anual" : "mensual"), demo: V(false), tier: V(tier), status: V("active"), price: V(anual ? ANUAL[tier] : promo ? PROMO.price : TIERS[tier]), until: nu };
-    if (!solo) sf.months = V(months + (anual ? 12 : 1));
-    if (tier === PROMO.plan && !anual && !solo && !left && !(s.promoMeses || {}).integerValue) sf.promoMeses = V(lim); // la promo que le tocó queda anotada (1, o 3 si venía con la vieja)
-    if (tier !== PROMO.plan) sf.leftPromo = V(true); // como en el admin: quien paga otro plan ya no vuelve a la promo de Arranque
-    /* subs y est/{bid} (estado público: copia de status/until que leen las páginas sin sesión) en UNA escritura atómica.
-       Si falla, como antes: subs solo y después est aparte (el admin tiene «Sincronizar estado público» por si acaso). */
-    const dn = (p) => `projects/${env.FB_PROJECT}/databases/(default)/documents/${p}`;
-    const w = await waCommit(env, tk, [{ update: { name: dn("subs/" + bid), fields: sf }, updateMask: { fieldPaths: Object.keys(sf) } }, { update: { name: dn("est/" + bid), fields: { status: V("active"), until: nu } } }]);
-    if (!w.ok) { await patch(env, tk, "subs/" + bid, sf); await patch(env, tk, "est/" + bid, { status: V("active"), until: nu }); }
-    return new Response("plan activado");
+    try { return await polarProcesar(ev, env, ctx); }
+    catch (_) { return new Response("reintentar", { status: 503 }); }
   },
   // Cron de cada hora: correos automáticos y, después, recordatorios de WhatsApp. Si en Cloudflare se agrega un cron aparte
   // solo para WhatsApp («*/10 * * * *», el mismo texto en la variable WA_CRON), ese corre los recordatorios y el de cada hora solo los correos.
@@ -1909,6 +2086,11 @@ export default {
       // Hasta 30 llamadas (unos 6 avisos por disparo). Con «tope» puede llegar a unas 42 (cuenta de más a propósito); entonces waCiclo no corre en ese disparo
       // (necesita 12) y sigue en el próximo. No subir de 30 sin revisar esa cuenta: Cloudflare gratis corta en unas 50 llamadas por corrida.
       if (solo) { try { usadas += (await waAntes(env, 30)) || 0; } catch (e) { console.log("wa antes", String(e)); usadas += 30; } }
+      // Reservar hasta diez llamadas en la corrida de cada hora. No usa la de diez minutos.
+      if(!solo && env.META_CAPI_TOKEN && usadas<=36) {
+        try { await metaCola(env); } catch (_) { /* reintentar en el próximo ciclo */ }
+        usadas+=10;
+      }
       if (solo || !waCronTxt(env.WA_CRON)) { try { await waCiclo(env, 46 - usadas); } catch (e) { console.log("wa ciclo", String(e)); } }
     })());
   },

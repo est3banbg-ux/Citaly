@@ -89,9 +89,10 @@ function route(){var r=parse(),tgt=r.v==="negocio"?(r.a||"nuevo"):null;
   var changed=R.v!==v||R.a!==r.a;R={v:v,a:r.a,raw:r.v};LAST=location.hash||"#hoy";
   VIEWS.forEach(function(x){$("v-"+x).hidden=x!==v});
   Array.prototype.forEach.call(document.querySelectorAll("#nav a"),function(a){if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
-  if(v==="plata"){var sb=["cobros","pronostico","whatsapp","ia","vence","metricas","reporte"].indexOf(r.a)>=0?r.a:"cobros";R.a=sb;TAB={cobros:"cob",metricas:"met",reporte:"rep"}[sb]||"neg";
+  if(v==="plata"){var sb=["cobros","publicidad","pronostico","whatsapp","ia","vence","metricas","reporte"].indexOf(r.a)>=0?r.a:"cobros";R.a=sb;TAB={cobros:"cob",metricas:"met",reporte:"rep"}[sb]||"neg";
     $("t-cob").hidden=$("pPays").hidden=sb!=="cobros";$("vence").hidden=sb!=="vence";$("t-met").hidden=sb!=="metricas";$("t-rep").hidden=sb!=="reporte";
     if($("pron"))$("pron").hidden=sb!=="pronostico";   /* Plata → Pronóstico (pronostico.js) */
+    if($("publicidad"))$("publicidad").hidden=sb!=="publicidad";
     if($("waAdm"))$("waAdm").hidden=sb!=="whatsapp";   /* Plata → WhatsApp (whatsapp.js) */
     if($("iaAdm"))$("iaAdm").hidden=sb!=="ia";   /* Plata → Asistente IA (iaadmin.js) */
     Array.prototype.forEach.call(document.querySelectorAll("#plTabs a"),function(a){a.setAttribute("aria-selected",a.dataset.s===sb)})}
@@ -117,6 +118,9 @@ render=function(){
   try{lsSet(K.f,F)}catch(e){}
   badges();renderHoy();renderNeg();renderVence();renderMas();fichaSync();
   var pa=$("plaSub"),all=PAYS.reduce(function(a,p){return a+(+p.amt||0)},0);if(pa)pa.textContent="Cobrado en total "+crc(all)+" · este mes "+crc(monCobrado());
+  var pubActiva=R.v==="plata"&&R.a==="publicidad";
+  if(pa&&pubActiva)pa.textContent="Publicidad · Suscripciones de Panamá";
+  if(typeof Publicidad!=="undefined")Publicidad.actualizar(pubActiva,loaded());
   if(typeof LEADS!=="undefined"){var fu=AX.followUps();$("proSub").textContent=LEADS.length+" prospecto"+(LEADS.length===1?"":"s")+(fu?" · "+fu+" para dar seguimiento":"")}};
 function monCobrado(){var m=mesIni();return PAYS.filter(function(p){return p.at>=m}).reduce(function(a,p){return a+(+p.amt||0)},0)}
 function badges(){if(typeof AX==="undefined"||!loaded())return;var c=AX.cobrosList(),n=c.late.length+c.soon.length+c.trialEnd.length+c.trialLate.length+AX.unmatched().length,f=AX.followUps();

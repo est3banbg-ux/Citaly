@@ -298,3 +298,48 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
   body.kb .a-nav,body.kb .a-fab{display:none}
   body.kb .a-save{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Plata → Publicidad */
+#publicidad {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#publicidad h2,#publicidad h3 {margin:0;font-size:16px}
+#publicidad .a-use {line-height:1.45}
+#publicidad summary {cursor:pointer;font-size:15px;font-weight:700;line-height:24px;padding:10px 0}
+#publicidad details {padding-block:6px}
+#publicidad details[open] {padding-bottom:14px}
+#publicidad small {display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:3px}
+#publicidad .pa-par,#publicidad .pa-filtros {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#publicidad .pa-par {align-items:stretch}
+#publicidad label {min-width:0;margin-bottom:0}
+#publicidad input {margin-top:5px;min-width:0;min-height:44px;padding:8px 6px;font:400 15px Figtree,system-ui,sans-serif}
+#publicidad .pa-filtros button {grid-column:1/-1}
+#publicidad .pa-meta {background:var(--tinta);color:white;padding:16px;border-radius:18px;margin-top:12px}
+#publicidad .pa-meta h2 {font-size:15px}
+#publicidad .pa-metas {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;color:#dbd3ff;font-size:13px;margin-top:10px}
+#publicidad .pa-metas b {display:block;margin:3px 0;color:white;font-size:16px}
+#publicidad progress {width:100%;height:6px;appearance:none;border:0;border-radius:8px;background:#423b5c;overflow:hidden}
+#publicidad progress::-webkit-progress-bar {background:#423b5c}
+#publicidad progress::-webkit-progress-value {background:#ad9cff;border-radius:8px}
+#publicidad progress::-moz-progress-bar {background:#ad9cff}
+#publicidad .pa-fila {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:3px 8px;padding:5px 0;font-size:14px}
+#publicidad .pa-fila div:last-child,#publicidad .pa-fila b {text-align:right;margin-left:auto}
+#publicidad .pa-fila span {color:var(--mute);font-size:13px}
+#publicidad .pa-div {margin-top:7px;padding-top:7px;border-top:1px solid var(--line)}
+#publicidad .pa-v {display:flex;flex-direction:column;border-top:4px solid #ee8661}
+#publicidad #pa-codex {border-color:var(--acc)}
+#publicidad .pa-v strong {font:800 36px/1.2 "Bricolage Grotesque",system-ui,sans-serif;margin-top:8px}
+#publicidad .pa-v>span {margin-bottom:8px;font-size:13px;color:var(--mute)}
+#publicidad .pa-v .pa-div:last-of-type {margin-bottom:10px}
+#publicidad .pa-v button {margin-top:auto;width:100%;white-space:normal}
+#publicidad .pa-v small {text-align:center}
+#publicidad #pa-resultado:not(:has(.pa-meta)) {margin-top:12px}
+@media (max-width:490px) {
+  #publicidad .pa-v {padding:10px}
+  #publicidad .pa-par {gap:8px}
+  #publicidad .pa-v .pa-div:last-of-type .pa-fila {display:block;min-height:48px}
+  #publicidad .pa-v .pa-div:last-of-type b {display:block;text-align:left}
+  #publicidad .pa-v button {padding-inline:5px}
+}
+@media (min-width:540px) {
+  #publicidad .pa-filtros {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #publicidad .pa-filtros button {grid-column:auto}
+}

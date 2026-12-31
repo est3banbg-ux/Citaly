@@ -44,7 +44,17 @@ function doc(p){return {id:p.split("/").pop(),path:p,
   update:function(v){if(hasUndef(v))return Promise.reject(badData(p,v));if(denied(p))return Promise.reject(err("permission-denied"));if(D[p]==null)return Promise.reject(err("not-found"));apply("update",p,v);return Promise.resolve()},
   delete:function(){if(denied(p))return Promise.reject(err("permission-denied"));apply("delete",p);return Promise.resolve()},
   collection:function(n){return coll(p+"/"+n)},
-  onSnapshot:function(cb,ec){if(denied(p)){setTimeout(function(){ec&&ec(err("permission-denied"))},0);return function(){}}var last;var s={fire:function(){var j=JSON.stringify(plain(D[p]===undefined?null:D[p]));if(j===last)return;last=j;cb(snap(p))}};SUBS.push(s);setTimeout(s.fire,0);return function(){var i=SUBS.indexOf(s);if(i>=0)SUBS.splice(i,1)}}}}
+  onSnapshot:function(cb,ec,errcb){
+    var extras=typeof cb==="object"&&cb.includeMetadataChanges;
+    if(typeof cb==="object"){cb=ec;ec=errcb}
+    if(denied(p)){setTimeout(function(){ec&&ec(err("permission-denied"))},0);return function(){}}
+    var last,s={fire:function(){
+      var d=snap(p);
+      d.metadata=Object.assign({fromCache:false,hasPendingWrites:false},(window.__META_SNAPSHOT||{})[p]);
+      var j=JSON.stringify([plain(D[p]===undefined?null:D[p]),extras?d.metadata:null]);
+      if(j===last)return;last=j;cb(d)
+    }};
+    SUBS.push(s);setTimeout(s.fire,0);return function(){var i=SUBS.indexOf(s);if(i>=0)SUBS.splice(i,1)}}}}
 function cmp(a,b){a=a instanceof Ts?a._ms:a;b=b instanceof Ts?b._ms:b;return a<b?-1:a>b?1:0}
 function coll(p,fl,ob,lim){fl=fl||[];ob=ob||[];
   function run(){var pre=p+"/",out=Object.keys(D).filter(function(k){return k.indexOf(pre)===0&&k.slice(pre.length).indexOf("/")<0}).map(snap);

@@ -1072,9 +1072,10 @@ function waPub(b){var w=b&&b.waAuto||{};return w.on===true&&w.conf!==false&&b.wa
 function waTopeOn(b){var t=String(b&&b.waTope||"").split("|"),pl=waPlan();if(!t[0]||!pl)return false;return t[0]===(pl==="prueba"?"prueba":ymd(new Date()).slice(0,7))&&waMax(pl)<=(+t[1]||0)}
 
 /* ---------- ARRANQUE ---------- */
-var PAGO_OK=/[?&]pago=ok/.test(location.search);
-function pagoOk(){if(!PAGO_OK)return;PAGO_OK=false;try{window.fbq&&fbq("track","Purchase",{value:4900,currency:"CRC"})}catch(e){}try{history.replaceState(null,"",location.pathname)}catch(e){}
-  setTimeout(function(){sheet('<div style="text-align:center"><div style="font-size:52px">🎉</div><h2>¡Gracias por tu pago!</h2><p class="mute">Recibimos tu suscripción. En unos minutos activamos tu plan y te avisamos por WhatsApp.</p></div><a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,"¡Hola! Acabo de pagar Citaly con tarjeta 💳\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||""))+'">Avisar a Citaly por WhatsApp</a>')},900)}
+/* El enlace de regreso solo muestra el aviso. La confirmación del cobro llega desde Polar al Worker. */
+var PAGO_OK=/[?&]pago=ok(?:&|$)/.test(location.search);
+function pagoOk(){if(!PAGO_OK)return;PAGO_OK=false;try{history.replaceState(null,"",location.pathname)}catch(e){}
+  setTimeout(function(){sheet('<div style="text-align:center"><div style="font-size:52px">🎉</div><h2>¡Gracias por elegir Citaly!</h2><p class="mute">Tu plan se activa cuando Polar confirma el pago. Puede tardar unos minutos. Si necesitás ayuda, escribinos por WhatsApp.</p></div><a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,"¡Hola! Quiero confirmar mi pago de Citaly con tarjeta 💳\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||""))+'">Avisar a Citaly por WhatsApp</a>')},900)}
 /* Lo que llega de Firestore (negocio, plan y citas suelen llegar juntos al abrir) se dibuja UNA vez por cuadro, no una vez por aviso.
    render() directo (al tocar algo) sigue siendo inmediato y cancela el pendiente. */
 var RQ=0;function renderSoon(){if(!RQ)RQ=requestAnimationFrame(function(){RQ=0;render()})}
@@ -1163,10 +1164,14 @@ function start(fresh){
     paisFix();if(C.usarMoneda)C.usarMoneda(B);syncPub();
     negocioListo=true;if(primera)presentar();renderSoon()
   },fallo));
-  UNS.push(db.doc("subs/"+uid).onSnapshot(function(d){
+  function recibePlan(d){
     if(!vigente())return;
-    SUB=d.exists?d.data():null;planListo=true;syncPub();estSync();presentar();renderSoon()
-  },fallo));
+    SUB=d.exists?d.data():null;planListo=true;syncPub();estSync();presentar();renderSoon();
+    metaSuscripcion(uid,d.metadata)
+  }
+  /* Al volver de Polar el primer dato puede estar en caché. Esperar también el aviso del servidor. */
+  var refSub=db.doc("subs/"+uid);
+  UNS.push(metaPendiente(uid)?refSub.onSnapshot({includeMetadataChanges:true},recibePlan,fallo):refSub.onSnapshot(recibePlan,fallo));
   UNS.push(db.collection("biz/"+uid+"/jobs").onSnapshot(function(s){
     if(!vigente())return;
     var seen0=window.__jobsSeen;if(seen0){s.docChanges().forEach(function(c){var x=c.doc.data();if(c.type==="added"&&x.web&&!seen0[c.doc.id]&&Math.abs(Date.now()-(+x.at||0))<10*60e3)appBeep("📅 Nueva reserva: "+(x.cli||"un cliente"))})}window.__jobsSeen=window.__jobsSeen||{};s.docs.forEach(function(d){window.__jobsSeen[d.id]=1});JOBS=s.docs.map(function(d){var x=d.data();x._id=d.id;return x});
@@ -2904,12 +2909,81 @@ function promoOk(k){if(k&&k!==C.promoPlan)return false;if(!SUB||SUB.status==="tr
 function priceNow(k){k=k||tier();if(promoOk(k))return intl()?"US$"+C.usd.promo:crcF(C.monthly.promo);return planPrice(k)}
 function crcF(n){return "₡"+(+n||0).toLocaleString("es-CR")}
 function payMsg(k,yr){return "Hola, quiero activar Citaly"+(k?" plan "+C.plans[k].n+(yr?" anual":""):"")+".\nNegocio: "+(B?B.name:"")+"\nCorreo: "+(U&&U.email||"")}
+/* Medición de altas de Citaly. El enlace de pago funciona aunque fallen el almacenamiento, el píxel o el Worker. */
+function metaDueno(uid){return !!(uid&&uid===BID&&ROL==="dueño"&&U&&U.uid===uid&&auth.currentUser&&auth.currentUser.uid===uid)}
+function metaPrivado(){return navigator.globalPrivacyControl===true||[navigator.doNotTrack,window.doNotTrack,navigator.msDoNotTrack].some(function(x){return /^(1|yes)$/i.test(x)})}
+function metaPermitido(){try{return !metaPrivado()&&localStorage.getItem("citaly_meta_off")!=="1"}catch(e){return false}}
+function metaPendiente(uid){
+  try{
+    var llave="citaly_meta_checkout:"+uid,p=JSON.parse(localStorage.getItem(llave)||"null");
+    if(p&&metaPermitido()&&Number.isSafeInteger(p.at)&&p.at<=Date.now()&&Date.now()-p.at<48*3600000)return p;
+    if(p)localStorage.removeItem(llave)
+  }catch(e){}
+  return null
+}
+function metaCookie(nombre){
+  try{
+    var par=document.cookie.split(/;\s*/).find(function(c){return c.startsWith(nombre+"=")}),v=par&&par.slice(nombre.length+1);
+    if(v&&/^fb\.\d+\.\d{10,13}\.[a-zA-Z0-9_-]{1,500}$/.test(v))return v
+  }catch(e){}
+}
+function metaCheckout(uid,plan,permitir){
+  if(!metaDueno(uid))return;
+  var medir=permitir&&metaPermitido()&&SUB&&!SUB.demo,boot=C.pushUrl||"";
+  try{
+    var llave="citaly_meta_checkout:"+uid;
+    if(medir)localStorage.setItem(llave,JSON.stringify({at:Date.now(),plan:plan}));
+    else localStorage.removeItem(llave)
+  }catch(e){medir=false}
+  try{
+    if(!/^https:\/\/[^/?#@]+\/push$/.test(boot))return;
+    var url=boot.replace(/\/push$/,"")+"/meta/checkout";
+    auth.currentUser.getIdToken().then(function(idToken){
+      if(!idToken||!metaDueno(uid))return;
+      var datos=medir&&metaPermitido()?{idToken:idToken,fbp:metaCookie("_fbp"),fbc:metaCookie("_fbc")}:{idToken:idToken,off:true};
+      return fetch(url,{method:"POST",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",keepalive:true,
+        headers:{"content-type":"application/json"},body:JSON.stringify(datos)})
+    }).catch(function(){})
+  }catch(e){}
+}
+/* Solo el Worker confirma el alta en subs. Comparte el mismo id que la API de conversiones para deduplicar. */
+function metaSuscripcion(uid,md){
+  var s=SUB,e=s&&s.metaSubscription;
+  if(!md||md.fromCache!==false||md.hasPendingWrites!==false||!metaDueno(uid)||!e||s.demo||s.status!=="active")return;
+  if(typeof e.id!=="string"||!/^citaly_[a-zA-Z0-9_-]{1,128}$/.test(e.id)||TIERS.indexOf(e.plan)<0||
+    !Number.isFinite(e.value)||e.value<=0||typeof e.currency!=="string"||!/^[A-Z]{3}$/.test(e.currency)||
+    !Number.isSafeInteger(e.at)||e.at>Date.now()||Date.now()-e.at>=48*3600000)return;
+  function enviar(){
+    try{
+      var p=metaPendiente(uid);
+      if(!p||p.at>e.at||p.plan!==e.plan||!metaDueno(uid)||SUB!==s||typeof window.fbq!=="function")return;
+      localStorage.removeItem("citaly_meta_checkout:"+uid);
+      fbq("trackSingle","1670659898178288","Subscribe",{value:e.value,currency:e.currency,content_name:e.plan},{eventID:e.id})
+    }catch(x){}
+  }
+  if(!metaPendiente(uid))return;
+  try{if(navigator.locks)navigator.locks.request("citaly_meta_checkout",enviar).catch(function(){});else enviar()}catch(x){}
+}
+function metaOpcion(){
+  return '<div class="between" style="margin-top:14px"><label for="piMeta" style="margin:0">Compartir la suscripción con Meta</label><label class="toggle"><input type="checkbox" id="piMeta" aria-describedby="piMetaInfo"'+(metaPermitido()?" checked":"")+(metaPrivado()?" disabled":"")+'><span></span></label></div>'
+    +'<p class="mute small" id="piMetaInfo" style="margin:4px 0 12px">'+(metaPrivado()?'Tu navegador bloquea esta medición.':'Para medir anuncios, compartimos el plan, el monto, la moneda y los identificadores de Meta de este navegador. Podés desactivarlo en este dispositivo sin afectar tu pago.')+' <a href="../privacidad.html" target="_blank" rel="noopener">Privacidad</a></p>'
+}
 function payInfo(k,yr){k=k||(SUB&&SUB.tier)||C.promoPlan;var P=C.plans[k],Y=yr&&C.anual?C.anual(k):null;if(!Y)yr=false;
   var pr=!yr&&promoOk(k),card=(yr?Y.payLink:P.payLink)||"",after=planPrice(k),pa=yr?(intl()?"US$"+Y.usd:crcF(Y.crc)):"";
   sheet('<div style="text-align:center"><div style="font-size:44px">🚀</div><h2>Activá Citaly '+P.n+(yr?" anual":"")+'</h2><p class="mute">'+(yr?'<b>'+pa+' al año</b>, con 2 meses gratis. Pagás una vez y te dura 12 meses.':(pr?'Solo <b>'+promoTxt()+'</b>. Después '+after+' al mes.':'<b>'+after+' al mes</b>.')+' Sin contrato.')+'</p><button class="link" id="piCh">Cambiar de plan</button></div>'
-  +(card?'<a class="btn" target="_blank" rel="noopener" href="'+esc(card)+(card.indexOf("?")<0?"?":"&")+"customer_email="+encodeURIComponent(U&&U.email||"")+"&reference_id="+encodeURIComponent(BID||"")+'">💳 Pagar con tarjeta · US$'+(yr?Y.usd+"/año":pr?C.usd.promo+" el primer mes":P.usd+"/mes")+'</a><p class="mute small" style="text-align:center;margin:6px 0 10px">Pago seguro con Polar. '+(yr?"Se cobra una vez al año":"Se cobra solo cada mes")+' y cancelás cuando querás.</p>':"")
+  +(card&&metaDueno(BID)?metaOpcion():"")
+  +(card?'<a class="btn" id="piCard" target="_blank" rel="noopener" href="'+esc(card)+(card.indexOf("?")<0?"?":"&")+"customer_email="+encodeURIComponent(U&&U.email||"")+"&reference_id="+encodeURIComponent(BID||"")+'">💳 Pagar con tarjeta · US$'+(yr?Y.usd+"/año":pr?C.usd.promo+" el primer mes":P.usd+"/mes")+'</a><p class="mute small" style="text-align:center;margin:6px 0 10px">Pago seguro con Polar. '+(yr?"Se cobra una vez al año":"Se cobra solo cada mes")+' y cancelás cuando querás.</p>':"")
   +(!intl()?'<div class="card" style="box-shadow:none;margin-top:6px"><b>'+(card?"O por SINPE Móvil":"Pagá por SINPE Móvil")+'</b><p style="margin:6px 0 0">1. Enviá <b>'+(yr?pa:priceNow(k))+'</b> al <b>'+esc(C.sinpe)+'</b> ('+esc(C.sinpeName)+').</p><p style="margin:6px 0 0">2. Mandanos el comprobante y activamos tu '+(yr?"año":"mes")+'.</p></div>':"")
-  +'<a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,payMsg(k,yr))+'">'+(intl()&&!card?"Activar por WhatsApp":"Enviar comprobante por WhatsApp")+'</a>',function(){$("piCh").onclick=function(){closeSheet();setTimeout(function(){planSheet(yr?"anual":"mes")},250)}})}
+  +'<a class="btn wa" target="_blank" rel="noopener" href="'+waUrl(C.wa,payMsg(k,yr))+'">'+(intl()&&!card?"Activar por WhatsApp":"Enviar comprobante por WhatsApp")+'</a>',function(){
+    $("piCh").onclick=function(){closeSheet();setTimeout(function(){planSheet(yr?"anual":"mes")},250)};
+    var opt=$("piMeta"),uid=BID;
+    if(!opt)return;
+    opt.onchange=function(){
+      try{localStorage.setItem("citaly_meta_off",opt.checked?"0":"1")}catch(e){opt.checked=false}
+      if(!opt.checked)metaCheckout(uid,k,false)
+    };
+    $("piCard").onclick=function(){metaCheckout(uid,k,opt.checked)}
+  })}
 function renderPay(){var trial=SUB&&SUB.status==="trial";
   $("payT").textContent=trial?"Tu prueba gratis terminó":"Tu cuenta está pausada";
   $("payS").innerHTML=trial?"Tus citas, clientes y página están guardados. Activá el plan "+C.plans[C.promoPlan].n+" por solo <b>"+promoTxt()+"</b> y seguí recibiendo reservas.":"Tus datos están guardados. Escribinos por WhatsApp para reactivarla.";

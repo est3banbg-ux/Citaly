@@ -14,6 +14,7 @@ admin/nuevo/iaadmin.js
 admin/nuevo/index.html
 admin/nuevo/nucleo.js
 admin/nuevo/pronostico.js
+admin/nuevo/publicidad.js
 admin/nuevo/ui.js
 admin/nuevo/whatsapp.js
 android/index.html

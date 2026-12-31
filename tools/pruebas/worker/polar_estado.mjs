@@ -71,7 +71,7 @@ ok(t === "plan activado", "responde «plan activado»", t);
 const commits = LOG.filter((x) => x.url.endsWith(":commit"));
 ok(commits.length === 1, "una sola escritura atómica (:commit)", commits.length);
 const ws = commits.length ? JSON.parse(commits[0].body).writes.map((w) => w.update.name.replace(NAME, "")) : [];
-ok(JSON.stringify(ws) === JSON.stringify(["subs/negA", "est/negA"]), "el lote trae subs y est juntos", ws);
+ok(JSON.stringify(ws) === JSON.stringify(["subs/negA", "est/negA", "payments/polar_o1"]), "el lote trae subs, est y pago juntos", ws);
 ok(!LOG.some((x) => x.m === "PATCH" && x.url.includes("/subs/")), "ya no escribe subs con un PATCH aparte");
 ok(campo("subs/negA", "status") === "active" && campo("subs/negA", "tier") === "turbo" && campo("subs/negA", "plan") === "mensual", "subs queda activo en Turbo");
 ok(campo("subs/negA", "name") === "Lavado Prueba", "subs conserva lo demás (máscara de campos)");
@@ -81,14 +81,17 @@ ok(Object.keys(DB.get("est/negA")).sort().join() === "status,until", "est queda 
 const u1 = Date.parse(campo("subs/negA", "until")), esperado = new Date(fin.getTime()), dia0 = esperado.getDate(); esperado.setMonth(esperado.getMonth() + 1); if (esperado.getDate() !== dia0) esperado.setDate(0); // 31 ene + 1 mes = 28 feb (5 dic 2026)
 ok(u1 === esperado.getTime(), "el mes se suma desde el fin de la prueba (como antes)", [new Date(u1).toISOString(), esperado.toISOString()]);
 
-console.log("\nSi la escritura atómica falla: subs como antes y est aparte");
+console.log("\nSi falla el lote, la orden se puede reintentar sin un pago parcial");
 limpio();
 DB.set("subs/negB", ff({ name: "Taller Prueba", plan: "trial", status: "trial", until: new Date(Date.now() - 864e5) }));
 META.commitFalla = true;
 t = await pago("negB", "Citaly Arranque", "o2");
-ok(t === "plan activado", "responde «plan activado»", t);
-ok(LOG.some((x) => x.m === "PATCH" && x.url.includes("/subs/negB")) && LOG.some((x) => x.m === "PATCH" && x.url.includes("/est/negB")), "escribe subs y est con PATCH");
-ok(campo("subs/negB", "status") === "active" && campo("est/negB", "status") === "active" && campo("est/negB", "until") === campo("subs/negB", "until"), "subs activo y est igual a subs");
+ok(t === "reintentar", "pide reintento", t);
+ok(!LOG.some(x=>x.m==="PATCH") && campo("subs/negB","status")==="trial" && !DB.has("est/negB") && !DB.has("payments/polar_o2"), "no se acredita a medias");
+META.commitFalla = false;
+await pago("negB", "Citaly Arranque", "o2");
+await pago("negB", "Citaly Arranque", "o2");
+ok(campo("subs/negB","months")==="1" && campo("subs/negB","until")===campo("est/negB","until"), "el reintento acredita el mes una vez");
 
 console.log("\nPago sin cuenta: no toca subs ni est");
 limpio();
