@@ -35,9 +35,11 @@ def jobs_hoy(n=6):
 with Banco() as b:
     datos, usuario = negocio()
     datos.update(jobs_hoy())
+    # fitBn, la tarjeta de hoy y la barra pertenecen al diseño clásico.
     for ancho in (320, 390, 800):
-        p = abrir_app(b, datos, usuario, "nitro", ancho=ancho)
+        p = abrir_app(b, datos, usuario, "nitro", ruta="/app/?sencilla=0", ancho=ancho)
         p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}")
+        p.locator("#bn").wait_for(state="visible")
         mal = []
         for nom in NOMBRES:
             nuevo = p.evaluate(NUEVO, nom)
@@ -48,7 +50,7 @@ with Banco() as b:
         b.ok("[%d px] el nombre de arriba queda con la misma letra que con el método de antes (%d nombres)" % (ancho, len(NOMBRES)), not mal, mal)
         p.context.close()
 
-    p = abrir_app(b, datos, usuario, "nitro", ancho=390)
+    p = abrir_app(b, datos, usuario, "nitro", ruta="/app/?sencilla=0", ancho=390)
     p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}")
     p.wait_for_timeout(300)
     # sin cambios: render() no vuelve a medir el nombre (no toca su estilo ni su texto)

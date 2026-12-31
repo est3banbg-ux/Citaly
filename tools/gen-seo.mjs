@@ -11,7 +11,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import vm from "node:vm";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://citalyapp.com";
 const RESERVED = new Set(["app","admin","r","w","demo","www","api","citaly","ayuda","precios","login","privacidad","terminos","img","docs","eliminar-datos","webhook","404","tools","para","descargar","android","blog","herramientas"]);
 const MANIFEST = path.join(ROOT, "tools", "seo-slugs.json");

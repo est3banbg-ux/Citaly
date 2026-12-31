@@ -21,7 +21,8 @@ def ocupar(datos, d, hhmm, k, job="OTRA1"):
 
 with Banco() as b:
     for ruta in ("/r/?n=prueba&cita=" + TK, "/r/?wa=prueba." + TK):
-        datos = con_cita(D2, "09:00", 30, carril="_1", mine_extra={"at": ms_cr(BASE)}, type="barberia", services=SVC, quien=True, quienAt=ANTES, pros=PROS, lanes=3)
+        # El servicio debe figurar en la barbería y en el catálogo de Luis.
+        datos = con_cita(D2, "09:00", 30, carril="_1", mine_extra={"at": ms_cr(BASE), "items": ["Corte"]}, job_extra={"items": ["Corte"]}, type="barberia", services=SVC, quien=True, quienAt=ANTES, pros=PROS, lanes=3)
         ocupar(datos, D3, "1000", 1)
         p = abrir(b, ruta, datos)
         b.ok(ruta + " · Mi cita dice «Te atiende Luis»", p.locator("#mcWho").count() == 1 and "Luis" in txt(p, "#mcWho"), txt(p, "#mcb")[:200])

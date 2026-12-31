@@ -59,11 +59,33 @@ def f1(w, b):
 
 def f2(w, b):
     w.nuevo(b, **con(apr=APR)); p = abrir(b, w); panel(p); p.evaluate(AVISOS); base = con(apr=APR)
-    toca = "()=>document.getElementById('awOn').click()"
-    w.falla("ajustes", da={"activo": True}, st=200, veces=1); p.evaluate(toca); p.wait_for_timeout(350)
-    b.ok("F2 pausar y que siga prendido: no dice «En pausa», lo explica y el botón queda prendido", not any("ausa ⏸" in t for t in dijo(p)) and any("No cambió" in t for t in dijo(p)) and p.is_checked("#awOn") and "contestando" in cab(p), [dijo(p), cab(p)])
-    otra(w, b, p, **dict(base, activo=False)); w.falla("ajustes", da={"activo": False}, st=200, veces=1); p.evaluate(toca); p.wait_for_timeout(350)
-    b.ok("F2 prender y que siga en pausa: no dice que contesta", not any("contesta" in t for t in dijo(p)) and any("No cambió" in t for t in dijo(p)) and not p.is_checked("#awOn") and "en pausa" in cab(p), [dijo(p), cab(p)])
+    # Si el acuse contradice el pedido, el panel consulta el estado antes de afirmar el resultado.
+    for activo, accion in ((True, "pausar"), (False, "reanudar")):
+        if not activo:
+            otra(w, b, p, **dict(base, activo=False))
+        w.falla("ajustes", da={"activo": activo}, st=200, veces=1)
+        inicio = len(w.pedidos())
+        p.click("#awOn + span")  # el input mide cero, el interruptor visible es su etiqueta
+        listo = esperar(p, "()=>__T.length && !document.getElementById('awOn').disabled")
+        r = w.pedidos()[inicio:]
+        b.ok("F2 %s: pidió el cambio y comprobó el estado real una sola vez" % accion,
+             [(x["m"], x["r"], x["st"]) for x in r] == [("POST", "/negocio/ajustes", 200), ("GET", "/negocio/estado", 200)]
+             and r[0]["pide"] == {"negocio": "U1", "activo": not activo} and r[1]["pide"] == {"negocio": "U1"}
+             and r[1]["da"]["activo"] is activo, r)
+        estado = "contestando" if activo else "en pausa"
+        b.ok("F2 %s sin cambio: solo avisa que lo verifica, el interruptor y el panel siguen %s" % (accion, estado),
+             listo and dijo(p) == ["Verificando si el cambio quedó guardado."] and p.is_visible("#awOn + span")
+             and p.is_checked("#awOn") == activo and not p.eval_on_selector("#awOn", "e=>e.indeterminate")
+             and cab(p).endswith(" · " + estado) and p.is_visible("#awPau") == (not activo), [dijo(p), cab(p)])
+    otra(w, b, p, **base)
+    w.falla("ajustes", da={"activo": True}, st=200, veces=1)
+    w.falla("estado", error="servidor", st=503, veces=1)
+    p.click("#awOn + span")
+    sin_estado = esperar(p, "()=>document.getElementById('awOn').closest('.waRw').innerText.includes('Estado sin confirmar')")
+    b.ok("F2 si falla la comprobación posterior, no confirma ningún estado y deja el interruptor inhabilitado",
+         sin_estado and dijo(p) == ["Verificando si el cambio quedó guardado."] and "no sabemos" in cab(p)
+         and p.is_disabled("#awOn") and p.eval_on_selector("#awOn", "e=>e.indeterminate")
+         and w.pedidos("estado")[-1]["st"] == 503, [dijo(p), cab(p)])
     otra(w, b, p, **base); w.falla("ajustes", da={"modo": "confirmar"}, st=200, veces=1); p.select_option("#awM", "directo"); p.wait_for_timeout(350)
     b.ok("F2 «Enviar directo» y que siga en «Confirmar»: no dice «Guardado», y la pantalla enseña «Confirmar»", not any("✓" in t for t in dijo(p)) and any("No cambió" in t for t in dijo(p)) and p.input_value("#awM") == "confirmar", [dijo(p), p.input_value("#awM")])
     otra(w, b, p, **base); det(p, "hab"); buena = {"atiende": "Marta", "trato": "usted", "pagos": "SINPE Móvil", "preguntas": [{"p": "¿Hay parqueo?", "r": "Sí."}]}
@@ -106,14 +128,24 @@ def f3(w, b):
 def f4(w, b):
     dos_n = negocio()[0]["biz/U1"]; datos = {"biz/U2": dict(dos_n, name="Negocio Dos", slug="dos"), "subs/U2": dict(PLANES["turbo"], asist=True), "pub/dos": dict(dos_n, biz="U2", slug="dos"), "own/otra@prueba.test": {"biz": "U2", "rol": "dueño"}}
     cosas = ("Clienta Inventada", "tinte de fantasía", "BORRADOR", "ATIENDE-UNO", "Texto por salir", "parqueo")
-    def uno():
+    def uno(reloj=False):
         x = con(atiende="ATIENDE-UNO", apr=APR); x["pend"][1]["sale"] = "Texto por salir"; w.nuevo(b, **x)
-        p = abrir(b, w, datos=datos, antes=RAPIDO); panel(p); esperar(p, "()=>document.querySelectorAll('#awa .awC').length===2"); det(p, "apr"); det(p, "des"); p.wait_for_timeout(300); p.fill(C1 + "textarea", "BORRADOR"); return p
+        p = abrir(b, w, datos=datos, antes="" if reloj else RAPIDO)
+        if reloj:
+            p.clock.install()
+        panel(p); esperar(p, "()=>document.querySelectorAll('#awa .awC').length===2"); det(p, "apr"); det(p, "des"); p.wait_for_timeout(300); p.fill(C1 + "textarea", "BORRADOR"); return p
     entra = "()=>{delete window.__DB['biz/U1'];return auth.signInWithEmailAndPassword('otra@prueba.test','x')}"
-    p = uno(); t = p.evaluate(TODO); b.ok("F4 control: el panel del negocio 1 enseña lo suyo", all(c in t for c in cosas), [c for c in cosas if c not in t])
+    # Separar las lecturas ya iniciadas de las que empiezan después de salir.
+    # Completar una revisión con el panel abierto y avanzar otras cuatro tras el cierre.
+    p = uno(reloj=True); t = p.evaluate(TODO); b.ok("F4 control: el panel del negocio 1 enseña lo suyo", all(c in t for c in cosas), [c for c in cosas if c not in t])
+    w.pide(hacer="negocio", pone={"uso": {"n": 13, "tope": 900}})
+    p.clock.fast_forward(30000)
+    b.ok("F4 antes de salir la revisión periódica sigue activa", esperar(p, "()=>document.getElementById('awU').textContent.includes('13 de 900')"))
     n = len(w.pedidos()); p.evaluate("()=>auth.signOut()"); p.wait_for_timeout(60); t = p.evaluate(TODO)
     b.ok("F4 cierra sesión con el panel abierto: se cierra y en la página no queda nada, ni escondido", not [c for c in cosas if c in t] and not p.evaluate("()=>document.getElementById('sh').classList.contains('on')"), [c for c in cosas if c in t])
-    p.wait_for_timeout(1200); b.ok("F4 y ya no le pide nada al Worker", len(w.pedidos()) == n, len(w.pedidos()) - n)
+    for _ in range(4):
+        p.clock.fast_forward(30000); p.wait_for_timeout(300)
+    b.ok("F4 y ya no le pide nada al Worker", len(w.pedidos()) == n, w.pedidos()[n:])
     w.pide(hacer="duenos", pone={"token-falso": "U2"}); p.evaluate(entra); p.wait_for_timeout(1200); t = p.evaluate(TODO)
     b.ok("F4 entra la cuenta del negocio 2: no tiene delante el panel del 1", p.evaluate("()=>BID") == "U2" and not p.query_selector("#awa .awC") and not [c for c in cosas if c in t])
     panel(p); b.ok("F4 al abrir el suyo, sale lo suyo y todo va a su nombre", bool(p.query_selector("#awGo")) and all((x["pide"] or {}).get("negocio") == "U2" for x in w.pedidos()[n:]) and not p.errs, [p.evaluate(VISTA)[:100], p.errs[:1]]); p.context.close()

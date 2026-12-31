@@ -19,8 +19,9 @@ Cada bloque es un error que la revisión encontró en lo publicado (01e55b3) y q
 """
 import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, abrir_app, html_mal, esperar
+from ayuda import abrir_app, html_mal, esperar
 from comun.base import RAIZ
+from prueba_cobros_paso1_aviso import ambas_agendas, marcar_lista, abrir_ficha
 from cobros_ayuda import VIGIA_COBROS, negocio_cobros, cita, HOY, dia
 from ia_ayuda import abrir as abrir_ia, cola, R, U, T, chat, manda, resultado
 
@@ -41,11 +42,6 @@ def db(p, jid):
     return p.evaluate("id=>window.__DB['biz/U1/jobs/'+id]||null", jid)
 
 
-def marcar_lista(p, jid, nombre):
-    p.evaluate("id=>{SEL=ymd(new Date());go('agenda');renderAg();var s=document.querySelector('#dayList [data-st=\"'+id+'\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}", jid)
-    return esperar(p, "()=>document.getElementById('sh').classList.contains('on')&&!!document.getElementById('pyG')&&document.getElementById('shC').innerText.indexOf(%s)>=0" % json.dumps(nombre), 4000)
-
-
 def otro_telefono(p, jid, pays):
     """Lo que hace otro teléfono del negocio: anota pagos en la cita (llega a JOBS por la escucha, como en Firestore real)."""
     p.evaluate("([id,P])=>db.doc('biz/U1/jobs/'+id).update({pays:P})", [jid, pays])
@@ -53,10 +49,17 @@ def otro_telefono(p, jid, pays):
 
 
 def tarjeta(p, jid):
-    return p.evaluate("id=>{var e=document.querySelector('#dayList .job[data-id=\"'+id+'\"]');return e?e.closest('.jc').innerText:''}", jid)
+    # La tarjeta detallada se ve al desplegar «Semana, mes y más».
+    if p.sencilla and not p.is_visible("#dayList"):
+        mas = p.locator('#snAg [data-a="mas"]')
+        mas.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+        mas.click()
+    fila = p.locator("#dayList .jc").filter(has=p.locator(f'.job[data-id="{jid}"]'))
+    fila.wait_for()
+    return fila.inner_text()
 
 
-with Banco() as b:
+def revisar(b):
     # ====================================================================================================
     # [nc] montos de «¿Ya no la vas a cobrar?» al terminar · [ncBy] del dueño · [menores] historial
     # ====================================================================================================
@@ -67,11 +70,11 @@ with Banco() as b:
     p = abrir_app(b, d, u, "turbo", antes=VIGIA_COBROS)
 
     b.ok("Al terminar («¿Cómo te pagó?»), la cita todavía no tiene pays (es la copia de la hoja)", marcar_lista(p, "J1", "José Mora") and "pays" not in db(p, "J1"))
-    p.evaluate("()=>document.getElementById('pyNc').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #pyNc"); p.wait_for_timeout(300)
     h = hoja(p)
     b.ok("[nc] Recién marcada «Lista» sin pagos: «Ya no la vas a cobrar ₡7 000» y NO «Ya te pagó»",
          "¿Ya no la vas a cobrar?" in h and re.search(r"Ya no la vas a cobrar\s*₡7\D000", h) and "Ya te pagó" not in h and "sí sigue contando" not in h, h)
-    p.evaluate("()=>document.getElementById('ncOk').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #ncOk"); p.wait_for_timeout(500)
     j1 = db(p, "J1")
     b.ok("[nc] …y al confirmar queda nc: 1 con pays: [] (lo que la hoja prometió)", j1.get("nc") == 1 and j1.get("pays") == [], j1)
     b.ok("[ncBy] Lo marcó el dueño: ncBy = «dueño»", j1.get("ncBy") == "dueño", j1)
@@ -83,12 +86,13 @@ with Banco() as b:
 
     # con un abono antes: la hoja dice lo que de verdad pagó
     b.ok("Luisa: al terminar sale «¿Cómo te pagó?»", marcar_lista(p, "J2", "Luisa Brenes"))
-    p.evaluate("()=>{document.getElementById('pyA').value='3000';document.getElementById('pyG').click()}"); p.wait_for_timeout(500)
-    p.evaluate("()=>document.getElementById('pyNc').click()"); p.wait_for_timeout(300)
+    p.fill("#sh.on #pyA", "3000")
+    p.click("#sh.on #pyG"); p.wait_for_timeout(500)
+    p.click("#sh.on #pyNc"); p.wait_for_timeout(300)
     h = hoja(p)
     b.ok("[nc] Con un abono de ₡3 000 hecho en la misma hoja: «Ya te pagó ₡3 000» y «Ya no la vas a cobrar ₡4 000»",
          re.search(r"Ya te pagó\s*₡3\D000", h) and re.search(r"Ya no la vas a cobrar\s*₡4\D000", h), h)
-    p.evaluate("()=>document.getElementById('ncNo').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #ncNo"); p.wait_for_timeout(300)
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
 
     # [menores] historial del cliente: lo cobrado y «Sin cobrar»
@@ -121,8 +125,8 @@ with Banco() as b:
     p = abrir_app(b, d, {"uid": "U2", "email": EQUIPO}, "turbo", antes=VIGIA_COBROS)
     b.ok("[ncBy] Entra alguien del equipo", p.evaluate("()=>ROL") == "equipo")
     p.evaluate("()=>debeSheet()"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.querySelector('#shC [data-dn]').click()"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.getElementById('ncOk').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #shC [data-dn]"); p.wait_for_timeout(300)
+    p.click("#sh.on #ncOk"); p.wait_for_timeout(500)
     e1 = db(p, "E1")
     b.ok("[ncBy] Marcada por el equipo: nc: 1, ncAt y ncBy = su correo", e1.get("nc") == 1 and e1.get("ncAt") and e1.get("ncBy") == EQUIPO, e1)
     p.evaluate("()=>{closeSheet(true);SEL=ymd(new Date());go('agenda');renderAg()}"); p.wait_for_timeout(300)
@@ -138,12 +142,21 @@ with Banco() as b:
 
     # writeJob la conserva: editar la nota, pasar a Confirmada y volver a «Lista»
     p.evaluate("()=>openJob(JOBS.find(x=>x._id==='E1'))"); p.wait_for_timeout(400)
-    p.evaluate("()=>{document.getElementById('jN').value='Se fue sin pagar';document.getElementById('jSave').click()}"); p.wait_for_timeout(800)
+    p.fill("#sh.on #jN", "Se fue sin pagar")
+    p.click("#sh.on #jSave"); p.wait_for_timeout(800)
     e1 = db(p, "E1")
     b.ok("[ncBy] Editar la cita (writeJob) conserva nc y ncBy", e1.get("note") == "Se fue sin pagar" and e1.get("nc") == 1 and e1.get("ncBy") == EQUIPO, e1)
     for st in ("Confirmada", "Lista"):
-        p.evaluate("st=>{closeSheet(true);SEL=ymd(new Date());go('agenda');renderAg();var s=document.querySelector('#dayList [data-st=\"E1\"]');s.value=st;s.dispatchEvent(new Event('change'))}", st)
-        esperar(p, "st=>(window.__DB['biz/U1/jobs/E1']||{}).st===st", 3000)
+        p.evaluate("()=>{closeSheet(true);SEL=ymd(new Date());go('agenda');renderAg()}")
+        if p.sencilla:
+            abrir_ficha(p, "E1")
+            accion = '[data-a="st"][data-v="Confirmada"]' if st == "Confirmada" else '[data-a="terminar"]'
+            p.click('#sh.on #snH [data-i="E1"]' + accion)
+        else:
+            p.select_option('#dayList [data-st="E1"]', label=st)
+        p.wait_for_function("st=>window.__DB['biz/U1/jobs/E1'].st===st", arg=st)
+        b.ok("[ncBy] Al pasar a " + st + " sigue la marca del equipo",
+             db(p, "E1").get("ncBy") == EQUIPO and db(p, "E1").get("nc") == 1)
         p.wait_for_timeout(600)
     e1 = db(p, "E1")
     b.ok("[ncBy] Pasar a Confirmada y volver a «Lista» conserva la marca (nc y ncBy)", e1.get("st") == "Lista" and e1.get("nc") == 1 and e1.get("ncBy") == EQUIPO, e1)
@@ -151,7 +164,7 @@ with Banco() as b:
 
     # «Volver a cobrarla» la borra
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='E1'))"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.getElementById('pyNcU').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #pyNcU"); p.wait_for_timeout(500)
     e1 = db(p, "E1")
     loc = p.evaluate("()=>{var j=JOBS.find(x=>x._id==='E1');return {tiene:'ncBy' in j,tipo:typeof j.ncBy}}")
     b.ok("[ncBy] «Volver a cobrarla»: nc: 0 y ncBy se borra (en Firestore y en la copia de la app)", e1.get("nc") == 0 and "ncBy" not in e1 and not loc["tiene"], (e1, loc))
@@ -169,18 +182,22 @@ with Banco() as b:
     d.update(cita("R2", "Luis Mora", "87772222", HOY, [("Corte", 8000)], pays=[{"m": "Efectivo", "a": 8000, "at": 1}], time="10:00"))
     p = abrir_app(b, d, u, "arranque", antes=VIGIA_COBROS)
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='R1'))"); p.wait_for_timeout(300)
-    p.evaluate("()=>{window.__PUEDE_COMPARTIR=true;document.getElementById('pyRI').click()}")
+    p.evaluate("()=>{window.__PUEDE_COMPARTIR=true}")
+    p.click("#sh.on #pyRI")
     esperar(p, "()=>!!document.getElementById('rcI')&&!document.getElementById('rcS').disabled", 8000)
-    p.evaluate("()=>document.getElementById('rcS').click()"); p.wait_for_timeout(400)
+    p.click("#sh.on #rcS"); p.wait_for_timeout(400)
     b.ok("[imagen] Compartir la imagen del recibo: se comparte el PNG", len(p.evaluate("()=>window.__SHARE")) == 1)
     b.ok("[imagen] …y NO marca rv (la imagen no lleva el link de reseñas)", "rv" not in db(p, "R1"), db(p, "R1"))
-    p.evaluate("()=>document.getElementById('rcB').click()"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.getElementById('pyRW').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #rcB"); p.wait_for_timeout(300)
+    p.click("#sh.on #pyRW"); p.wait_for_timeout(300)
     b.ok("[imagen] Control: el recibo en TEXTO (lleva la reseña) sí marca rv", db(p, "R1").get("rv") == 1)
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(400)
 
     def lupa():
-        return p.evaluate("()=>{var s=document.getElementById('srTop').getBoundingClientRect(),e=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);return !!e&&(e.id==='srTop'||document.getElementById('srTop').contains(e))}")
+        selector = '#snCab [data-a="busca"]' if p.sencilla else "#srTop"
+        return p.locator(selector).evaluate("""s=>{var r=s.getBoundingClientRect(),
+            e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            return r.width>0 && r.height>0 && !!e && s.contains(e)}""")
 
     p.evaluate("()=>{go('agenda');renderAg()}"); p.wait_for_timeout(200)
     b.ok("[aviso] Control: sin avisos, la lupa se toca", lupa())
@@ -189,15 +206,15 @@ with Banco() as b:
         p.evaluate("()=>toast('Día abierto otra vez ✓')"); p.wait_for_timeout(2900)  # el aviso corto se va a los 2,4 s; el de 6 s ya no
         st = p.evaluate("()=>{var t=document.getElementById('toast');return {cls:t.className,pe:getComputedStyle(t).pointerEvents,boton:!!t.querySelector('.ub')}}")
         b.ok("[aviso] %s + otro aviso antes de 6 s: el aviso que se fue no queda tocable (sin act ni botón)" % nombre, "act" not in st["cls"].split() and st["pe"] == "none" and not st["boton"], st)
-        b.ok("[aviso] %s + otro aviso: la lupa (#srTop) sigue recibiendo el toque" % nombre, lupa())
+        b.ok("[aviso] %s + otro aviso: la lupa de la vista sigue recibiendo el toque" % nombre, lupa())
     # «Deshacer» y «Enviar recibo» siguen funcionando solos
     p.evaluate("()=>{window.__UNDO=0;undoToast('Cita borrada',function(){window.__UNDO=1})}"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.querySelector('#toast .ub').click()"); p.wait_for_timeout(200)
+    p.click("#toast.on .ub"); p.wait_for_timeout(200)
     b.ok("[aviso] «Deshacer» sigue funcionando", p.evaluate("()=>window.__UNDO") == 1)
     p.evaluate("()=>pagoToast(JOBS.find(x=>x._id==='R2'))"); p.wait_for_timeout(300)
     st = p.evaluate("()=>{var t=document.getElementById('toast');return {cls:t.className,pe:getComputedStyle(t).pointerEvents,a:(t.querySelector('a.ub')||{}).href||''}}")
     b.ok("[aviso] «🧾 Enviar recibo» sigue tocable mientras se ve", "act" in st["cls"] and st["pe"] == "auto" and "whatsapp" in st["a"], st)
-    p.evaluate("()=>document.querySelector('#toast .ub').click()"); p.wait_for_timeout(300)
+    p.click("#toast.on .ub"); p.wait_for_timeout(300)
     b.ok("[aviso] …y abre WhatsApp con el recibo", len(p.evaluate("()=>window.__WA")) >= 2)
     b.ok("[imagen/aviso] sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
     p.context.close()
@@ -216,7 +233,7 @@ with Banco() as b:
     # debe(): «Mandarle el cobro» con un pago que otro teléfono anotó mientras la hoja estaba abierta
     marcar_lista(p, "D1", "Pedro Solís")
     otro_telefono(p, "D1", [{"m": "SINPE", "a": 5000, "at": AHORA}])
-    p.evaluate("()=>document.getElementById('pyW').click()"); p.wait_for_timeout(700)
+    p.click("#sh.on #pyW"); p.wait_for_timeout(700)
     d1 = db(p, "D1")
     b.ok("[resguardo] «Mandarle el cobro» no borra el pago de ₡5 000 que anotó otro teléfono", [x["a"] for x in d1.get("pays", [])] == [5000], d1)
     h = hoja(p)
@@ -225,7 +242,7 @@ with Banco() as b:
     # control: sin pago de otro teléfono, debe() sí anota pays: [] (queda en «Te deben»), con update
     marcar_lista(p, "D5", "Iván Rojas")
     n0 = len(b.escrituras(p, "biz/U1/jobs/D5"))
-    p.evaluate("()=>document.getElementById('pyW').click()"); p.wait_for_timeout(600)
+    p.click("#sh.on #pyW"); p.wait_for_timeout(600)
     w = b.escrituras(p, "biz/U1/jobs/D5")[n0:]
     b.ok("[resguardo] Control: sin pagos de otro lado, «Mandarle el cobro» anota pays: [] con update (no set)", db(p, "D5").get("pays") == [] and w and all(x[0] == "update" for x in w), w)
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
@@ -233,7 +250,7 @@ with Banco() as b:
     # «Quedó debiendo todo» con un pago de otro teléfono
     marcar_lista(p, "D2", "Marta Chaves")
     otro_telefono(p, "D2", [{"m": "Efectivo", "a": 8000, "at": AHORA}])
-    p.evaluate("()=>document.getElementById('pyD').click()"); p.wait_for_timeout(600)
+    p.click("#sh.on #pyD"); p.wait_for_timeout(600)
     d2 = db(p, "D2")
     b.ok("[resguardo] «Quedó debiendo todo» no borra el pago completo que anotó otro teléfono", [x["a"] for x in d2.get("pays", [])] == [8000], d2)
     b.ok("[resguardo] …y avisa que ya tenía un pago anotado", "otro teléfono" in p.evaluate("()=>document.getElementById('toast').textContent"), p.evaluate("()=>document.getElementById('toast').textContent"))
@@ -242,17 +259,18 @@ with Banco() as b:
     # cita borrada desde otro teléfono con la hoja abierta: no se recrea
     marcar_lista(p, "D3", "Rafa Quesada")
     p.evaluate("()=>db.doc('biz/U1/jobs/D3').delete()"); p.wait_for_timeout(300)
-    p.evaluate("()=>{document.getElementById('pyA').value='8000';document.getElementById('pyG').click()}"); p.wait_for_timeout(600)
+    p.fill("#sh.on #pyA", "8000")
+    p.click("#sh.on #pyG"); p.wait_for_timeout(600)
     b.ok("[resguardo] Registrar un pago en una cita borrada desde otro teléfono NO la vuelve a crear", db(p, "D3") is None, db(p, "D3"))
     b.ok("[resguardo] …y avisa amable que la cita ya no existe", "ya no existe" in p.evaluate("()=>(document.getElementById('pyE')||{}).textContent||''"), p.evaluate("()=>(document.getElementById('pyE')||{}).textContent||''"))
-    p.evaluate("()=>document.getElementById('pyD')&&document.getElementById('pyD').click()"); p.wait_for_timeout(500)
-    p.evaluate("()=>document.getElementById('pyW')&&document.getElementById('pyW').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #pyD"); p.wait_for_timeout(500)
+    p.click("#sh.on #pyW"); p.wait_for_timeout(500)
     b.ok("[resguardo] «Quedó debiendo todo» y «Mandarle el cobro» tampoco la recrean", db(p, "D3") is None)
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
     # quitar un pago (✕) de una cita borrada
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='D4'))"); p.wait_for_timeout(300)
     p.evaluate("()=>db.doc('biz/U1/jobs/D4').delete()"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.querySelector('#shC [data-rp]').click()"); p.wait_for_timeout(600)
+    p.click("#sh.on #shC [data-rp]"); p.wait_for_timeout(600)
     b.ok("[resguardo] Quitar un pago de una cita borrada no la recrea y avisa", db(p, "D4") is None and "ya no existe" in p.evaluate("()=>(document.getElementById('pyE')||{}).textContent||''"))
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
     sets = [x for x in b.escrituras(p, "biz/U1/jobs/") if x[0] == "set" and x[2] and set(x[2].keys()) <= {"pays", "st"}]
@@ -310,3 +328,7 @@ with Banco() as b:
     b.ok("[menores] La imagen del recibo con negocio y cliente «𝐌𝐨𝐫𝐚…» no dibuja caracteres rotos", v["n"] > 5 and v["roto"] == 0 and v["corte"], v)
     b.ok("[menores] sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
     p.context.close()
+
+
+if __name__ == "__main__":
+    ambas_agendas(revisar)

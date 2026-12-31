@@ -121,6 +121,8 @@ function principal() {
   fs.mkdirSync(path.join(L, "firebasejs", SDK), { recursive: true });
   for (const p of sdk) fs.copyFileSync(p, path.join(L, "firebasejs", SDK, path.basename(p)));
   for (const f of ["guardia.js", "stub-fbevents.js"]) fs.copyFileSync(path.join(AQUI, "local", f), path.join(L, f));
+  // La vinculación real queda deshabilitada. Sin FB.init, el asistente informa que no se pudo cargar Meta.
+  fs.writeFileSync(path.join(L, "meta-inactivo.js"), "/* Vinculación de Meta deshabilitada en pruebas. */\n");
   fs.writeFileSync(path.join(L, "polar.html"), '<!doctype html><meta charset="utf-8"><title>Pago simulado</title><meta name="robots" content="noindex"><h1>Pago simulado (staging)</h1><p>No se cobró nada. Este enlace reemplaza a Polar en el entorno de pruebas.</p>');
 
   const cfgStaging = `fb: { apiKey: "staging-sin-clave", authDomain: "127.0.0.1", projectId: "${PROYECTO}", storageBucket: "${PROYECTO}.local", messagingSenderId: "0", appId: "1:0:web:staging" }`;
@@ -154,6 +156,7 @@ function principal() {
     t = rep(t, "https://buy.polar.sh/", "/staging-local/polar#");
     t = rep(t, "https://www.gstatic.com/firebasejs/", "/staging-local/firebasejs/");
     t = t.replace(/https:\/\/connect\.facebook\.net\/[a-zA-Z_]+\/fbevents\.js/g, "/staging-local/stub-fbevents.js");
+    if (rel === "app/asistente.js") t = rep(t, "https://connect.facebook.net/es_LA/sdk.js", "/staging-local/meta-inactivo.js");
     t = rep(t, "https://firestore.googleapis.com", "http://127.0.0.1:8080");
     t = t.replace(RE_EXT, (u) => externo(u));
     if (/\.html$/i.test(rel) && !t.includes("/staging-local/guardia.js")) {

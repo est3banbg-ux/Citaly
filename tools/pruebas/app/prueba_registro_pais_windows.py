@@ -17,6 +17,7 @@ def do_GET(self):
     if self.path.split("?")[0] != "/cdn-cgi/trace":
         return base.http.server.SimpleHTTPRequestHandler.do_GET(self)
     TR["n"] += 1
+    TR["inicio"] = time.monotonic()
     loc, ms = TR["loc"], TR["ms"]
     time.sleep(ms / 1000.0)
     try:
@@ -28,19 +29,35 @@ def do_GET(self):
         self.send_header("content-length", str(len(t)))
         self.end_headers()
         self.wfile.write(t)
-    except (BrokenPipeError, ConnectionResetError):
-        pass  # la página ya no lo esperó
+    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError) as exc:
+        # Al superar los 2,5 s el navegador aborta. En Windows se recibe también 10053.
+        if ms != 4500:
+            raise
+        print("Consulta tardía cerrada por el navegador:", type(exc).__name__, flush=True)
+    if ms == 4500:
+        TR["tardia"] = time.monotonic() - TR["inicio"]
 
 
 base._Silencio.do_GET = do_GET
 
 
-def abrir(b, loc="CR", ms=0, zona="America/Guatemala", ua="windows", espera=900):
-    TR.update(loc=loc, ms=ms, n=0)
+def abrir(b, loc="CR", ms=0, zona="America/Guatemala", ua="windows"):
+    TR.update(loc=loc, ms=ms, n=0, inicio=None, tardia=None)
     poner = "Object.defineProperty(navigator,'userAgent',{get:function(){return %r}});" % UA[ua]
-    p = b.abrir("/app/?nuevo=1", {}, None, espera=0, antes=VIGIA + poner, zona=zona, movil=ua == "android", ancho=400 if ua == "android" else 1280)
-    esperar(p, "()=>document.getElementById('suC').options.length>0", 8000)
-    p.wait_for_timeout(espera)
+    # La consulta arranca en el paso 1. Solo para interactuar antes de la respuesta
+    # demorada usamos la preferencia de movimiento reducido, en el mismo registro.
+    p = b.abrir("/app/?nuevo=1", {}, None, espera=0, antes=VIGIA + poner, zona=zona,
+                movil=ua == "android", ancho=400 if ua == "android" else 1280, reducir=ms > 0)
+    p.set_default_timeout(8000)
+    p.locator("html.ent.entListo[data-ent=crear] #signup.entP1 #entCont").wait_for()
+    p.fill("#suE", "nuevo@prueba.test")
+    p.fill("#suK", "secreta123")
+    p.click("#entCont")
+    p.locator("#signup.entP2 #suW").wait_for()
+    p.locator("#suC").wait_for()
+    p.wait_for_function("()=>document.getElementById('suC').options.length>0")
+    if not ms:
+        p.wait_for_function("()=>!/Buscando/.test(document.getElementById('suMon').textContent)")
     return p
 
 
@@ -48,13 +65,20 @@ def ver(p):
     return p.evaluate("()=>({cc:document.getElementById('suC').value,linea:document.getElementById('suMon').textContent,err:document.getElementById('suErr').textContent})")
 
 
+def antes_de_responder(b, accion):
+    b.ok(accion + " ocurrió antes de la respuesta simulada",
+         TR["n"] == 1 and time.monotonic() - TR["inicio"] < TR["ms"] / 1000, TR["n"])
+
+
 def crear(p, wa=None):
     """Llena lo demás y toca «Crear cuenta gratis». Con `wa`, escribe ese WhatsApp."""
-    p.evaluate("""()=>{document.querySelector('#suT [data-k="barberia"]').click();document.getElementById('suN').value='Barbería Inventada';
-      document.getElementById('suP').value='Dueño de Prueba';document.getElementById('suE').value='nuevo@prueba.test';document.getElementById('suK').value='secreta123'}""")
+    p.click("#entG1")
+    p.click("#suT [data-k=barberia]")
+    p.fill("#suN", "Barbería Inventada")
+    p.fill("#suP", "Dueño de Prueba")
     if wa is not None:
         p.fill("#suW", wa)
-    p.evaluate("()=>document.getElementById('suGo').click()")
+    p.click("#suGo")
     p.wait_for_timeout(1500)
     return p.evaluate("()=>window.__DB['biz/UNUEVO']||null")
 
@@ -99,21 +123,27 @@ with Banco() as b:
     b.ok("Windows, sin respuesta: al escoger Costa Rica sigue y nace ahí", "colones" in v["linea"] and z and z["country"] == "CR" and z["wa"] == "88887777", [v, datos(z)])
 
     # 5) No contesta nunca: el límite de espera es corto y lo que llegue tarde no cambia nada
-    p = abrir(b, "CR", ms=4500, espera=300)
+    p = abrir(b, "CR", ms=4500)
     v = ver(p)
     b.ok("Windows, no contesta: mientras espera no enseña ningún país", v["cc"] == "" and "Buscando" in v["linea"], v)
     b.ok("Windows, no contesta: mientras espera no deja crear la cuenta", crear(p, "8888 7777") is None and "Falta tu país" in ver(p)["err"], ver(p))
-    b.ok("Windows, no contesta: a los 3 segundos ya le pide que lo escoja", esperar(p, "()=>/Escogé tu país/.test(document.getElementById('suMon').textContent)", 2000), ver(p))
+    limite = TR["inicio"] + 3 - time.monotonic()
+    b.ok("Windows, no contesta: a los 3 segundos ya le pide que lo escoja",
+         limite > 0 and esperar(p, "()=>/Escogé tu país/.test(document.getElementById('suMon').textContent)", max(1, int(limite * 1000))), ver(p))
     p.wait_for_timeout(2600)
+    b.ok("Windows, contesta tarde: el servidor intentó responder después del límite",
+         TR["n"] == 1 and TR["tardia"] is not None and TR["tardia"] >= 4.5, TR["tardia"])
     b.ok("Windows, contesta tarde: ya no cambia nada", ver(p)["cc"] == "", ver(p))
 
     # 6) Nunca le cambia el país a quien ya lo escogió o ya escribió su «+»
-    p = abrir(b, "CR", ms=1200, espera=200)
+    p = abrir(b, "CR", ms=1200)
     p.select_option("#suC", "PA")
+    antes_de_responder(b, "Elegir Panamá")
     p.wait_for_timeout(1700)
     b.ok("Escogió Panamá antes de que contestara: queda Panamá", ver(p)["cc"] == "PA" and TR["n"] == 1, [ver(p), TR["n"]])
-    p = abrir(b, "CR", ms=1200, espera=200)
+    p = abrir(b, "CR", ms=1200)
     p.fill("#suW", "+503 7777 1234")
+    antes_de_responder(b, "Escribir +503")
     p.wait_for_timeout(1700)
     v = ver(p)
     z = crear(p)
@@ -122,8 +152,9 @@ with Banco() as b:
     antes = ver(p)["cc"]
     p.fill("#suW", "+503 7777 1234")
     b.ok("«+503» después de que contestó: pasa a El Salvador", antes == "CR" and ver(p)["cc"] == "SV", [antes, ver(p)])
-    p = abrir(b, "CR", ms=1000, espera=200)
+    p = abrir(b, "CR", ms=1000)
     p.fill("#suW", "+1 787 555 0123")
+    antes_de_responder(b, "Escribir +1")
     p.wait_for_timeout(1500)
     v = ver(p)
     b.ok("«+1» (lo usan tres países): no le pone Costa Rica, le pide que escoja", v["cc"] == "" and "Escogé tu país" in v["linea"], v)
@@ -134,14 +165,15 @@ with Banco() as b:
     for nombre, ua, zona, cc in (("Celular en Costa Rica", "android", "America/Costa_Rica", "CR"), ("Celular en Guatemala", "android", "America/Guatemala", "GT"),
                                  ("Mac en Guatemala", "mac", "America/Guatemala", "GT"), ("Windows con la zona de Costa Rica", "windows", "America/Costa_Rica", "CR"),
                                  ("Windows en México", "windows", "America/Mexico_City", "MX")):
-        p = abrir(b, "PA", zona=zona, ua=ua, espera=400)
+        p = abrir(b, "PA", zona=zona, ua=ua)
         v = ver(p)
         b.ok("%s: igual que antes (%s) y sin preguntar" % (nombre, cc), v["cc"] == cc and TR["n"] == 0 and p.evaluate("()=>document.getElementById('suC').options.length===CITALY.countries.length"), [v, TR["n"]])
 
     # 8) No se guarda: ni en el teléfono ni en la copia del service worker (la respuesta trae la IP)
     p = abrir(b, "CR")
-    p.evaluate("()=>navigator.serviceWorker.ready.then(()=>new Promise(r=>{if(navigator.serviceWorker.controller)r();else navigator.serviceWorker.oncontrollerchange=()=>r()}))")
-    p.evaluate("()=>fetch('/cdn-cgi/trace').then(r=>r.text()).then(()=>fetch('/cfg.js?prueba=1')).then(r=>r.text())")
+    p.wait_for_function("()=>!!navigator.serviceWorker.controller")
+    p.evaluate("""async()=>{for(const url of ['/cdn-cgi/trace','/cfg.js?prueba=1']){
+      const r=await fetch(url,{signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error(url);await r.text()}}""")
     p.wait_for_timeout(700)
     g = p.evaluate("""async()=>{var o=[];for(var k of await caches.keys())for(var r of await (await caches.open(k)).keys())o.push(new URL(r.url).pathname);
       return {sw:!!navigator.serviceWorker.controller,copia:o.indexOf('/cfg.js')>=0,trace:o.filter(x=>x.indexOf('cdn-cgi')>=0),ls:JSON.stringify(Object.assign({},localStorage,sessionStorage))}}""")

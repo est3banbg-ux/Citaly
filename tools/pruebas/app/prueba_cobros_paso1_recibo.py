@@ -13,7 +13,8 @@
 import json, os, re, sys
 from urllib.parse import unquote
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, abrir_app, html_mal, esperar
+from ayuda import abrir_app, html_mal, esperar
+from prueba_cobros_paso1_aviso import ambas_agendas, marcar_lista
 from cobros_ayuda import VIGIA_COBROS, negocio_cobros, cita, HOY, dia
 
 REV = "https://g.page/r/legado/review"
@@ -32,7 +33,7 @@ def largo(p):
       {n:'Supercalifragilísticoespialidosoextraordinariamentelargoquenocabe',p:'₡99 999'}],tot:'₡12 599 999',pagos:[['SINPE Móvil','₡12 599 999']]})""")
 
 
-with Banco() as b:
+def revisar(b):
     d, u = negocio_cobros("barberia", rev=REV, logo="https://no-existe.ejemplo/logo.png", noAskFijo=True)  # sin «¿Cada cuánto vuelve?»: la reseña sale enseguida
     d.update(cita("R1", "Ana Pérez", "88881111", HOY, [("Corte", 8000), ("Barba", 4000)], pays=[{"m": "SINPE", "a": 8000, "at": 1}, {"m": "Efectivo", "a": 4000, "at": 2}]))
     d.update(cita("R2", "Luis Mora", "87772222", HOY, [("Corte", 8000), ("Barba", 4000)], disc=1000, fee=2000, pays=[{"m": "Tarjeta", "a": 13000, "at": 1}], time="10:00"))
@@ -59,48 +60,50 @@ with Banco() as b:
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='R1'))"); p.wait_for_timeout(300)
     a = p.evaluate("()=>{var a=document.getElementById('pyRW');return a&&{tag:a.tagName,h:a.getAttribute('href'),t:a.target}}")
     b.ok("«Pagos de la cita» pagada: «Enviar recibo por WhatsApp» es un enlace al cliente con el recibo", a and a["tag"] == "A" and "phone=50688881111" in a["h"] and "Recibo" in unquote(a["h"]), a)
-    p.evaluate("()=>document.getElementById('pyRW').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #pyRW"); p.wait_for_timeout(500)
     b.ok("Tocar el recibo con B.rev: marca rv:1 en la cita (sin claves nuevas)", p.evaluate("()=>window.__DB['biz/U1/jobs/R1'].rv") == 1 and p.evaluate("()=>window.__CONF") == 0)
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
     # control: se marca Lista, se cobra completa y NO se manda el recibo → sí pregunta la reseña (como siempre)
-    p.evaluate("()=>{SEL=ymd(new Date());go('agenda');renderAg();var s=document.querySelector('#dayList [data-st=\"R6\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}")
-    esperar(p, "()=>!!document.getElementById('pyG')", 4000)
-    p.evaluate("()=>{document.getElementById('pyA').value='8000';document.getElementById('pyG').click()}"); p.wait_for_timeout(700)
+    marcar_lista(p, "R6", "Control Reseña")
+    p.fill("#sh.on #pyA", "8000")
+    p.click("#sh.on #pyG")
+    p.wait_for_timeout(700)
     # la hoja se cerró sola (ajuste del 9 dic): no se toca nada más
-    b.ok("Control: sin mandar el recibo, después sí sale «¿Le pides la reseña?»", esperar(p, "()=>!!document.getElementById('rvGo')", 6000))
+    b.ok("Control: sin mandar el recibo, después sí sale «¿Le pides la reseña?»", esperar(p, """()=>!!document.querySelector('#sh.on #rvGo[data-j="R6"]')""", 6000))
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(400)
     # cita que se marca Lista desde la agenda, se cobra completa y se manda el recibo: ya no pregunta la reseña
-    p.evaluate("()=>{SEL=ymd(new Date());go('agenda');renderAg();var s=document.querySelector('#dayList [data-st=\"R5\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}")
-    esperar(p, "()=>!!document.getElementById('pyG')", 4000)
-    p.evaluate("()=>document.getElementById('pyA').value='8000'")
+    marcar_lista(p, "R5", "Marta Reseña")
+    p.fill("#sh.on #pyA", "8000")
     # se toca «🧾 Enviar recibo» del aviso apenas sale (la hoja de cobro ya se cerró sola)
-    p.evaluate("()=>{window.__RVVISTO=0;new MutationObserver(function(){if(document.getElementById('rvGo'))window.__RVVISTO=1}).observe(document.body,{childList:true,subtree:true});document.getElementById('pyG').click()}")
+    p.evaluate("()=>{window.__RVVISTO=0;new MutationObserver(function(){if(document.getElementById('rvGo'))window.__RVVISTO=1}).observe(document.body,{childList:true,subtree:true})}")
+    p.click("#sh.on #pyG")
     esperar(p, "()=>!!document.querySelector('#toast.on a.ub')", 3000)
-    p.evaluate("()=>document.querySelector('#toast a.ub').click()")
+    p.click("#toast.on a.ub")
     salio = esperar(p, "()=>!!document.getElementById('rvGo')", 5000)
     b.ok("Con el recibo ya enviado desde el aviso (lleva la reseña) no sale «¿Le pides la reseña?»", not salio and not p.evaluate("()=>window.__RVVISTO") and p.evaluate("()=>window.__DB['biz/U1/jobs/R5'].rv") == 1)
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='R4'))"); p.wait_for_timeout(300)
     b.ok("Pagada sin teléfono: «Copiar el recibo» (botón, no enlace)", p.evaluate("()=>!document.getElementById('pyRW')&&document.getElementById('pyRC').tagName==='BUTTON'"))
-    p.evaluate("()=>document.getElementById('pyRC').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #pyRC"); p.wait_for_timeout(300)
     b.ok("Copiar el recibo: copia el texto", "*Recibo · Barbería El Legado*" in p.evaluate("()=>window.__COPIA.slice(-1)[0]||''"))
 
     # ---------- imagen ----------
-    p.evaluate("()=>document.getElementById('pyRI').click()")
+    p.click("#sh.on #pyRI")
     listo = esperar(p, "()=>!!document.getElementById('rcI')&&document.getElementById('rcI').naturalWidth>0", 8000)
     im = p.evaluate("()=>{var i=document.getElementById('rcI');return i&&{w:i.naturalWidth,h:i.naturalHeight,btn:document.getElementById('rcS').textContent,dis:document.getElementById('rcS').disabled}}")
     b.ok("Recibo en imagen: se baja recibo.js al pedirlo y sale la vista previa (1080 px)", listo and im["w"] == 1080 and 1000 < im["h"] < 3000 and not im["dis"], im)
     b.ok("Logo que no carga (otro sitio): la imagen igual sale (con la inicial)", listo)
     b.ok("Sin poder compartir archivos: el botón dice «Descargar imagen»", "Descargar imagen" in (im or {}).get("btn", ""), im)
-    p.evaluate("()=>document.getElementById('rcS').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #rcS"); p.wait_for_timeout(300)
     ds = p.evaluate("()=>window.__DESC")
     b.ok("Descargar: baja un PNG con nombre del negocio y la fecha", ds and ds[-1]["n"] == "recibo-prueba-%s.png" % HOY and ds[-1]["h"].startswith("blob:"), ds)
-    p.evaluate("()=>{window.__PUEDE_COMPARTIR=true;document.getElementById('rcB').click()}"); p.wait_for_timeout(300)
+    p.evaluate("()=>{window.__PUEDE_COMPARTIR=true}")
+    p.click("#sh.on #rcB"); p.wait_for_timeout(300)
     b.ok("«Volver» regresa a «Pagos de la cita»", p.evaluate("()=>!!document.getElementById('pyRI')"))
-    p.evaluate("()=>document.getElementById('pyRI').click()")
+    p.click("#sh.on #pyRI")
     esperar(p, "()=>!!document.getElementById('rcI')&&!document.getElementById('rcS').disabled", 8000)
     b.ok("Con compartir disponible: el botón dice «Compartir imagen»", "Compartir imagen" in p.evaluate("()=>document.getElementById('rcS').textContent"))
-    p.evaluate("()=>document.getElementById('rcS').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #rcS"); p.wait_for_timeout(300)
     sh = p.evaluate("()=>window.__SHARE")
     b.ok("Compartir: manda UN archivo PNG no vacío", sh and len(sh[-1]) == 1 and sh[-1][0]["t"] == "image/png" and sh[-1][0]["s"] > 10000, sh)
 
@@ -135,3 +138,8 @@ with Banco() as b:
     ts = p.evaluate("()=>reciboTxt(JOBS.find(x=>x._id==='S1'))")
     b.ok("Salud: el texto al paciente sí lleva su servicio y no pide reseña (sin B.rev)", "Terapia de pareja" in ts and "reseña" not in ts, ts)
     b.ok("Salud: sin errores", not p.errs, p.errs[:2])
+    p.context.close()
+
+
+if __name__ == "__main__":
+    ambas_agendas(revisar)

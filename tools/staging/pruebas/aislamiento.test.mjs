@@ -44,15 +44,27 @@ test("la salida de staging no trae ninguno (fuera del SDK copiado)", () => {
   assert.match(cfg, /projectId: "demo-citaly-staging"/);
   for (const k of ["apiKey", "projectId", "appId"]) { const v = cfg0.match(new RegExp(k + ':\\s*"([^"]+)"'))[1]; assert.ok(!cfg.includes(v), k); }
 });
+test("el asistente de staging no carga Meta ni simula una vinculación exitosa", () => {
+  const ruta = "app/asistente.js", externo = "https://connect.facebook.net/es_LA/sdk.js";
+  const real = fs.readFileSync(path.join(DIST, ruta), "utf8"), local = fs.readFileSync(path.join(SAL, ruta), "utf8");
+  assert.ok(real.includes(externo));
+  assert.ok(!local.includes("connect.facebook.net"));
+  assert.ok(local.includes('x.src="/staging-local/meta-inactivo.js"'));
+  const ventana = {};
+  vm.runInNewContext(fs.readFileSync(path.join(SAL, "staging-local/meta-inactivo.js"), "utf8"), {window: ventana});
+  assert.equal(ventana.FB, undefined);
+});
 test("cada página HTML carga la guardia antes que cualquier otro script", () => {
   let n = 0;
   (function rec(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name);
     if (e.isDirectory()) { if (e.name !== "staging-local") rec(p); continue; }
     if (!p.endsWith(".html")) continue; n++;
     const t = fs.readFileSync(p, "utf8"), g = t.indexOf('<script src="/staging-local/guardia.js"></script>');
-    assert.ok(g >= 0, p); const otro = t.indexOf("<script", g + 10); assert.ok(t.indexOf("<script") === g || otro < 0 || g < otro, p);
+    assert.ok(g >= 0, p); assert.equal(t.search(/<script\b/i), g, p);
   } })(SAL);
-  const total = spawnSync("find", [DIST, "-name", "*.html"], { encoding: "utf8" }).stdout.trim().split("\n").length;
+  const total = fs.readdirSync(DIST, {recursive: true, withFileTypes: true})
+    .filter(e => e.isFile() && e.name.endsWith(".html")).length;
+  assert.ok(total > 0);
   assert.equal(n, total, "todas las páginas de dist/ revisadas");
 });
 test("cabeceras: CSP sin hosts externos, noindex y sin caché", () => {

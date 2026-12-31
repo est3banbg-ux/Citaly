@@ -15,7 +15,7 @@ teléfono, a domicilio con mapa, con «¿Quién atiende?», no vino, cancelada; 
 """
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, negocio, abrir_app, html_mal
+from ayuda import Banco, negocio, abrir_app, html_mal, VIGIA, PLANES
 
 HOY = datetime.date.today().isoformat()
 TEMAS = ["claro", "oscuro", "color"]  # color = claro con un color elegido por el dueño
@@ -24,8 +24,7 @@ ANCHOS = (360, 384, 390, 393, 412, 430)  # iPhone y Android comunes (el video de
 
 def citas():
     J = {}
-    ahora = datetime.datetime.now() + datetime.timedelta(minutes=40)
-    prox = "%02d:%02d" % (ahora.hour, 30 if ahora.minute >= 30 else 0)
+    prox = "16:30"  # el resto de las citas ya pasó a las 16:00 del reloj de prueba
 
     def j(i, **k):
         x = {"id": i, "cli": "Cliente " + i, "tel": "8888%04d" % (len(J) + 1), "items": ["Lavado básico"], "lines": [{"n": "Lavado básico", "p": 8000}],
@@ -44,6 +43,28 @@ def citas():
     j("CA", cli="Cancelada", st="Cancelada", time="15:00")
     j("NX", cli="Próximo Cliente", time=prox, ubic="9.97,-84.12")
     return J
+
+
+# Una misma «Próxima» incluso al correr en UTC o a medianoche. Hora de Costa Rica.
+MS = int(datetime.datetime.fromisoformat(HOY + "T16:00:00-06:00").timestamp() * 1000)
+RELOJ = """{const Original=Date;window.Date=class extends Original{
+ constructor(...args){super(...(args.length?args:[%d]))} static now(){return %d}
+}}""" % (MS, MS)
+
+
+def clasica(b, d, u, plan, ancho, t):
+    p = b.abrir("/app/?entrada=0&sencilla=0", dict(d, **{"subs/U1": PLANES[plan]}), u,
+                antes=VIGIA + RELOJ + tema_js(t), ancho=ancho, espera=0)
+    p.set_default_timeout(8000)
+    p.locator("#dayList .ja").first.wait_for()
+    return p
+
+
+def cerrar_aviso(p):
+    if p.is_visible(".nban.on .nbx"):
+        p.click(".nban.on .nbx")
+    p.evaluate("()=>window.scrollTo(0,0)")
+    p.wait_for_timeout(300)
 
 
 def datos(domicilio=True, quien=True):
@@ -102,13 +123,53 @@ REVISA = r"""(sel)=>{
   if(document.documentElement.scrollWidth>W+1)mal.push('la página se ensancha ('+document.documentElement.scrollWidth+' > '+W+')');
   return {n:filas.length,mal:mal}}"""
 
+def sencilla(b, t, plan="nitro", anchos=ANCHOS):
+    d, u = datos(domicilio=plan == "nitro", quien=plan == "nitro")
+    p = abrir_app(b, d, u, plan, ancho=anchos[0], antes=RELOJ + tema_js(t), espera=3800)
+    p.set_default_timeout(8000)
+    cerrar_aviso(p)
+    p.click('#snAg [data-a="alterna"][aria-expanded="false"]')
+    for ancho in anchos:
+        p.set_viewport_size({"width": ancho, "height": 850})
+        p.wait_for_timeout(300)
+        etiqueta = "[Sencilla · %s · %s · %d px] " % (plan, t, ancho)
+        filas = p.locator("#snAg .sn-fi:visible, #snPx .sn-qu [data-a=abre]:visible")
+        ids = filas.evaluate_all("es=>es.map(e=>e.dataset.i).sort()")
+        r = p.evaluate(REVISA, "#snAg .sn-fi, #snPx .sn-qu, #snPx .sn-dos")
+        b.ok(etiqueta + "diez citas, próxima y confirmación visibles sin desbordes",
+             ids == sorted(k.split("/")[-1] for k in d if "/jobs/" in k) and r["n"] >= 10 and not r["mal"]
+             and p.is_visible('#snPx [data-i="NX"]') and p.is_visible('#snAg [data-a="conf"][data-i="PC"]')
+             and not p.is_visible("#dayList .ja"), [ids, r])
+        if plan == "nitro":
+            for i, clase, texto, persona in (("CF", "sn-si", "Confirmó que llega", "Luis"),
+                                             ("AD", "sn-nn", "Avisó que no puede llegar", "Sin asignar")):
+                tarjeta = p.locator('#snAg .sn-fi[data-i="%s"]' % i)
+                marca = tarjeta.locator("." + clase)
+                b.ok(etiqueta + "respuesta y responsable de " + i,
+                     marca.is_visible() and marca.inner_text() == texto and persona in tarjeta.inner_text()
+                     and marca.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), tarjeta.inner_text())
+    # La vista ampliada también debe permitir leer el motivo y corregir el teléfono.
+    p.click('#snAg [data-a="mas"]')
+    p.locator("#dayList .ja").first.wait_for()
+    r = p.evaluate(REVISA, "#dayList .ja, #hero .hrow, #pend .pbtns")
+    b.ok(etiqueta + "Semana, mes y más muestra la cuadrícula entera", r["n"] >= 10 and not r["mal"], r)
+    if plan == "nitro":
+        m = p.evaluate(MARCAS)
+        b.ok(etiqueta + "marcas completas en la vista ampliada", m == MARCAS_OK, m)
+    b.ok(etiqueta + "sin errores", not p.errs and not html_mal(p), p.errs[:2])
+    p.context.close()
+
+
 with Banco() as b:
+    for t in TEMAS:
+        sencilla(b, t)
+    sencilla(b, TEMAS[0], "arranque", (360,))
+
     for t in TEMAS:
         for ancho in ANCHOS:
             d, u = datos()
-            p = abrir_app(b, d, u, "nitro", ancho=ancho, antes=tema_js(t))
-            p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click();window.scrollTo(0,0)}")
-            p.wait_for_timeout(300)
+            p = clasica(b, d, u, "nitro", ancho, t)
+            cerrar_aviso(p)
             r = p.evaluate(REVISA, "#dayList .ja, #hero .hrow, #pend .pbtns")
             b.ok("[%s · %d px] Agenda: tarjetas del día, «Próxima» y por confirmar ordenadas, sin deslizar de lado (%d filas)" % (t, ancho, r["n"]),
                  r["n"] >= 10 and not r["mal"], r["mal"][:6])
@@ -127,7 +188,7 @@ with Banco() as b:
             p.evaluate("()=>closeSheet(true)")
             b.ok("[%s · %d px] Hoja de cada cita: botones enteros, sin montarse ni deslizar" % (t, ancho), not malos, malos[:6])
             p.evaluate("()=>{go('clientes')}"); p.wait_for_timeout(400)
-            p.evaluate("()=>{var c=document.querySelector('#cList .cl');if(c)c.click()}"); p.wait_for_timeout(500)
+            p.locator("#cList .cl").first.click(); p.wait_for_timeout(500)
             r = p.evaluate(REVISA, "#shC .qa")
             b.ok("[%s · %d px] Hoja del cliente: botones enteros, sin montarse ni deslizar" % (t, ancho), r["n"] >= 1 and not r["mal"], r["mal"][:6])
             b.ok("[%s · %d px] sin errores de JS ni HTML roto" % (t, ancho), not p.errs and not html_mal(p), (p.errs, html_mal(p)[:1]))
@@ -136,8 +197,8 @@ with Banco() as b:
     # Sin domicilio ni «Elegir con quién»: menos botones, la cuadrícula sigue pareja
     for t in TEMAS[:1]:
         d, u = datos(domicilio=False, quien=False)
-        p = abrir_app(b, d, u, "arranque", ancho=360, antes=tema_js(t))
-        p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}"); p.wait_for_timeout(300)
+        p = clasica(b, d, u, "arranque", 360, t)
+        cerrar_aviso(p)
         r = p.evaluate(REVISA, "#dayList .ja, #hero .hrow, #pend .pbtns")
         b.ok("[%s · 360 px · Arranque sin domicilio] tarjetas ordenadas, sin deslizar de lado" % t, r["n"] >= 9 and not r["mal"], r["mal"][:6])
         p.context.close()
@@ -146,8 +207,8 @@ with Banco() as b:
     for t in TEMAS:
         d, u = negocio(home=True)
         x = citas()["biz/U1/jobs/NX"]; x.pop("ubic", None); d["biz/U1/jobs/NX"] = x
-        p = abrir_app(b, d, u, "nitro", ancho=360, antes=tema_js(t))
-        p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click();window.scrollTo(0,0)}"); p.wait_for_timeout(300)
+        p = clasica(b, d, u, "nitro", 360, t)
+        cerrar_aviso(p)
         r = p.evaluate(REVISA, "#hero .hrow")
         lado = p.evaluate("()=>{var a=[].map.call(document.querySelectorAll('#hero .hrow a'),e=>e.getBoundingClientRect());return a.length===2&&Math.abs(a[0].top-a[1].top)<1&&Math.abs(a[0].width-a[1].width)<1}")
         b.ok("[%s · 360 px] «Próxima»: Voy en camino y Pedir ubicación lado a lado, del mismo ancho" % t, r["n"] == 1 and not r["mal"] and lado, r["mal"][:4])

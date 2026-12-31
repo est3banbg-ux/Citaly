@@ -547,6 +547,15 @@ html:root .sheet .pn .nhd{margin-left:-20px;margin-right:-20px;padding-left:20px
 :root #vh .svcrow input[data-k="x"]{padding-left:8px;padding-right:6px;-moz-appearance:textfield}
 :root #vh .svcrow .ib{width:40px;min-width:40px}
 :root .svcrow[style*="112px 38px"] input[data-k="x"]::-webkit-inner-spin-button,:root .svcrow[style*="112px 38px"] input[data-k="x"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* En pantallas muy angostas el tipo de vehículo conserva una fila completa. */
+@media (max-width:353px){
+  :root #vh .svcrow[style*="112px 38px"]{grid-template-columns:minmax(0,1fr) 44px!important}
+  :root #vh .svcrow input[data-k="n"]{grid-column:1/-1}
+  :root #shC .svcrow .x input[data-k="p"]{-moz-appearance:textfield}
+  :root #shC .svcrow .x input[data-k="p"]::-webkit-inner-spin-button,
+  :root #shC .svcrow .x input[data-k="p"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  :root #shC .svcrow .x input[data-k="p"],:root #shC #hpI{padding-left:8px;padding-right:8px}
+}
 /* Zonas a domicilio: «Con costo extra» se lee entero; el monto va en una casilla fija */
 :root .zm:has(input){grid-template-columns:minmax(0,1fr) 96px}
 /* Mi apariencia → Claro u oscuro: control de tres partes parejas, la elegida resaltada */

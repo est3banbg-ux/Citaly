@@ -1,5 +1,5 @@
-"""Entrada animada (app/entrada.js): solo con ?entrada=1. Sin eso no se baja ni cambia nada.
-Con eso: viste #auth y #signup, «crear cuenta» va en dos pasos y los botones de siempre siguen llamando a lo mismo."""
+"""Entrada animada de C2. Por defecto usa Cintas. Una opción entrada inválida vuelve al acceso clásico.
+Comprueba #auth, #signup, el registro en dos pasos y los botones del acceso."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comun.base import Banco, negocio
@@ -13,16 +13,26 @@ TAPADOS = """(sel)=>[].slice.call(document.querySelectorAll(sel+' button,'+sel+'
 CORRIDA = "()=>[document.scrollingElement.scrollLeft,document.documentElement.scrollWidth<=innerWidth+1]"
 
 with Banco() as b:
-    # 1. Sin el parámetro, o con enlaces raros, no pasa nada
-    for u in ["/app/", "/app/?entrada", "/app/?entrada=", "/app/?entrada=0", "/app/?entrada=11", "/app/?ENTRADA=1", "/app/?entrada=1&entrada=1", "/app/?volver=/app/?entrada=1", "/app/?x=1;entrada=1", "/app/#entrada=1", "/app/?xentrada=1", "/app/?acceso=1"]:
+    # Una clave exacta, si se especifica, debe aparecer una sola vez y valer 1.
+    for u in ("/app/?entrada", "/app/?entrada=", "/app/?entrada=0", "/app/?entrada=11",
+              "/app/?entrada=1&entrada=1", "/app/?entrada=1&entrada=0", "/app/?entrada=0&entrada=1",
+              "/app/?entrada=0&estilo=aros", "/app/?entrada=0&sencilla=0"):
         p = b.abrir(u, {}, None, espera=900)
-        b.ok("Apagada con " + u, not p.evaluate(ENT) and not p.evaluate(PIDIO) and p.evaluate("()=>!document.getElementById('entF')") and p.evaluate("()=>document.getElementById('auth').classList.contains('on')") and not p.errs, p.errs[:2])
+        b.ok("Acceso clásico con " + u, not p.evaluate(ENT) and not p.evaluate(PIDIO)
+             and p.locator("#entF").count() == 0 and p.is_visible("#auth.on #aGo")
+             and p.is_visible("#aE") and not p.errs, p.errs[:2])
         p.context.close()
 
-    # 2. Con el parámetro: entrada completa y pantalla de entrar
-    for u in ["/app/?entrada=%31", "/app/?acceso=1&entrada=1", "/app/?entrada=1"]:
+    # Los nombres parecidos, el fragmento y el contenido de otro parámetro no son opciones de entrada.
+    for u in ("/app/", "/app/?ENTRADA=1", "/app/?volver=/app/?entrada=1", "/app/?x=1;entrada=1",
+              "/app/#entrada=1", "/app/?xentrada=1", "/app/?acceso=1", "/app/?volver=/app/?entrada=0",
+              "/app/?xentrada=0", "/app/#entrada=0", "/app/?estilo=aros&estilo=aros",
+              "/app/?entrada=%31", "/app/?acceso=1&entrada=1", "/app/?entrada=1"):
         p = b.abrir(u, {}, None, ancho=390, alto=844, espera=3900)
-        b.ok("Prendida con " + u, p.evaluate(ENT) and p.evaluate(PIDIO) and p.evaluate(EST) == "entrar" and p.evaluate(LISTO), [p.evaluate(EST), p.errs[:2]])
+        b.ok("Cintas y acceso listo con " + u, p.evaluate(ENT) and p.evaluate(PIDIO)
+             and p.evaluate(EST) == "entrar" and p.evaluate(LISTO) and p.is_visible("#auth.on #aGo")
+             and p.locator("#entF").count() == 1 and p.locator("#entF linearGradient").count() == 5
+             and p.locator("#entF .aros").count() == 0 and not p.errs, [p.evaluate(EST), p.errs[:2]])
         if u != "/app/?entrada=1": p.context.close()
     b.ok("Sin errores de JavaScript", not p.errs, p.errs[:3])
     b.ok("Entrar: ningún botón ni campo tapado", p.evaluate(TAPADOS, "#auth") == [], p.evaluate(TAPADOS, "#auth"))

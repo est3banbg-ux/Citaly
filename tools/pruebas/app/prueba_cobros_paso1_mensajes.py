@@ -15,7 +15,8 @@
 import json, os, re, sys
 from urllib.parse import unquote
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, abrir_app, html_mal, esperar
+from ayuda import abrir_app, html_mal
+from prueba_cobros_paso1_aviso import ambas_agendas, marcar_lista, pago_detallado
 from cobros_ayuda import VIGIA_COBROS, negocio_cobros, cita, HOY, dia
 
 MAL = re.compile(r"undefined|NaN|null|\[object")
@@ -26,7 +27,7 @@ def wa_texto(h):
     return unquote(m.group(1)) if m else ""
 
 
-with Banco() as b:
+def revisar(b):
     # ---------- A. el mensaje, en todas sus formas ----------
     casos = [
         ("CR con SINPE guardado", dict(sinpe={"tel": "84561230", "name": "Andrés Mora"}), "SINPE Móvil al 84561230 (Andrés Mora)"),
@@ -44,9 +45,15 @@ with Banco() as b:
         p = abrir_app(b, d, u, "arranque", antes=VIGIA_COBROS)
         m1 = p.evaluate("()=>cobroMsg(debts().find(x=>x.cli==='Ana Pérez'))")
         m2 = p.evaluate("()=>cobroMsg(debts().find(x=>x.cli==='Luis Mora'))")
-        ok = "¡Hola Ana! 👋 Te escribo de Barbería El Legado." in m1 and "de hoy" in m1 and "Corte + Barba" in m1 and "Ya pagaste: ₡" in m1 and re.search(r"\*Falta: ₡8\D000\*", m1)
-        b.ok("[%s] una cita: saludo, negocio, servicios, ya pagaste y falta" % nombre, ok, m1)
-        b.ok("[%s] varias citas: saldo junto de 2 servicios" % nombre, re.search(r"saldo de \*₡9\D000\* de 2 servicios", m2) and "¡Hola Luis!" in m2, m2)
+        # Panamá cobra en USD, también si se infiere el país por el prefijo 507.
+        usd = extra.get("wa") == "50761234567"
+        total, pagado, falta, saldo = (("$12,000", "$4,000", "$8,000", "$9,000") if usd
+                                         else ("₡12 000", "₡4 000", "₡8 000", "₡9 000"))
+        uno, varios = (t.replace("\xa0", " ").replace("\u202f", " ") for t in (m1, m2))
+        ok = ("¡Hola Ana! 👋 Te escribo de Barbería El Legado." in uno and "de hoy" in uno and "Corte + Barba" in uno
+              and f"Total: {total}\nYa pagaste: {pagado}\n*Falta: {falta}*" in uno)
+        b.ok("[%s] una cita: saludo, negocio, servicios, total, ya pagaste y falta" % nombre, ok, m1)
+        b.ok("[%s] varias citas: saldo junto de 2 servicios" % nombre, f"saldo de *{saldo}* de 2 servicios" in varios and "¡Hola Luis!" in varios, m2)
         if sinpe:
             b.ok("[%s] cómo pagar: SINPE con el número" % nombre, sinpe in m1 and "comprobante" in m1 and sinpe in m2, m1)
         else:
@@ -60,16 +67,15 @@ with Banco() as b:
     d.update(cita("L1", "Ana Pérez Solano", "88881111", HOY, [("Corte", 8000), ("Barba", 4000)], st="Confirmada", time="10:00"))
     d.update(cita("L2", "Sin Teléfono", "", HOY, [("Corte", 8000)], st="Confirmada", time="11:00"))
     p = abrir_app(b, d, u, "arranque", antes=VIGIA_COBROS)
-    p.evaluate("()=>{SEL=ymd(new Date());go('agenda');renderAg()}")
-    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"L1\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}")
-    esperar(p, "()=>!!document.getElementById('pyW')", 4000)
+    marcar_lista(p, "L1", "Ana Pérez Solano")
+    p.locator("#sh.on #pyW").wait_for()
     info = p.evaluate("()=>{var a=document.getElementById('pyW');return a&&{tag:a.tagName,href:a.getAttribute('href'),tgt:a.target,txt:a.textContent,deb:!!document.getElementById('pyD'),sinpe:!!document.getElementById('snE')}}")
     b.ok("«¿Cómo te pagó?»: el botón de cobro es un enlace <a> a WhatsApp del cliente", info and info["tag"] == "A" and "phone=50688881111" in info["href"] and info["tgt"] == "_blank" and "Mandarle el cobro" in info["txt"], info)
     t = wa_texto(info and info["href"])
     b.ok("«¿Cómo te pagó?»: el enlace lleva el cobro completo (sin abonos: «Total a pagar ₡12 000»)", "Ana" in t and "Corte + Barba" in t and re.search(r"Total a pagar: ₡12\D000", t) and "transferencia o en efectivo" in t, t)
     b.ok("«¿Cómo te pagó?»: también «Quedó debiendo todo» y la pregunta del SINPE (opcional)", info and info["deb"] and info["sinpe"] and "opcional" in p.evaluate("()=>document.getElementById('snp').innerText"))
     conf0 = p.evaluate("()=>window.__CONF")
-    p.evaluate("()=>document.getElementById('pyW').click()")
+    p.click("#sh.on #pyW")
     p.wait_for_timeout(900)
     j = p.evaluate("()=>window.__DB['biz/U1/jobs/L1']")
     b.ok("Tocar el cobro: abre WhatsApp sin confirm() antes", p.evaluate("()=>window.__WA.length") == 1 and p.evaluate("()=>window.__CONF") == conf0)
@@ -78,12 +84,15 @@ with Banco() as b:
     b.ok("La cita sale en «Te deben» por ₡12 000", p.evaluate("()=>debts().some(x=>x.cli==='Ana Pérez Solano'&&x.due===12000)"))
 
     # ---------- SINPE: preguntar, validar, guardar en biz (nunca en pub) ----------
-    p.evaluate("()=>document.getElementById('snE').click()")
+    p.click("#sh.on #snE")
     p.wait_for_timeout(200)
-    p.evaluate("()=>{document.getElementById('snT').value='123';document.getElementById('snS').click()}")
+    p.fill("#sh.on #snT", "123")
+    p.click("#sh.on #snS")
     p.wait_for_timeout(300)
     b.ok("SINPE: con 3 dígitos avisa y no guarda", "8 dígitos" in p.evaluate("()=>document.getElementById('snR').textContent") and "sinpe" not in p.evaluate("()=>window.__DB['biz/U1']"))
-    p.evaluate("()=>{document.getElementById('snT').value='8765 4321';document.getElementById('snN').value='Andrés Mora';document.getElementById('snS').click()}")
+    p.fill("#sh.on #snT", "8765 4321")
+    p.fill("#sh.on #snN", "Andrés Mora")
+    p.click("#sh.on #snS")
     p.wait_for_timeout(700)
     bz = p.evaluate("()=>window.__DB['biz/U1']")
     b.ok("SINPE: se guarda en biz.sinpe = {tel, name}", bz.get("sinpe") == {"tel": "87654321", "name": "Andrés Mora"}, bz.get("sinpe"))
@@ -93,22 +102,25 @@ with Banco() as b:
     b.ok("SINPE: el enlace de cobro ya lleva el número y el nombre", "SINPE Móvil al 87654321 (Andrés Mora)" in wa_texto(h2), wa_texto(h2))
     b.ok("SINPE: la fila ahora dice el número y «Cambiar»", "8765 4321" in p.evaluate("()=>document.getElementById('snp').innerText") and p.evaluate("()=>document.getElementById('snE').textContent") == "Cambiar")
     # quitarlo del mensaje
-    p.evaluate("()=>document.getElementById('snE').click()"); p.wait_for_timeout(150)
-    p.evaluate("()=>document.getElementById('snX').click()"); p.wait_for_timeout(600)
+    p.click("#sh.on #snE"); p.wait_for_timeout(150)
+    p.click("#sh.on #snX"); p.wait_for_timeout(600)
     b.ok("SINPE: «Quitar del mensaje» deja {tel:''} y el cobro vuelve al texto neutro", p.evaluate("()=>window.__DB['biz/U1'].sinpe.tel") == "" and "SINPE" not in wa_texto(p.evaluate("()=>document.getElementById('pyW').getAttribute('href')")))
     # registrar el pago completo: la hoja se cierra sola y el aviso trae «Enviar recibo» (ajuste del 9 dic)
-    p.evaluate("()=>{document.getElementById('pyA').value='12000';document.getElementById('pyG').click()}"); p.wait_for_timeout(700)
+    p.fill("#sh.on #pyA", "12000")
+    p.click("#sh.on #pyG")
+    p.locator("#sh").wait_for(state="hidden")
     j = p.evaluate("()=>window.__DB['biz/U1/jobs/L1']")
-    av = p.evaluate("()=>{var t=document.getElementById('toast');return {on:t.classList.contains('on'),txt:t.textContent,rc:!!t.querySelector('a.ub'),py:!!document.getElementById('pyG')||!!document.getElementById('pyRW')}}")
-    b.ok("Pago completo: se guarda, la hoja de cobro se cierra sola y sale «¡Pagado completo! 💸 · 🧾 Enviar recibo»", [x["a"] for x in j.get("pays", [])] == [12000] and av["on"] and "Pagado completo" in av["txt"] and av["rc"] and not av["py"], (j.get("pays"), av))
-    p.wait_for_timeout(400)
+    av = p.evaluate("()=>{var t=document.getElementById('toast');return {on:t.classList.contains('on'),txt:t.textContent,rc:!!t.querySelector('a.ub'),abierta:document.getElementById('sh').classList.contains('on')}}")
+    b.ok("Pago completo: se guarda, la hoja de cobro se cierra sola y sale «¡Pagado completo! 💸 · 🧾 Enviar recibo»", [x["a"] for x in j.get("pays", [])] == [12000] and av["on"] and "Pagado completo" in av["txt"] and av["rc"] and not av["abierta"] and not p.is_visible("#pyG") and not p.is_visible("#pyRW"), (j.get("pays"), av))
+    # La pregunta de frecuencia de L1 aparece al cerrar. Resolverla antes de tocar L2.
+    p.click("#sh.on #afNo")
+    p.locator("#sh").wait_for(state="hidden")
 
     # ---------- sin teléfono: copiar ----------
-    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"L2\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}")
-    esperar(p, "()=>!!document.getElementById('pyCp')||!!document.getElementById('askFx')", 4000)
-    esperar(p, "()=>!!document.getElementById('pyCp')", 4000)
+    marcar_lista(p, "L2", "Sin Teléfono")
+    p.locator("#sh.on #pyCp").wait_for()
     b.ok("Sin teléfono: no hay enlace de WhatsApp, hay «Copiar el mensaje de cobro»", p.evaluate("()=>!document.getElementById('pyW')&&document.getElementById('pyCp').tagName==='BUTTON'"))
-    p.evaluate("()=>document.getElementById('pyCp').click()"); p.wait_for_timeout(700)
+    p.click("#sh.on #pyCp"); p.wait_for_timeout(700)
     cp = p.evaluate("()=>window.__COPIA.slice(-1)[0]||''")
     b.ok("Sin teléfono: copia el cobro y anota la deuda", "Te escribo de Barbería El Legado" in cp and p.evaluate("()=>JSON.stringify(window.__DB['biz/U1/jobs/L2'].pays)") == "[]", cp)
     # la cita no recibe claves nuevas (solo pays/st de siempre) ni wa*
@@ -139,6 +151,7 @@ with Banco() as b:
         d.update(cita("E1", "Ana", "88881111", HOY, [("Corte", 8000)], pays=[]))
         p = abrir_app(b, d, {"uid": "U2", "email": "ayuda@correo-falso.cr"}, "turbo", antes=VIGIA_COBROS)
         p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='E1'))"); p.wait_for_timeout(300)
+        pago_detallado(p, "E1", False)
         st = p.evaluate("()=>({rol:ROL,box:!!document.getElementById('snp'),btn:!!document.getElementById('snE'),txt:(document.getElementById('snp')||{}).innerText||'',wa:!!document.getElementById('pyW')})")
         if extra:
             b.ok("[equipo · %s] ve «SINPE en el mensaje» sin botón para cambiarlo, y sí puede mandar el cobro" % nombre, st["rol"] == "equipo" and st["box"] and not st["btn"] and "8456 1230" in st["txt"] and st["wa"], st)
@@ -146,3 +159,7 @@ with Banco() as b:
             b.ok("[equipo · %s] no le pregunta el SINPE, y sí puede mandar el cobro" % nombre, st["rol"] == "equipo" and not st["box"] and st["wa"], st)
         b.ok("[equipo · %s] sin errores" % nombre, not p.errs, p.errs[:2])
         p.context.close()
+
+
+if __name__ == "__main__":
+    ambas_agendas(revisar)

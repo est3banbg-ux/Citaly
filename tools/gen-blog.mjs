@@ -13,7 +13,9 @@ import path from "node:path";
 import vm from "node:vm";
 import crypto from "node:crypto";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://citalyapp.com";
 const NOTAS = path.resolve(process.env.BLOG_NOTAS || path.join(ROOT, "tools", "blog", "notas"));
 const SAL = path.resolve(process.env.BLOG_SALIDA || ROOT);

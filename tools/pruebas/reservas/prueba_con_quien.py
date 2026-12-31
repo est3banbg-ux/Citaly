@@ -146,8 +146,14 @@ with Banco() as b:
     elegir_dia_hora(p, D1, "10:00"); siguiente(p); llenar_datos(p); siguiente(p); confirmar(p)
     b.ok("Un nombre con HTML se ve como texto en el selector, el resumen y la pantalla de listo", p.evaluate("()=>!window.__XSS&&!document.getElementById('zz')&&!document.querySelector('img[src=x]')") and "<img" in txt(p, "#okWho"), txt(p, "#okWho"))
 
-    # 12) Mi cita: dice quién atiende y, al cambiar la hora, sigue con la misma persona
+    # 12a) El servicio genérico del banco («Lavado básico») no figura en la barbería ni lo atiende Luis.
     datos = con_cita(D2, "09:00", 30, carril="_1", mine_extra={"at": ms_cr(BASE)}, type="barberia", services=SVC, quien=True, quienAt=ANTES, pros=PROS, lanes=3)
+    p = abrir_cita(b, datos); p.wait_for_timeout(500)
+    p.click("#mcMove"); p.wait_for_timeout(700)
+    b.ok("No ofrece el servicio ausente a una persona con catálogo restringido", p.locator("#mdays button").count() > 0 and not p.locator("#mdays button:enabled").count() and not p.errs)
+    # Para probar que conserva a la misma persona, usar una cita de su catálogo.
+    # 12) Mi cita: dice quién atiende y, al cambiar la hora, sigue con la misma persona
+    datos = con_cita(D2, "09:00", 30, carril="_1", mine_extra={"at": ms_cr(BASE), "items": ["Corte"]}, job_extra={"items": ["Corte"]}, type="barberia", services=SVC, quien=True, quienAt=ANTES, pros=PROS, lanes=3)
     ocupar(datos, D3, "1000", 1)                  # Luis ocupado el viernes a las 10:00; Carlos, libre
     p = abrir_cita(b, datos); p.wait_for_timeout(500)
     b.ok("Mi cita: dice «Te atiende Luis»", p.locator("#mcWho").count() == 1 and "Luis" in txt(p, "#mcWho"), txt(p, "#mcb")[:200])

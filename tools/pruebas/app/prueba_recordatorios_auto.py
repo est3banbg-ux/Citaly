@@ -15,7 +15,7 @@ Los manda el Worker; la app solo guarda biz.waAuto {on,conf,rem}, muestra el uso
 - La hoja dice para qué citas sale (decisión del 30 nov): «Sale para las citas que tus clientes reservan en tu página.»"""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, negocio, abrir_app, dia, html_mal, esperar, texto_hoja, PLANES, ts
+from ayuda import Banco, negocio, abrir_app, dia, html_mal, esperar, texto_hoja, PLANES, ts, VIGIA
 
 HOY = dia(0, saltar_domingo=False)
 OTRO = dia(1, saltar_domingo=False)
@@ -59,6 +59,52 @@ def waauto(b, p):
 
 
 USO = {"ok": True, "live": True, "plan": "nitro", "max": 150, "n": 37, "on": False}
+
+
+def revisar_cobro(b, p, sencilla):
+    """Una respuesta del cliente llega al servidor antes de actualizarse la pantalla."""
+    ruta = "biz/U1/jobs/711"
+    vista = "[sencilla] " if sencilla else "[clásica] "
+    if sencilla:
+        p.click('#snPx .sn-qu [data-a="abre"][data-i="711"]')
+        p.locator('#snH [data-a="terminar"][data-i="711"]').wait_for()
+    else:
+        p.locator('#dayList [data-st="711"]').wait_for()
+    inicial = len(b.escrituras(p, ruta))
+    original = p.evaluate("()=>{var d=window.__DB['biz/U1/jobs/711'];d.waA='no';d.waAt=1700000300000;return d}")
+    b.ok(vista + "la respuesta que ve la app todavía es la anterior",
+         p.evaluate("()=>JOBS.find(x=>x._id==='711').waA") == "si" and original["waA"] == "no")
+    if sencilla:
+        p.click('#snH [data-a="terminar"][data-i="711"]')
+        pagar = '#snH [data-a="pagar"][data-i="711"][data-v="Efectivo"]'
+    else:
+        p.select_option('#dayList [data-st="711"]', label="Lista")
+        pagar = "#pyG"
+    p.locator(pagar).wait_for()
+    intermedia = p.evaluate("()=>window.__DB['biz/U1/jobs/711']")
+    b.ok(vista + "el estado se guarda antes del cobro, con la respuesta nueva",
+         intermedia["st"] == "Lista" and not intermedia.get("pays") and intermedia["waA"] == "no", intermedia)
+    if not sencilla:
+        p.fill("#pyA", "8000")
+    p.click(pagar)
+    p.wait_for_timeout(1100)
+    j711 = p.evaluate("()=>window.__DB['biz/U1/jobs/711']")
+    pagos = j711.get("pays") or []
+    b.ok(vista + "cambiar el estado desde la tarjeta y cobrar: se guardan (Lista, pago de ₡8.000)",
+         j711.get("st") == "Lista" and [x.get("a") for x in pagos] == [8000]
+         and (not sencilla or pagos[0]["m"] == "Efectivo"), [j711.get("st"), pagos])
+    b.ok(vista + "no se pisan las marcas que el Worker anotó entretanto",
+         j711.get("waA") == "no" and j711.get("waAt") == 1700000300000 and j711.get("waC") == 1700000000000
+         and j711.get("waRd") == HOY and marcas(j711) == marcas(original), j711)
+    cambios = b.escrituras(p, ruta)[inicial:]
+    b.ok(vista + "una escritura de estado y una de pago, sin claves wa*",
+         len(cambios) == 2 and cambios[0][2].get("st") == "Lista" and cambios[1][2].get("pays") == pagos
+         and all(not marcas(x[2]) for x in cambios), cambios)
+
+
+def marcas(j):
+    return {k: v for k, v in (j or {}).items() if k.startswith("wa")}
+
 
 with Banco() as b:
     # ---------- 1) Plan pausado (o vencido): candado, sin interruptor, sin llamadas ----------
@@ -251,7 +297,21 @@ with Banco() as b:
     d["biz/U1/jobs/716"] = cita("716", waP=1700000300000, waPd=HOY + " 09:00")                                  # salió para otra hora (la movieron): no cuenta
     d["biz/U1/jobs/717"] = cita("717", waC=1700000000000, waPt=HOY + " 15:00", waE="tel", waPn=1)               # el de hoy no salió (número)
     d["biz/U1/jobs/718"] = cita("718", waR=1700000100000, waRd=HOY, waP=1700000300000, waPd=HOY + " 16:00")   # día antes + hoy, sin confirmación
-    p = abrir_app(b, d, u, "nitro", antes=ESPIA)
+    # Una sola cita pendiente para que sea la próxima a cualquier hora del día.
+    simple = {k: v for k, v in d.items() if "/jobs/" not in k or k.endswith("/711")}
+    p = abrir_app(b, simple, u, "nitro", antes=ESPIA, espera=3900)
+    p.set_default_timeout(8000)
+    b.ok("[sencilla] tarjeta de próxima cita y lista clásica oculta",
+         p.is_visible("#snPx .sn-qu") and not p.is_visible('#dayList [data-st="711"]'))
+    revisar_cobro(b, p, True)
+    b.ok("[sencilla] sin llamadas a WhatsApp ni errores de página", not p.evaluate(WA) and not p.errs and not html_mal(p), p.errs[:2])
+    p.context.close()
+
+    d["subs/U1"] = PLANES["nitro"]
+    p = b.abrir("/app/?entrada=0&sencilla=0", d, u, antes=VIGIA + ESPIA, espera=2200)
+    p.set_default_timeout(8000)
+    b.ok("[clásica] la lista y las marcas se ven en pantalla",
+         p.is_visible('#dayList [data-st="711"]') and p.is_visible('#dayList .job[data-id="711"] .wamk'))
     M = """(id)=>waMarks(JOBS.find(x=>x._id===id)).map(m=>m[1])"""
     K = """(id)=>[].map.call(document.querySelectorAll('.job[data-id="'+id+'"] .wamk'),x=>x.textContent)"""
     b.ok("[cita] waC → «✓ Confirmación automática enviada»", p.evaluate(M, "701") == ["✓ Confirmación automática enviada"], p.evaluate(M, "701"))
@@ -282,26 +342,19 @@ with Banco() as b:
     b.ok("[cita · detalle] muestra las marcas", p.evaluate("()=>document.getElementById('jWa').innerText") == "✓ Confirmación automática enviada\nNo salió el WhatsApp automático: el número del cliente no es válido o no tiene WhatsApp",
          p.evaluate("()=>(document.getElementById('jWa')||{}).innerText"))
     b.ok("[cita · detalle] siguen los botones manuales", p.evaluate("()=>!!document.querySelector('#shC [data-wa=\"rec\"]')"))
-    p.evaluate("()=>{document.getElementById('jN').value='Nota nueva';document.getElementById('jSave').click()}"); p.wait_for_timeout(800)
+    p.fill("#jN", "Nota nueva")
+    p.click("#jSave"); p.wait_for_timeout(800)
     j = p.evaluate("()=>window.__DB['biz/U1/jobs/705']")
     b.ok("[cita] guardar la cita no borra waC ni waE", j.get("note") == "Nota nueva" and j.get("waC") == 1700000000000 and j.get("waE") == "tel", j)
     p.evaluate("()=>openJob(JOBS.find(x=>x._id==='708'))"); p.wait_for_timeout(400)
     b.ok("[cita · detalle] cita sin campos: sin marcas", p.evaluate("()=>!document.getElementById('jWa')"))
     p.evaluate("()=>closeSheet(true)")
-    # El Worker anota en el servidor que el cliente tocó «No puedo ir» y la app todavía no lo ve (aún no llegó el aviso de Firestore)
-    p.evaluate("()=>{var d=window.__DB['biz/U1/jobs/711'];d.waA='no';d.waAt=1700000300000}")
-    # 1) cambiar el estado desde la tarjeta de la agenda (copia la cita entera) y 2) cobrar en la hoja que se abre al marcar «Lista»
-    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"711\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(900)
-    cobro = p.evaluate("()=>{var b=document.getElementById('pyG');if(!b)return false;document.getElementById('pyA').value='8000';b.click();return true}"); p.wait_for_timeout(700)
-    j711 = p.evaluate("()=>window.__DB['biz/U1/jobs/711']")
-    b.ok("[cita] cambiar el estado desde la tarjeta y cobrar: se guardan (Lista, pago de ₡8.000)", cobro and j711.get("st") == "Lista" and [x.get("a") for x in j711.get("pays") or []] == [8000], [cobro, j711.get("st"), j711.get("pays")])
-    b.ok("[cita] y NO pisan lo que el Worker anotó entretanto (sigue «no puede llegar», con sus otras marcas)",
-         j711.get("waA") == "no" and j711.get("waAt") == 1700000300000 and j711.get("waC") == 1700000000000 and j711.get("waRd") == HOY, j711)
+    revisar_cobro(b, p, False)
     # 3) mover la cita a otro día desde su hoja
     p.evaluate("()=>{closeSheet(true);openJob(JOBS.find(x=>x._id==='702'))}"); p.wait_for_timeout(500)
     p.evaluate("d=>{var e=document.getElementById('jD');e.value=d;e.dispatchEvent(new Event('change'))}", OTRO); p.wait_for_timeout(300)
     p.evaluate("()=>{var h=document.getElementById('jH'),o=[].filter.call(h.options,x=>!x.disabled&&x.value);h.value=o[0].value;h.dispatchEvent(new Event('change'))}")
-    p.evaluate("()=>document.getElementById('jSave').click()"); p.wait_for_timeout(900)
+    p.click("#jSave"); p.wait_for_timeout(900)
     j702 = p.evaluate("()=>window.__DB['biz/U1/jobs/702']")
     b.ok("[cita] mover la cita a otro día: se guarda y conserva sus marcas (el recordatorio era del día de antes)", j702.get("date") == OTRO and j702.get("waC") == 1700000000000 and j702.get("waRd") == HOY, j702)
     p.evaluate("()=>closeSheet(true)")
@@ -313,13 +366,17 @@ with Banco() as b:
     antes712 = es_wa(p.evaluate("()=>window.__DB['biz/U1/jobs/712']"))
     n0 = len(b.escrituras(p, "biz/U1/jobs"))
     p.evaluate("d=>{closeSheet(true);SEL=d;go('agenda');renderAg()}", HOY); p.wait_for_timeout(300)  # (mover la 702 dejó la agenda en el otro día)
-    p.evaluate("()=>document.querySelector('#dayList [data-dl=\"712\"]').click()"); p.wait_for_timeout(700)
+    p.click('#dayList [data-dl="712"]'); p.wait_for_timeout(700)
     borrada = p.evaluate("()=>!window.__DB['biz/U1/jobs/712']")
-    deshizo = p.evaluate("()=>{var t=document.getElementById('toast'),bt=t&&t.querySelector('button.ub');if(bt){bt.click();return true}return false}"); p.wait_for_timeout(900)
+    deshizo = p.is_visible("#toast button.ub")
+    p.click("#toast button.ub"); p.wait_for_timeout(900)
     despues712 = es_wa(p.evaluate("()=>window.__DB['biz/U1/jobs/712']"))
     b.ok("[cita] borrar y «Deshacer»: la cita vuelve con las mismas marcas de WhatsApp (waR, waRd, waA, waAt, waAd)",
          borrada and deshizo and antes712 and despues712 == antes712 and set(antes712) >= {"waR", "waRd", "waA", "waAt", "waAd"}, [borrada, deshizo, antes712, despues712])
-    p.evaluate("()=>{var s=document.querySelector('#dayList [data-st=\"712\"]');s.value='Confirmada';s.dispatchEvent(new Event('change'))}"); p.wait_for_timeout(800)
+    p.select_option('#dayList [data-st="712"]', label="No vino"); p.wait_for_timeout(800)
+    b.ok("[cita] después de deshacer, No vino se guarda con sus marcas",
+         p.evaluate("()=>window.__DB['biz/U1/jobs/712'].st") == "No vino" and marcas(p.evaluate("()=>window.__DB['biz/U1/jobs/712']")) == antes712)
+    p.select_option('#dayList [data-st="712"]', label="Confirmada"); p.wait_for_timeout(800)
     nuevas = b.escrituras(p, "biz/U1/jobs")[n0:]
     conwa = [x for x in nuevas if x[2] and any(_re.match(r"^wa[A-Z]", k) for k in x[2])]
     b.ok("[cita] solo «Deshacer» escribe marcas; cambiar el estado después sigue sin escribirlas",

@@ -11,15 +11,34 @@
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ia_ayuda import valida_worker, Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, R, T, U, HOY, MAN, cita, html_mal, esperar, fecha
+from ia_ayuda import WORKER, CUERPOS
+from ayuda import PLANES, VIGIA
 
 REVISA = open(os.path.join(os.path.dirname(__file__), "repaso_estilo.js"), encoding="utf-8").read()
 MAN_PC = cita("m1", "Laura Mora", "88112207", MAN, "08:00", "Encerado", "Por confirmar", dur=60, web=True, src="web")
 
+SIMPLE = '#snCab [data-a="ia"]'
+AGREGAR = 'nav.tabs .mb-cb:visible, #fab:visible'
+
+def clasica(b, d, u, antes="", ancho=400, alto=850):
+    p = b.abrir("/app/?sencilla=0", dict(d, **{"subs/U1": PLANES["prueba"]}), u, espera=2200,
+                ancho=ancho, alto=alto, antes=VIGIA + WORKER + antes)
+    p.expose_function("__iaGuarda", lambda raw: CUERPOS.append(raw))
+    if p.is_visible(".nban.on .nbx"):
+        p.click(".nban.on .nbx")  # el acceso inferior se oculta mientras se ve el aviso
+    return p
+
+def mas(p):
+    boton = '#snAg [data-a="mas"]'
+    if p.get_attribute(boton, "aria-expanded") == "false":
+        p.click(boton)
+    p.wait_for_selector("#v-agenda > .agA", state="visible")
+
 def card(p):
-    return p.evaluate("()=>document.getElementById('iaCard').innerText")
+    return p.inner_text("#iaCard") if p.is_visible("#iaCard") else ""
 
 def pill(p):
-    return p.evaluate("()=>{var e=document.getElementById('iaPill');return !e.hidden&&getComputedStyle(e).display!=='none'}")
+    return p.is_visible("#iaPill")
 
 def hoja(p):
     return p.evaluate("()=>document.getElementById('shC').innerText")
@@ -85,28 +104,49 @@ with Banco() as b:
     # ---------- 11) modos ----------
     d, u = demo()
     d["biz/U1/jobs/m1"] = MAN_PC
-    p = abrir(b, d, u, "prueba", ancho=400)
-    b.ok("[11] de fábrica «Siempre a mano»: acceso y tarjeta en la Agenda", pill(p) and "Tu asistente" in card(p))
-    p.evaluate("()=>openSet('ia')"); p.wait_for_timeout(500)
-    p.evaluate("()=>document.querySelector('#iaMo [data-mo=\"busca\"]').click()"); p.wait_for_timeout(300)
-    w = [x for x in b.escrituras(p, "biz/U1") if x[1] == "biz/U1" and "iaUi" in (x[2] or {})]
-    opts = p.evaluate("()=>window.__WOPTS")
-    b.ok("[11] elegir «Solo cuando lo busque» guarda biz.iaUi (con merge) y localStorage", w and w[-1][2]["iaUi"]["modo"] == "busca" and p.evaluate("()=>JSON.parse(localStorage.getItem('citaly_ia')).modo") == "busca", w)
-    p.evaluate("()=>{closeSheet(true);go('agenda')}"); p.wait_for_timeout(300)
-    b.ok("[11] «Solo cuando lo busque»: ni acceso, ni tarjeta, ni ✨ arriba", not pill(p) and card(p) == "" and p.evaluate("()=>document.getElementById('aiTop').hidden"))
-    b.ok("[11] …y la Agenda no se alarga (sin espacio extra abajo)", p.evaluate("()=>!document.getElementById('main').classList.contains('iaOn')"))
-    p.evaluate("()=>openSet('ia')"); p.wait_for_timeout(300)
-    b.ok("[11] …pero sigue en Ajustes", "¿Cómo lo querés?" in hoja(p))
-    p.evaluate("()=>document.querySelector('#iaMo [data-mo=\"mano\"]').click()"); p.wait_for_timeout(200)
-    p.evaluate("()=>{var c=document.querySelector('#iaTgs [data-pr=\"avisos\"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))}"); p.wait_for_timeout(200)
-    p.evaluate("()=>{closeSheet(true);go('agenda')}"); p.wait_for_timeout(300)
-    b.ok("[11] «Avisos» apagado: el acceso vuelve, la tarjeta no", pill(p) and card(p) == "")
-    p.evaluate("()=>{setTimeout(function(){},0);B.iaUi=Object.assign({},B.iaUi,{avisos:true});render()}"); p.wait_for_timeout(200)
-    b.ok("[11] con avisos, la tarjeta vuelve", "Tu asistente" in card(p))
-    p.evaluate("()=>document.querySelector('#iaCard [data-iac=\"no\"]').click()"); p.wait_for_timeout(200)
-    b.ok("[11] «Ahora no» la esconde por hoy", card(p) == "" and p.evaluate("()=>localStorage.getItem('citaly_ia_no')") == HOY)
-    b.ok("[11] sin errores", not p.errs and not html_mal(p), p.errs)
-    p.context.close()
+    for vista, acceso in (("sencilla", SIMPLE), ("clásica", "#iaPill")):
+        p = abrir(b, d, u) if acceso == SIMPLE else clasica(b, d, u)
+        p.set_default_timeout(6000)
+        if p.is_visible(".nban.on .nbx"):
+            p.click(".nban.on .nbx")
+        prefijo = "[11 · %s] " % vista
+        if acceso == SIMPLE:
+            b.ok(prefijo + "de fábrica, la tarjeta espera a «Semana, mes y más»", not p.is_visible("#iaCard") and not pill(p))
+            mas(p)
+        b.ok(prefijo + "«Siempre a mano»: acceso y tarjeta en la Agenda", p.is_visible(acceso) and "Tu asistente" in card(p))
+        p.evaluate("()=>openSet('ia')")
+        p.click('#iaMo [data-mo="busca"]')
+        w = p.evaluate("""()=>__WRITES.map((x,i)=>[x,__WOPTS[i]]).filter(([x])=>x[1]==='biz/U1' && x[2]?.iaUi)""")
+        b.ok(prefijo + "«Solo cuando lo busque» guarda biz.iaUi (con merge) y localStorage",
+             w and w[-1][0][2]["iaUi"]["modo"] == "busca" and w[-1][1].get("merge") is True
+             and p.evaluate("()=>JSON.parse(localStorage.getItem('citaly_ia')).modo") == "busca", w)
+        p.evaluate("()=>{closeSheet(true);go('agenda')}")
+        if acceso == SIMPLE:
+            mas(p)
+        b.ok(prefijo + "«Solo cuando lo busque»: ni acceso, ni tarjeta, ni ✨ arriba",
+             not any(p.is_visible(s) for s in (SIMPLE, "#aiTop", "#iaPill", "#iaCard"))
+             and p.evaluate("()=>!document.getElementById('iaCard').textContent&&document.getElementById('aiTop').hidden"))
+        b.ok(prefijo + "…y la Agenda no se alarga (sin espacio extra abajo)", p.evaluate("()=>!document.getElementById('main').classList.contains('iaOn')"))
+        p.evaluate("()=>openSet('ia')")
+        p.wait_for_selector('#iaMo [data-mo="mano"]')
+        b.ok(prefijo + "…pero sigue en Ajustes", "¿Cómo lo querés?" in hoja(p))
+        p.click('#iaMo [data-mo="mano"]')
+        p.click('#iaTgs [data-pr="avisos"] + span')
+        p.evaluate("()=>{closeSheet(true);go('agenda')}")
+        if acceso == SIMPLE:
+            mas(p)
+        b.ok(prefijo + "«Avisos» apagado: el acceso vuelve, la tarjeta no",
+             p.is_visible(acceso) and card(p) == "" and not p.text_content("#iaCard"))
+        p.evaluate("()=>openSet('ia')")
+        p.click('#iaTgs [data-pr="avisos"] + span')
+        p.evaluate("()=>{closeSheet(true);go('agenda')}")
+        if acceso == SIMPLE:
+            mas(p)
+        b.ok(prefijo + "con avisos, la tarjeta vuelve", "Tu asistente" in card(p))
+        p.click('#iaCard [data-iac="no"]', timeout=5000)
+        b.ok(prefijo + "«Ahora no» la esconde por hoy", card(p) == "" and p.evaluate("()=>localStorage.getItem('citaly_ia_no')") == HOY)
+        b.ok(prefijo + "sin errores", not p.errs and not html_mal(p), p.errs)
+        p.context.close()
     p = abrir(b, d, u, "prueba", ancho=1280, antes="localStorage.setItem('citaly_ia',JSON.stringify({modo:'busca'}));")
     b.ok("[11] compu con «Solo cuando lo busque»: sin botón «Asistente IA» en la barra lateral", p.evaluate("()=>document.querySelector('nav.tabs .sbtn.ai').hidden"))
     p.context.close()
@@ -118,12 +158,12 @@ with Banco() as b:
     # «Primeros pasos» a la vista: sin tarjeta
     dp, up = demo(onb={}, self=True)
     dp["biz/U1/jobs/m1"] = MAN_PC
-    p = abrir(b, dp, up, "prueba")
-    b.ok("[11] con «Primeros pasos» a la vista no sale la tarjeta", p.evaluate("()=>!!document.getElementById('onb').innerHTML") and card(p) == "")
+    p = clasica(b, dp, up)
+    b.ok("[11] con «Primeros pasos» a la vista no sale la tarjeta", p.is_visible("#onb") and p.evaluate("()=>!!document.getElementById('onb').innerHTML") and card(p) == "")
     p.context.close()
     # espacios libres mañana + clientes que no vienen hace más de 2 meses
     dn, un = demo()
-    p = abrir(b, dn, un, "prueba")
+    p = clasica(b, dn, un)
     t = card(p)
     b.ok("[11] tarjeta: espacios libres mañana + 3 clientes que no vienen hace más de 2 meses, con «Ver a quién escribirle»",
          "Mañana tenés varias horas libres, desde las 7:00 am." in t and "Hay 3 clientes que no vienen hace más de 2 meses." in t and "Ver a quién escribirle" in t, t)
@@ -131,15 +171,15 @@ with Banco() as b:
     # sin nada útil que decir: sin tarjeta
     for k in ("p2", "p3", "p4"):
         del dn["biz/U1/jobs/" + k]
-    p = abrir(b, dn, un, "prueba")
+    p = clasica(b, dn, un)
     b.ok("[11] sin nada útil que decir (mañana libre pero nadie para reactivar): sin tarjeta", card(p) == "" and pill(p), card(p))
     p.context.close()
 
     # C.iaUrl vacío: todo como antes
-    p = abrir(b, d, u, "prueba")
+    p = clasica(b, d, u)
     p.evaluate("()=>{C.iaUrl='';render()}"); p.wait_for_timeout(200)
     b.ok("[11] C.iaUrl vacío: ni acceso ni tarjeta; el ✨ de arriba sigue", not pill(p) and card(p) == "" and not p.evaluate("()=>document.getElementById('aiTop').hidden"))
-    p.evaluate("()=>document.getElementById('aiTop').click()"); p.wait_for_timeout(300)
+    p.click("#aiTop"); p.wait_for_timeout(300)
     b.ok("[11] …y abre lo de antes («Se activa muy pronto») sin bajar ia.js", "Se activa muy pronto" in hoja(p) and not p.evaluate("()=>!!window.IA"), hoja(p))
     p.evaluate("()=>{closeSheet(true);openSet('ia')}"); p.wait_for_timeout(300)
     b.ok("[11] …igual desde Ajustes", "Se activa muy pronto" in hoja(p))
@@ -147,7 +187,7 @@ with Banco() as b:
 
     # Worker viejo
     for nombre, resp in (("«vacio»", {"__st": 400, "error": "vacio"}), ("«ok» sin content", {"ok": True, "text": "Hola", "max": 30, "left": 29})):
-        p = abrir(b, d, u, "prueba")
+        p = clasica(b, d, u)
         cola(p, resp)
         chat(p)
         manda(p, "Hola")
@@ -156,7 +196,7 @@ with Banco() as b:
         b.ok("[11] Worker viejo (%s): cae al asistente de antes (menú de 5 opciones)" % nombre, "Armar mi página completa" in t and "Pedir otra cosa" in t and not p.evaluate("()=>!!document.getElementById('iaL')"), t[:200])
         p.evaluate("()=>{closeSheet(true);go('agenda')}"); p.wait_for_timeout(300)
         b.ok("[11] …y la Agenda vuelve a como estaba (sin acceso ni tarjeta)", not pill(p) and card(p) == "")
-        p.evaluate("()=>document.getElementById('aiTop').click()"); p.wait_for_timeout(300)
+        p.click("#aiTop"); p.wait_for_timeout(300)
         b.ok("[11] …y el ✨ abre directo el de antes", "Pedir otra cosa" in hoja(p) and len(pedidos(p)) == 1)
         b.ok("[11] sin errores", not p.errs, p.errs)
         p.context.close()
@@ -181,9 +221,9 @@ with Banco() as b:
 
     # ia.js no carga
     # (sin service worker: si no, él baja el archivo y el bloqueo del banco no lo ve)
-    p = abrir(b, d, u, "prueba", antes="try{navigator.serviceWorker.register=function(){return Promise.reject(new Error('sin sw'))}}catch(e){};")
+    p = clasica(b, d, u, antes="try{navigator.serviceWorker.register=function(){return Promise.reject(new Error('sin sw'))}}catch(e){};")
     p.route("**/app/ia.js*", lambda r: r.abort())
-    p.evaluate("()=>document.getElementById('iaPill').click()"); p.wait_for_timeout(600)
+    p.click("#iaPill"); p.wait_for_timeout(600)
     b.ok("[11] si ia.js no carga: abre el asistente de antes", "Pedir otra cosa" in hoja(p) and not p.evaluate("()=>!!document.getElementById('iaL')"), hoja(p)[:100])
     p.evaluate("()=>{closeSheet(true)}"); p.wait_for_timeout(300)
     b.ok("[11] …y la Agenda queda como antes (sin acceso ni tarjeta)", not pill(p) and card(p) == "")
@@ -205,12 +245,48 @@ with Banco() as b:
     d["biz/U1/jobs/m1"] = MAN_PC
     for tema, js in (("claro", "localStorage.setItem('citaly_mode','light');"), ("oscuro", "localStorage.setItem('citaly_mode','dark');"),
                      ("color", "localStorage.setItem('citaly_ap',JSON.stringify({acc:'#d4a017'}));")):
+        # En sencilla el acceso se desplaza con el encabezado. El panel de la próxima cita
+        # queda fijo. Medir las filas de esta vista, antes de desplegar la agenda completa.
         p = abrir(b, d, u, "prueba", ancho=360, alto=740, antes=js)
-        p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}"); p.wait_for_timeout(300)
-        g = p.evaluate("""()=>{var a=document.getElementById('iaPill').getBoundingClientRect(),f=document.getElementById('fab').getBoundingClientRect(),n=document.querySelector('nav.tabs').getBoundingClientRect(),e=document.getElementById('iaPill');
+        if p.is_visible(".nban.on .nbx"):
+            p.click(".nban.on .nbx")
+        p.wait_for_timeout(300)
+        agregar = p.locator(AGREGAR).element_handle(timeout=5000)
+        g = p.evaluate("""([s,agregar])=>{
+          const rect=q=>document.querySelector(q).getBoundingClientRect(),e=document.querySelector(s);
+          const separa=(a,b)=>!b.width||!b.height||a.left>=b.right||a.right<=b.left||a.bottom<=b.top||a.top>=b.bottom;
+          const libre=r=>separa(r,agregar.getBoundingClientRect())&&['nav.tabs','#snPx'].every(q=>separa(r,rect(q)));
+          window.scrollTo(0,0);
+          const a=rect(s),dentro=a.left>=0&&a.top>=0&&a.right<=innerWidth&&a.bottom<=innerHeight;
+          const tocable=e.contains(document.elementFromPoint(a.x+a.width/2,a.y+a.height/2))&&libre(a);
+          window.scrollTo(0,document.documentElement.scrollHeight);
+          const l=[...document.querySelectorAll('#snAg .sn-fi')].pop().getBoundingClientRect();
+          return {dentro,tocable,alto:a.height,ancho:a.width,corta:e.scrollWidth>e.clientWidth+1,
+                  ultima:l.height>0&&l.top>=0&&l.bottom<=innerHeight&&libre(l)&&separa(l,rect(s))};
+        }""", [SIMPLE, agregar])
+        b.ok("[12 · %s · 360 · sencilla] acceso visible de 44 px, sin superposición" % tema,
+             g["dentro"] and g["tocable"] and g["ancho"] >= 44 and g["alto"] >= 44 and not g["corta"], g)
+        b.ok("[12 · %s · 360 · sencilla] la última cita queda visible y libre al bajar" % tema, g["ultima"], g)
+        mas(p)
+        b.ok("[12 · %s · 360 · sencilla] tarjeta desplegada, sin errores de JS ni HTML roto" % tema,
+             "Tu asistente" in card(p) and not p.errs and not html_mal(p), (p.errs, html_mal(p)[:2]))
+        p.context.close()
+        p = clasica(b, d, u, ancho=360, alto=740, antes=js)
+        p.wait_for_timeout(300)
+        agregar = p.locator(AGREGAR).element_handle(timeout=5000)
+        g = p.evaluate("""agregar=>{var a=document.getElementById('iaPill').getBoundingClientRect(),f=agregar.getBoundingClientRect(),n=document.querySelector('nav.tabs').getBoundingClientRect(),e=document.getElementById('iaPill');
           function x(r,s){return Math.max(0,Math.min(r.right,s.right)-Math.max(r.left,s.left))*Math.max(0,Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top))}
-          window.scrollTo(0,document.documentElement.scrollHeight);var L=[...document.querySelectorAll('#dayList .jc')].pop().getBoundingClientRect(),S=document.querySelector('#dsum')?document.querySelector('#dsum').getBoundingClientRect():null;
-          return {dentro:a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight,fab:x(a,f),nav:x(a,n),corta:e.scrollWidth>e.clientWidth+1,ultima:L.bottom<=a.top-4,alto:a.height}}""")
+          window.scrollTo(0,document.documentElement.scrollHeight);var L=[...document.querySelectorAll('#dayList .jc')].pop().getBoundingClientRect();
+          const fila=[...document.querySelectorAll('#dayList .jc')].pop();
+          fila.scrollIntoView({block:'center',behavior:'instant'});
+          const c=fila.getBoundingClientRect();
+          return {dentro:a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight,fab:x(a,f),nav:x(a,n),corta:e.scrollWidth>e.clientWidth+1,
+                  ultima:L.height>0&&L.bottom<=a.top-4,alto:a.height,alFondo:[L.top,L.bottom],centrada:[c.top,c.bottom],limite:a.top,
+                  legible:c.height>0&&c.top>=0&&c.bottom<=a.top-4&&!x(c,f)&&!x(c,n)}}""", agregar)
+        # El resumen y el cierre están debajo de la lista. Puede haberse desplazado
+        # por encima del borde superior al llegar al fondo. Comprobar ambos puntos.
+        print("[12 · %s · 360 · clásica] geometría" % tema, g)
+        b.ok("[12 · %s · 360 · clásica] al centrarla se ve la última cita completa, libre de controles" % tema, g["legible"], g)
         b.ok("[12 · %s · 360] el acceso cabe entero, mide 44 px y no se monta en «+ Nueva cita» ni en la barra" % tema, g["dentro"] and g["fab"] == 0 and g["nav"] == 0 and not g["corta"] and g["alto"] >= 44, g)
         b.ok("[12 · %s · 360] al bajar hasta el final, la última cita no queda tapada por el acceso" % tema, g["ultima"], g)
         p.add_script_tag(content=REVISA)

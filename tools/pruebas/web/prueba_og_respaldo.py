@@ -48,8 +48,8 @@ try:
     nuevo = os.path.join(tmp, "negocio-nuevo", "og.jpg")
     ok("el negocio sin imagen recibe la de respaldo", os.path.exists(nuevo))
     if os.path.exists(nuevo):
-        im = Image.open(nuevo)
-        ok("la de respaldo mide 1200×630 y es JPEG", im.size == (1200, 630) and im.format == "JPEG", (im.size, im.format))
+        with Image.open(nuevo) as im:
+            ok("la de respaldo mide 1200×630 y es JPEG", im.size == (1200, 630) and im.format == "JPEG", (im.size, im.format))
     hechos = json.load(open(g.HASHES))
     ok("la de respaldo no se anota como hecha: se reintenta en la próxima corrida", "negocio-nuevo" not in hechos, hechos)
     ok("una imagen que ya existía no se toca", open(os.path.join(tmp, "negocio-con-imagen", "og.jpg"), "rb").read() == antes)

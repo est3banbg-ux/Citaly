@@ -7,7 +7,7 @@ from ayuda import Banco, negocio, abrir_app, html_mal, esperar, abierta, texto_h
 
 # Las filas que tenía Ajustes antes de agruparlo (data-s o id) y el grupo donde quedaron.
 GRUPOS = {
-    "neg": ["neg", "svc", "hor", "teamRow", "quien", "unit", "dom", "veh", "insRow"],
+    "neg": ["neg", "svc", "hor", "teamRow", "quien", "unit", "pais", "dom", "veh", "insRow"],
     "res": ["res", "dep", "ref"],
     "web": ["look", "web", "est", "stu", "stp", "why", "fot", "rev", "faq", "ia"],
     "avi": ["ntf", "waa", "gcal", "px"],   # waa = Recordatorios automáticos por WhatsApp (rama recordatorios-wa); px = Píxel de Meta (3 dic)
@@ -16,7 +16,7 @@ GRUPOS = {
 }
 SEL = lambda k: "#" + k if k.endswith("Row") else '#v-ajustes .set[data-s="%s"]' % k
 # Hoja que abre cada fila y una palabra que tiene que salir en ella.
-HOJA = {"neg": "WhatsApp", "svc": "Servicios", "res": "Reglas", "ntf": "Avisos", "waa": "Recordatorios automáticos", "mode": "Apariencia", "plan": "plan", "help": "Ayuda"}
+HOJA = {"neg": "WhatsApp", "svc": "Servicios", "pais": "País y moneda", "res": "Reglas", "ntf": "Avisos", "waa": "Recordatorios automáticos", "mode": "Apariencia", "plan": "plan", "help": "Ayuda"}
 
 with Banco() as b:
     datos, usuario = negocio(type="barberia")
@@ -32,7 +32,7 @@ with Banco() as b:
                 malas.append((k, n))
     b.ok("Cada ajuste de antes existe una sola vez y está en su grupo", not malas, malas)
     total = p.evaluate("()=>document.querySelectorAll('#v-ajustes .ajPg .set').length")
-    b.ok("No hay filas de más ni de menos en los grupos (29 de antes menos «Cerrar sesión» = 28, más «Recordatorios automáticos» = 29, más «Píxel de Meta» = 30, más «Citaly Studio», escondida, = 31)", total == 31, total)
+    b.ok("Hay exactamente 32 filas en los seis grupos, incluidas «País y moneda» y «Citaly Studio»", total == sum(map(len, GRUPOS.values())) == 32, total)
     b.ok("«Citaly Studio» está escondida en un negocio que no la tiene, y no se ofrece como atajo", p.evaluate("()=>{C.studio.abierto=false;render();return document.getElementById('stuRow').hidden&&!favAll().some(x=>x.k==='stu')}"))
     p.evaluate("()=>{C.studio.abierto=true;render()}")
     b.ok("«Cerrar sesión» sigue en la portada de Ajustes", p.evaluate("()=>!!document.querySelector('#v-ajustes .ajOut #out')"))
@@ -45,7 +45,7 @@ with Banco() as b:
     p.evaluate("()=>closeSheet()"); p.wait_for_timeout(200)
 
     # se llega tocando: grupo → fila → hoja (con clics de verdad, así se comprueba que se ven)
-    for g, k in (("neg", "neg"), ("neg", "svc"), ("res", "res"), ("avi", "ntf"), ("avi", "waa"), ("app", "mode"), ("pln", "plan"), ("pln", "help")):
+    for g, k in (("neg", "neg"), ("neg", "svc"), ("neg", "pais"), ("res", "res"), ("avi", "ntf"), ("avi", "waa"), ("app", "mode"), ("pln", "plan"), ("pln", "help")):
         p.click("#ajHub [data-g=%s]" % g); p.wait_for_timeout(650)
         vis = p.evaluate("g=>{var x=document.getElementById('ajPg-'+g),r=x.getBoundingClientRect();return x.classList.contains('on')&&getComputedStyle(x).visibility==='visible'&&r.left<5&&r.width>300}", g)
         b.ok("Grupo %s: la página entra y se ve" % g, vis)
@@ -97,6 +97,8 @@ with Banco() as b:
     b.ok("Buscar «confirmacion» encuentra «Recordatorios automáticos»", "Recordatorios automáticos" in r[:3], r)
     r = buscar("calendario")
     b.ok("Buscar «calendario» encuentra Google Calendar", "Google Calendar" in r[:2], r)
+    r = buscar("moneda")
+    b.ok("Buscar «moneda» encuentra «País y moneda» de primero", r[:1] == ["País y moneda"], r)
     buscar("zzqqxx")
     b.ok("Sin resultados: una línea amable", p.evaluate("()=>{var n=document.querySelector('#ajRes .ajNo');return !!n&&n.textContent.indexOf('No encontré')===0}"))
     buscar("")
@@ -109,7 +111,14 @@ with Banco() as b:
     p.evaluate("()=>{go('agenda');openSet('svc')}"); p.wait_for_timeout(300)
     b.ok("openSet('svc') desde otra pestaña abre Servicios", abierta(p) and "Servicios" in texto_hoja(p))
     p.evaluate("()=>closeSheet()"); p.wait_for_timeout(200)
-    b.ok("Atajos: la lista de ajustes para elegir sigue completa (26 con data-s + «Recordatorios automáticos» + «Píxel de Meta» + copiar link)", p.evaluate("()=>favAll().length") == 28 + 1, p.evaluate("()=>favAll().length"))
+    esperados = sorted(["copy"] + [k for filas in GRUPOS.values() for k in filas if not k.endswith("Row")])
+    atajos = p.evaluate("()=>favAll().map(x=>x.k).sort()")
+    b.ok("Los 30 ajustes con data-s y copiar el enlace figuran una sola vez en los atajos", atajos == esperados and len(atajos) == 31, atajos)
+    p.evaluate("()=>go('ajustes')")
+    p.click("#favBar [data-fe]")
+    opciones = p.locator("#fvW [data-x]:visible, #fvW [data-a]:visible").evaluate_all("L=>L.map(e=>e.dataset.x||e.dataset.a).sort()")
+    b.ok("«Mis atajos» ofrece la lista completa, con Studio y País y moneda", opciones == esperados, opciones)
+    p.evaluate("()=>closeSheet()")
     b.ok("Sin errores de JS ni HTML roto", not p.errs and not html_mal(p), (p.errs, html_mal(p)))
 
     # (b) lo que el plan o el módulo esconde sigue escondido (y no sale en la búsqueda ni deja grupos vacíos)

@@ -414,7 +414,7 @@ function fhR(t,d){d=+d;return d>0?fhL(t)+" a "+fhL(hm((tm(t)+d)%1440)):fhL(t)} /
 function Cap(x){return String(x).replace(/^./,function(c){return c.toUpperCase()})}
 function telF(v){var n=telN(v);return n.length===8?n.slice(0,4)+" "+n.slice(4):String(v||"")} // 6320 4942: así un dedazo se nota
 function durTxt(m){var h=Math.floor(m/60),r=m%60;return (h?h+" h":"")+(h&&r?" ":"")+(r?r+" min":"")}
-function niceDay(s){var t=ymd(new Date()),m=ymd(new Date(Date.now()+864e5));return (s===t?"hoy, ":s===m?"mañana, ":"")+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
+function niceDay(s){var t=MC?diaAgenda():ymd(new Date()),m=MC?diaAgenda(1):ymd(new Date(Date.now()+864e5));return (s===t?"hoy, ":s===m?"mañana, ":"")+DN[pd(s).getDay()]+" "+pd(s).getDate()+" de "+MN[pd(s).getMonth()]}
 function telN(v){var n=String(v||"").replace(/\D/g,"");if(n.length===11&&n.indexOf("506")===0)n=n.slice(3);return n}
 /* El WhatsApp del cliente como se guarda: en CR igual que siempre (telN); fuera de CR, sin el código del país del negocio si lo trae (+502 5555 1234 = 5555 1234) */
 function telC(v){var c=paisP(),n;if(!c)return telN(v);n=String(v||"").replace(/\D/g,"");if(n.indexOf(c[2])===0&&n.length===c[2].length+c[3])n=n.slice(c[2].length);return n}
@@ -700,8 +700,8 @@ function unBusy(day,x){var by={},D=BUSYL[day]||{};Object.keys(D).forEach(functio
 function capOk(day,m,d){var dw=pd(day).getDay();for(var k=0;k<d;k+=30){var x=m+k,f=pros().filter(function(p){return C.proWorks(p,dw)&&!proBusy(p.k,day,x)}).length;if(f-unBusy(day,x)<1)return false}return true}
 function whoFree(day,m,d){if(!capOk(day,m,d))return [];var L=prosOk();if(S.who>=0)L=L.filter(function(p){return p.k===S.who});return L.filter(function(p){return proFree(p,day,m,d)})}
 /* Mi cita sin persona conocida (reserva de antes de encender la función, o de alguien en pausa): al moverla se le da el cupo de quien esté libre */
-function mcSvcs(){var S0=P.services||[],o=[];(MC.items||[]).forEach(function(n){var k=String(n||""),ix,f=function(x){return x.n===k};while(!S0.some(f)&&(ix=k.lastIndexOf(" · "))>0)k=k.slice(0,ix).trim();var s=S0.filter(f)[0];if(s&&o.indexOf(s)<0)o.push(s)});return o}
-function mcPick(day,m,d){if(!capOk(day,m,d))return null;var L=pros().filter(function(p){return proFree(p,day,m,d)}),SV=mcSvcs();return L.filter(function(p){return C.proCan(p,SV)})[0]||L[0]||null}
+function mcSvcs(){var S0=P.services||[],o=[];(MC.items||[]).forEach(function(n){var k=String(n||""),ix,f=function(x){return x.n===k};while(!S0.some(f)&&(ix=k.lastIndexOf(" · "))>0)k=k.slice(0,ix).trim();var s=S0.filter(f)[0];if(o.indexOf(s)<0)o.push(s)});return o}
+function mcPick(day,m,d){if(!capOk(day,m,d))return null;var L=pros().filter(function(p){return proFree(p,day,m,d)}),SV=mcSvcs();return L.filter(function(p){return C.proCan(p,SV)})[0]||null}
 /* «Cualquiera»: de los que están libres a esa hora, quien tenga menos citas ese día */
 function whoPick(){var L=whoFree(S.day,tm(S.t),dur()),ld=function(p){return ((BUSYL[S.day]||{})[p.k]||[]).length};return L.sort(function(a,b){return ld(a)-ld(b)||a.k-b.k})[0]||null}
 function renderWho(){var w=$("whoW");if(!pros().length){w.hidden=true;return}var L=prosOk();w.hidden=false;if(S.who>=0&&!L.some(function(p){return p.k===S.who}))S.who=-1;
@@ -884,6 +884,7 @@ function submit(){var b=$("nx");if(b.disabled)return;err("");
     show(STEPS.indexOf("loc"));hint();return
   }
   if(!S.day||S.t==null){show(STEPS.indexOf("when"));err("Elige el día y la hora.");return}
+  if(tm(S.t)+dur()-30>=6000){err("Esta combinación de servicios es muy larga para reservar en línea. Escríbenos por WhatsApp.");return}
   if($("website").value||VISTA){done();return}
   if(Date.now()-T0<6000){err("Revisa tus datos un momento y toca Confirmar otra vez.");return}
   /* Con «Elegir con quién»: la persona elegida, o quien esté libre a esa hora. Sus bloques van todos en su cupo. */
@@ -891,18 +892,30 @@ function submit(){var b=$("nx");if(b.disabled)return;err("");
   var pw=null;if(pros().length){pw=whoPick();if(!pw){b.textContent="Confirmar cita";S.t=null;show(STEPS.indexOf("when"));err("Uy, esa hora ya no está libre. Elige otra, por favor.");return}}S.pw=pw;
   b.disabled=true;b.textContent="Apartando tu hora…";
   var id=String(Date.now()*100+Math.floor(Math.random()*100)),tel=telC($("tel").value),L=lines().map(function(l){return {n:l.n,p:l.p}}),at=Date.now(),z=S.zone>=0?P.zones[S.zone]:null;
-  var end=pd(S.day);end.setMinutes(tm(S.t)+dur());
+  var end=finApartado(S.day,S.t,dur());
   var job={id:id,cli:$("cli").value.trim().slice(0,60),tel:tel,items:L.map(function(l){return l.n}),lines:L,date:S.day,time:S.t,dur:dur(),sub:subT(),disc:0,fee:fee(),total:total(),
     veh:vehOn()||carsAll().some(function(c){return c.mod})?carsAll().map(carFull).join(" + ").slice(0,120):"",ubic:S.ll||"",addr:P.home?$("ad").value.trim().slice(0,200):"",zone:z?z.n:"",zask:!!(z&&z.ask),how:S.ref?"Referido: "+S.ref:(S.how||""),note:$("nt").value.trim().slice(0,300),st:"Por confirmar",web:true,src:"web",at:at};
   if(pw){job.who=pw.n;job.wk=pw.k}
   var tk=newTok();S.tk=tk;S.job=id;
-  function mk(wt){var bt=db.batch(),jd=Object.assign({},job);if(wt)jd.tk=tk;bt.set(db.doc("biz/"+BID+"/jobs/"+id),jd);
-    S.lastIds=pw?C.proIds(blocks(),pw.k):C.laneAssign(blocks(),SLD,null).ids;S.lastIds.forEach(function(k){bt.set(db.doc("biz/"+BID+"/slots/"+k),{date:S.day,t:k.split("_")[1],job:id,at:at})});
+  function mk(wt){var bt=db.batch(),jd=Object.assign({},job);if(wt)jd.tk=tk;
+    S.lastIds=pw?C.proIds(blocks(),pw.k):C.laneAssign(blocks(),SLD,null).ids;
+    if(!pw&&S.lastIds.some(function(k){return k.split("_").length>2})){
+      jd.webLanes=S.lastIds.map(function(k){return k.split("_")[2]||"0"}).join("")
+    }
+    bt.set(db.doc("biz/"+BID+"/jobs/"+id),jd);
+    S.lastIds.forEach(function(k){bt.set(db.doc("biz/"+BID+"/slots/"+k),{date:S.day,t:k.split("_")[1],job:id,at:at})});
     bt.set(db.doc("biz/"+BID+"/holds/"+tel),{job:id,until:firebase.firestore.Timestamp.fromDate(end),at:at});
     if(wt)bt.set(db.doc("biz/"+BID+"/mine/"+tk),{job:id,cli:job.cli,tel:tel,date:S.day,time:S.t,dur:dur(),items:job.items,total:job.total,zone:job.zone,st:"activa",at:at});
     return bt}
   /* Si las reglas nuevas todavía no están publicadas, reintenta sin el link de "Mi cita" */
-  mk(true).commit().then(done,function(){S.tk=null;mk(false).commit().then(done,fail)});
+  mk(true).commit().then(done,function(e){
+    if(e&&e.code==="permission-denied"){S.tk=null;mk(false).commit().then(done,fail);return}
+    // Nunca duplicar el pedido si se pierde la respuesta después del guardado.
+    db.doc("biz/"+BID+"/mine/"+tk).get({source:"server"}).then(function(r){
+      if(r.exists&&r.data().job===id){done();return}incierto()
+    },incierto);
+    function incierto(){b.disabled=false;b.textContent="Confirmar cita";err("No pudimos comprobar tu reserva. Consulta con el negocio antes de volver a intentarlo.")}
+  });
   function fail(){var bk=blocks(),dy=S.day,tt=S.t;loadBusy().then(function(){b.disabled=false;b.textContent="Confirmar cita";
     var taken=pros().length?!whoFree(dy,tm(tt),dur()).length:bk.some(function(k){return bz(k)});if(!taken){S.day=dy;S.t=tt}
     if(!taken&&!S.retried&&(S.lastIds||[]).some(function(id){return SLD.some(function(d){return d.id===id})})){S.retried=1;submit();return}S.retried=0;
@@ -934,7 +947,9 @@ function confetti(){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: r
 var MCQ=(new URLSearchParams(location.search).get("cita")||(WAQ.s===slug?WAQ.t:"")||"").toLowerCase().replace(/[^a-z0-9]/g,""),MC=null,MS={day:"",t:null};
 function newTok(){var a=new Uint8Array(24),c="abcdefghijkmnpqrstuvwxyz23456789";crypto.getRandomValues(a);return Array.prototype.map.call(a,function(x){return c[x%32]}).join("")}
 function myLink(tk){return location.origin+location.pathname+"?n="+slug+"&cita="+tk}
-function atMs(f,t){var d=pd(f);d.setMinutes(tm(t));return d.getTime()}
+// Los plazos de Mi cita se comparan con el reloj de las reglas aunque el teléfono viaje.
+function atMs(f,t){return Date.parse(f+"T"+t+":00-06:00")}
+function diaAgenda(i){return new Date(Date.now()-6*36e5+(i||0)*864e5).toISOString().slice(0,10)}
 function mcBox(h){$("mcb").innerHTML=h;window.scrollTo(0,0)}
 function mcWa(t){return waUrl(P.wa,t||"¡Hola "+P.name+"! 👋 Quiero hacer un cambio en mi cita"+(MC?" del "+niceDay(MC.date)+", "+fh(MC.time):""))}
 function openMine(){setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".mlk"),function(x){x.innerHTML=modeLink()})},0);$("load").hidden=true;$("land").hidden=true;$("mc").hidden=false;skin();document.title="Mi cita · "+P.name;
@@ -957,36 +972,70 @@ function renderMine(){var left=atMs(MC.date,MC.time)-Date.now(),can=MC.st==="act
   $("mcMove").onclick=startMove;$("mcCancel").onclick=askCancel}
 function mBlocks(day,t,d){var r=[],s=tm(t);for(var k=0;k<d;k+=30)r.push(day+"_"+hm(s+k).replace(":",""));return r}
 function freeFor(day){var h=(P.hours||[])[pd(day).getDay()],ci=(P.cierre||{})[day],zz=(P.zones||[]).filter(function(z){return z.n===MC.zone})[0];if(!h||!h.on||ci===0||(zz&&zz.days&&zz.days.length&&zz.days.length<7&&zz.days.indexOf(pd(day).getDay())<0))return [];var a=tm(h.a),z=tm(h.b),d=Math.max(30,+MC.dur||60),out=[];
-  cands(a,z,d).forEach(function(m){if(ci!=null&&m+d>ci*60)return;var t=hm(m);if(atMs(day,t)-Date.now()<Math.max(2,+P.lead||0)*36e5)return;if(day===MC.date&&t===MC.time)return;if(MC._p?proFree(MC._p,day,m,d)&&capOk(day,m,d):pros().length?!!mcPick(day,m,d):!mBlocks(day,t,d).some(function(k){return bz(k)}))out.push(t)});return out}
+  cands(a,z,d).forEach(function(m){if(ci!=null&&m+d>ci*60)return;var t=hm(m);var falta=atMs(day,t)-Date.now();if(falta<=2*36e5||falta<(+P.lead||0)*36e5||m+Math.floor((d-1)/30)*30>=6000)return;if(day===MC.date&&t===MC.time)return;if(MC._p?C.proCan(MC._p,mcSvcs())&&proFree(MC._p,day,m,d)&&capOk(day,m,d):pros().length?!!mcPick(day,m,d):!mBlocks(day,t,d).some(function(k){return bz(k)}))out.push(t)});return out}
 function startMove(){MS={day:"",t:null};mcBox('<h2>Elige el nuevo día</h2><p class="mute">Solo te mostramos las horas libres.</p><div class="days" id="mdays"></div><div class="hours" id="mhrs"></div><div id="mhe"></div><p class="err" id="mer"></p><button class="btn big" id="mGo" disabled>Confirmar el cambio</button><button class="btn ghost" id="mBack" style="margin-top:8px">Volver</button>');
   $("mBack").onclick=renderMine;$("mGo").onclick=doMove;loadMBusy()}
-function loadMBusy(){var a=ymd(new Date()),e=new Date();e.setDate(e.getDate()+(+P.ahead||21));
+function loadMBusy(){var a=diaAgenda(),e=pd(diaAgenda(+P.ahead||21));
   db.collection("biz/"+BID+"/slots").where("date",">=",a).where("date","<=",ymd(e)).get().then(function(sn){BUSY={};BUSYL={};SLD=[];sn.forEach(function(d){var jb=(d.data()||{}).job;SLD.push({id:d.id,job:jb});if(String(jb)!==String(MC.job))occAdd(d.id,jb)});renderMDays()},function(){BUSY={};BUSYL={};SLD=[];renderMDays()})}
-function renderMDays(){var h="",first="",n=+P.ahead||21;for(var i=0;i<=n;i++){var d=new Date();d.setDate(d.getDate()+i);var s=ymd(d),f=freeFor(s).length;if(f&&!first)first=s;
+function renderMDays(){var h="",first="",n=+P.ahead||21;for(var i=0;i<=n;i++){var s=diaAgenda(i),d=pd(s),f=freeFor(s).length;if(f&&!first)first=s;
     h+='<button data-d="'+s+'" aria-pressed="'+(s===MS.day)+'"'+(f?"":" disabled")+'>'+(i===0?"hoy":i===1?"mañ":DS[d.getDay()])+'<b>'+d.getDate()+'</b>'+(f?MN[d.getMonth()].slice(0,3):closedDay(s)?"cerrado":i===0?"—":"lleno")+'</button>'}
   $("mdays").innerHTML=h;if(!MS.day)MS.day=first;Array.prototype.forEach.call($("mdays").children,function(b){b.setAttribute("aria-pressed",b.dataset.d===MS.day);b.onclick=function(){if(b.disabled)return;MS.day=b.dataset.d;MS.t=null;renderMDays()}});
   var L=MS.day?freeFor(MS.day):[];if(MS.t!=null&&L.indexOf(MS.t)<0)MS.t=null;$("mhrs").innerHTML=L.map(function(t){return '<button data-t="'+t+'" aria-pressed="'+(t===MS.t)+'">'+fh(t)+'</button>'}).join("");
   $("mhe").innerHTML=MS.day?"":'<div class="note">No hay espacios libres en los próximos días. Escríbenos por WhatsApp.</div>';
   Array.prototype.forEach.call($("mhrs").children,function(b){b.onclick=function(){MS.t=b.dataset.t;renderMDays()}});$("mGo").disabled=MS.t==null}
+/* La hora del apartado sigue el reloj de Costa Rica de las reglas aun si el teléfono viaja. */
+function finApartado(d,t,min){return new Date(atMs(d,t)+min*60000)}
+/* El servidor vuelve a validar la operación completa. No reintentar un resultado de red incierto. */
+function cambioCompleto(accion,J,destino){
+  var req={biz:BID,job:J,tk:MCQ,accion:accion,origen:{date:MC.date,time:MC.time}};
+  if(destino)req.destino=destino;
+  return function(e){
+    if(!e||e.code!=="permission-denied"||C.pushUrl!=="https://bitter-brook-9ee2.citalyapp-cr.workers.dev/push")throw e;
+    return fetch(C.pushUrl.slice(0,-5)+"/mi-cita",{method:"POST",credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",
+      headers:{"content-type":"application/json"},body:JSON.stringify(req)}).then(function(r){
+        if(!r.ok)throw e;return r.json()
+      }).then(function(x){if(!x||x.ok!==true)throw e})
+  }
+}
+// Releer antes de sugerir repetir un cambio. No duplicar notificaciones.
+function verificarCambio(j,destino,fallo){
+  return db.doc("biz/"+BID+"/mine/"+MCQ).get({source:"server"}).then(function(r){
+    var x=r.exists&&r.data();
+    if(!x||String(x.job)!==j){incierto();return}
+    if(x.st!==MC.st||x.date!==MC.date||x.time!==MC.time||x.dur!==MC.dur||x.total!==MC.total||JSON.stringify(x.items)!==JSON.stringify(MC.items)){
+      MC=x;renderMine();mcWho();
+      var coincide=destino?x.st==="activa"&&x.date===destino.date&&x.time===destino.time:x.st==="cancelada";
+      var aviso=document.createElement("p");aviso.className="note";aviso.textContent=coincide?"Confirmamos el cambio al consultar tu cita.":"Tu cita cambió. Revisa los datos actuales antes de continuar.";
+      $("mcb").prepend(aviso);return
+    }
+    fallo()
+  },incierto);
+  function incierto(){
+    mcBox('<h2>No pudimos verificar el cambio</h2><p class="mute">Revisa tu cita antes de volver a intentar.</p><button id="mcVer" class="btn big">Ver mi cita</button><a class="btn alt" target="_blank" rel="noopener" href="'+mcWa()+'">Escribir por WhatsApp</a>');
+    $("mcVer").onclick=function(){location.reload()}
+  }
+}
 function doMove(){var b=$("mGo");if(MS.t==null)return;b.disabled=true;b.textContent="Cambiando tu cita…";$("mer").textContent="";
   var d=Math.max(30,+MC.dur||60),O=mBlocks(MC.date,MC.time,d),N=mBlocks(MS.day,MS.t,d),at=Date.now(),bt=db.batch(),J=String(MC.job),before=niceDay(MC.date)+", "+fh(MC.time);
   bt.update(db.doc("biz/"+BID+"/jobs/"+J),{date:MS.day,time:MS.t,st:"Por confirmar",key:MCQ,chg:"movida",chgAt:firebase.firestore.FieldValue.serverTimestamp()});
-  var LA=C.laneAssign(N,SLD,J);O=LA.mine.length?LA.mine:O;var pp=MC._p||(pros().length?mcPick(MS.day,tm(MS.t),d):null);if(pros().length&&!pp){b.disabled=false;b.textContent="Confirmar el cambio";$("mer").textContent="Esa hora se acaba de ocupar. Elige otra, por favor.";loadMBusy();return}
+  var LA=C.laneAssign(N,SLD,J);O=LA.mine.length?LA.mine:O;var pp=MC._p||(pros().length?mcPick(MS.day,tm(MS.t),d):null);if(pros().length&&(!pp||!C.proCan(pp,mcSvcs()))){b.disabled=false;b.textContent="Confirmar el cambio";$("mer").textContent="Esa hora se acaba de ocupar. Elige otra, por favor.";loadMBusy();return}
   N=pp?C.proIds(N,pp.k):LA.ids; /* con «Elegir con quién» la cita sigue con la misma persona; si no se sabe quién era, con quien esté libre */
   O.forEach(function(k){if(N.indexOf(k)<0)bt.delete(db.doc("biz/"+BID+"/slots/"+k))});
   N.forEach(function(k){if(O.indexOf(k)<0)bt.set(db.doc("biz/"+BID+"/slots/"+k),{date:MS.day,t:k.split("_")[1],job:J,at:at})});
   bt.update(db.doc("biz/"+BID+"/mine/"+MCQ),{date:MS.day,time:MS.t,upd:at});
-  bt.commit().then(function(){pushOwner("chg",J);MC.date=MS.day;MC.time=MS.t;var t="¡Hola "+P.name+"! 👋 Cambié mi cita desde el link.\nAntes: "+before+"\nAhora: "+niceDay(MC.date)+", "+fh(MC.time)+"\n👤 "+MC.cli;
+  var cambio={date:MS.day,time:MS.t,ids:N};
+  if(MC.tel)bt.set(db.doc("biz/"+BID+"/holds/"+MC.tel),{job:J,until:firebase.firestore.Timestamp.fromDate(finApartado(cambio.date,cambio.time,d)),at:at});
+  bt.commit().catch(cambioCompleto("mover",J,cambio)).then(function(){pushOwner("chg",J);MC.date=cambio.date;MC.time=cambio.time;MC._p=pp;MC._pn=pp?pp.n:"";var t="¡Hola "+P.name+"! 👋 Cambié mi cita desde el link.\nAntes: "+before+"\nAhora: "+niceDay(MC.date)+", "+fh(MC.time)+"\n👤 "+MC.cli;
     mcBox('<div class="okbig">'+OKSVG+'</div><h2>¡Listo, cambiamos tu cita!</h2>'+mcSum()+'<a class="btn wa big" target="_blank" rel="noopener" href="'+waUrl(P.wa,t)+'">Avisar por WhatsApp</a><p class="mute small">Te confirmamos la nueva hora por WhatsApp.</p><button class="btn ghost" id="mOk">Ver mi cita</button>');$("mOk").onclick=renderMine},
-   function(){b.disabled=false;b.textContent="Confirmar el cambio";$("mer").innerHTML=atMs(MC.date,MC.time)-Date.now()<12*36e5?"Ya faltan menos de 12 horas. Escríbenos por WhatsApp para cambiarla.":"No se pudo cambiar: puede que esa hora se acabe de ocupar. Elige otra o escríbenos por WhatsApp.";loadMBusy()})}
+   function(){return verificarCambio(J,cambio,function(){b.disabled=false;b.textContent="Confirmar el cambio";$("mer").innerHTML=atMs(MC.date,MC.time)-Date.now()<=12*36e5?"Ya faltan menos de 12 horas. Escríbenos por WhatsApp para cambiarla.":"No se pudo cambiar: puede que esa hora se acabe de ocupar. Elige otra o escríbenos por WhatsApp.";loadMBusy()})})}
 function askCancel(){mcBox('<h2>¿Cancelar tu cita?</h2>'+mcSum()+'<p class="mute">La hora queda libre para otra persona. También puedes cambiarla de día.</p><button class="btn big" id="cY" style="background:var(--bad)">Sí, cancelar mi cita</button><button class="btn alt" id="cM" style="margin-top:8px">🔁 Mejor cambiar el día</button><button class="btn ghost" id="cN" style="margin-top:8px">No, dejarla como está</button><p class="err" id="mer"></p>');
   $("cN").onclick=renderMine;$("cM").onclick=startMove;$("cY").onclick=function(){var b=this;b.disabled=true;b.textContent="Cancelando…";
     var bt=db.batch(),J=String(MC.job);db.collection("biz/"+BID+"/slots").where("job","==",J).get().then(function(sn){var ids=[];sn.forEach(function(d){if(String((d.data()||{}).job)===J)ids.push(d.id)});return ids},function(){return []}).then(function(ids){function mk(h){var bt=db.batch();bt.update(db.doc("biz/"+BID+"/jobs/"+J),{st:"Cancelada",key:MCQ,chg:"cancelada",chgAt:firebase.firestore.FieldValue.serverTimestamp()});
     (ids.length?ids:mBlocks(MC.date,MC.time,Math.max(30,+MC.dur||60))).forEach(function(k){bt.delete(db.doc("biz/"+BID+"/slots/"+k))});if(h&&MC.tel)bt.delete(db.doc("biz/"+BID+"/holds/"+MC.tel));
     bt.update(db.doc("biz/"+BID+"/mine/"+MCQ),{st:"cancelada",upd:Date.now()});return bt.commit()}
     /* si el apartado del teléfono ya es de otra cita, las reglas no dejan borrarlo: se cancela sin tocarlo */
-    mk(true).catch(function(){return mk(false)}).then(function(){pushOwner("chg",J);MC.st="cancelada";mcBox('<h2>Tu cita quedó cancelada</h2><p class="mute">Gracias por avisar. Cuando quieras, reserva otra.</p><a class="btn big" href="?n='+slug+'&go=1">Reservar una cita nueva</a><a class="btn wa" style="margin-top:8px" target="_blank" rel="noopener" href="'+waUrl(P.wa,"¡Hola "+P.name+"! 👋 Cancelé mi cita del "+niceDay(MC.date)+", "+fh(MC.time)+". 👤 "+MC.cli)+'">Avisar por WhatsApp</a>')},
-     function(){b.disabled=false;b.textContent="Sí, cancelar mi cita";$("mer").textContent="No se pudo cancelar. Si faltan menos de 12 horas, escríbenos por WhatsApp."})})}}
+    mk(true).catch(function(e){if(!e||e.code!=="permission-denied")throw e;return mk(false)}).catch(cambioCompleto("cancelar",J)).then(function(){pushOwner("chg",J);MC.st="cancelada";mcBox('<h2>Tu cita quedó cancelada</h2><p class="mute">Gracias por avisar. Cuando quieras, reserva otra.</p><a class="btn big" href="?n='+slug+'&go=1">Reservar una cita nueva</a><a class="btn wa" style="margin-top:8px" target="_blank" rel="noopener" href="'+waUrl(P.wa,"¡Hola "+P.name+"! 👋 Cancelé mi cita del "+niceDay(MC.date)+", "+fh(MC.time)+". 👤 "+MC.cli)+'">Avisar por WhatsApp</a>')},
+     function(){return verificarCambio(J,null,function(){b.disabled=false;b.textContent="Sí, cancelar mi cita";$("mer").textContent="No se pudo cancelar. Revisa tu cita o escríbenos por WhatsApp."})})})}}
 </script>
 <a class="wafab" id="wafab" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg></a>
 <script>

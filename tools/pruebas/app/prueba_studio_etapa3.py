@@ -28,6 +28,10 @@ def borrador(p, tema):
     return any(x[0] == "d" and x[2] == tema for x in p.evaluate(COPIAS))
 
 
+def personas(p):
+    return p.locator("#cstudio .pole.cuadros > button.st").evaluate_all("L=>L.map(x=>x.getAttribute('aria-label').split(',')[0])")
+
+
 with Banco() as b:
     # quitar Studio, cambiar de cuenta y que el guardado se rechace: el diseño del primero no puede quedar en el segundo
     d, u = barberia(ST, {"s0_a": PIXEL}, mods={}); d2, _ = barberia(name="Salón Otro", slug="otro", type="salon")
@@ -53,12 +57,52 @@ with Banco() as b:
     d, u = barberia(ST, {"s0_a": PIXEL}); p = abrir_app(b, d, u, espera=1200, sin_sw=True); abre_editor(p); p.click(E + '.tm[data-t="espejos"]'); p.wait_for_timeout(800); a = borrador(p, "espejos"); p.click(E + "#des"); p.wait_for_timeout(800); sale(p)
     b.ok("Devolverse a lo publicado sí quita el borrador propio", a and not [x for x in p.evaluate(COPIAS) if x[0] == "d"], [a, p.evaluate(COPIAS)]); p.context.close()
 
-    # la fila de Ajustes dice lo mismo que ve el cliente, y el editor no se abre si la página no lo va a mostrar
-    for nombre, kw, dice in (("Luis solo hacía un servicio que ya no está", dict(pros=[dict(PROS[0]), dict(PROS[1], sv=["zz"])]), "2 personas"), ("precio según vehículo", dict(mods={"studio": True, "vehiculo": True}, veh=[{"n": "Sedán", "x": 0}]), "vehículo"), ("todo en orden", {}, "Encendido")):
-        d, u = barberia(ST, {"s0_a": PIXEL}, **kw); p = abrir_app(b, d, u, espera=1200, sin_sw=True); f = fila(p); p.evaluate("()=>saveBiz({promo:''})"); p.wait_for_timeout(300); pub = p.evaluate("()=>window.__DB['pub/prueba']")
-        q = b.abrir("/r/?n=prueba", {**d, "pub/prueba": pub}, espera=2500); ve = q.evaluate("()=>!!(window.CitalyStudio&&CitalyStudio.abierto)"); q.context.close()
-        b.ok(f"{nombre}: la fila dice lo que ve el cliente", ("Encendido" in f["texto"]) == ve and dice in f["texto"], [f["texto"], ve])
-        p.evaluate("()=>openSet('stu')"); p.wait_for_timeout(1500); ab = p.evaluate("()=>!!(window.StudioEd&&StudioEd.abierto)"); b.ok(f"{nombre}: el editor {'abre' if ve else 'explica qué falta y no abre'}", ab == ve and (ve or p.is_visible("#stV" if "vehiculo" in str(kw) else "#stQ")) and not p.errs, [ab, p.errs]); p.context.close()
+    # Con dos personas activas, Studio muestra solo a quienes tienen algún servicio vigente.
+    # Sin ninguna elegible o con precios por vehículo, el cliente vuelve a la página clásica.
+    for nombre, kw, dice, equipo, aviso_falta in (
+        ("Luis solo hacía un servicio que ya no está", dict(pros=[dict(PROS[0]), dict(PROS[1], sv=["zz"])]), "Encendido", ["Carlos"], None),
+        ("Nadie ofrece los servicios actuales", dict(pros=[dict(p, sv=["zz"]) for p in PROS[:2]]), "Revisá tu equipo y sus servicios", [], "#stQ"),
+        ("Precio según vehículo", dict(mods={"studio": True, "vehiculo": True}, veh=[{"n": "Sedán", "x": 0}]), "vehículo", [], "#stV"),
+        ("Todo en orden", {}, "Encendido", ["Carlos", "Luis", "Ana"], None),
+    ):
+        d, u = barberia(ST, {"s0_a": PIXEL}, **kw)
+        p = abrir_app(b, d, u, espera=1200, sin_sw=True)
+        p.evaluate("()=>go('ajustes')")
+        p.click("#ajHub [data-g=web]")
+        p.wait_for_selector("#ajPg-web.on #stuRow:visible")
+        f = fila(p)
+        p.evaluate("()=>saveBiz({promo:''})")
+        pub = p.evaluate("()=>window.__DB['pub/prueba']")
+        q = b.abrir("/r/?n=prueba", {**d, "pub/prueba": pub}, espera=2500)
+        if equipo:
+            q.wait_for_selector("#cstudio .pie > .cta:visible", timeout=12000)
+        ve = q.evaluate("()=>!!(window.CitalyStudio&&CitalyStudio.abierto)")
+        b.ok(f"{nombre}: la fila visible dice lo que ve el cliente",
+             ("Encendido" in f["texto"]) == ve == bool(equipo) and dice in f["texto"] and not f["candado"], [f, ve])
+        if equipo:
+            b.ok(f"{nombre}: Cuadros solo ofrece a {', '.join(equipo)}", personas(q) == equipo, personas(q))
+            if len(equipo) == 1:
+                q.click("#cstudio .pie > .cta:enabled", timeout=12000)
+                q.wait_for_selector("#cstudio #book.up #hero .t b:visible", timeout=12000)
+                b.ok("Al continuar queda Carlos y se conserva su cupo de equipo",
+                     q.inner_text("#cstudio #hero .t b") == "Carlos" and q.evaluate("()=>S.who===0 && P.quien===true")
+                     and not b.escrituras(q), b.escrituras(q))
+        else:
+            b.ok(f"{nombre}: se puede reservar por la página clásica", q.is_visible("#land #go1") and q.is_enabled("#go1"))
+        b.ok(f"{nombre}: página de reservas sin errores", not q.errs, q.errs)
+        q.context.close()
+
+        p.click("#stuRow")
+        if equipo:
+            p.wait_for_selector(E + ".tm:visible")
+            lista = personas(marco(p)) if espera_vista(p) else None
+            b.ok(f"{nombre}: el editor abre con las mismas personas",
+                 abierto(p) and tema_visto(p) == "cuadros" and lista == equipo and not p.errs, [lista, p.errs])
+        else:
+            p.wait_for_selector(aviso_falta + ":visible")
+            b.ok(f"{nombre}: el editor explica qué falta y no abre",
+                 not abierto(p) and abierta(p) and p.is_enabled(aviso_falta) and not p.errs, [texto_hoja(p), p.errs])
+        p.context.close()
 
     # una copia lleva las fotos: la que no bajó al abrir se busca otra vez, y si no se consigue lo dice
     for falla in (True, False):

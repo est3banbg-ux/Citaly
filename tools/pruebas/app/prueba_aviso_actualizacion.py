@@ -9,7 +9,7 @@
 Para las capturas: CAPTURA=/ruta python3 tools/pruebas/app/prueba_aviso_actualizacion.py"""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, negocio, abrir_app, dia, html_mal
+from ayuda import Banco, negocio, abrir_app, dia, html_mal, PLANES, VIGIA
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 HTML = open(os.path.join(RAIZ, "app", "index.html"), encoding="utf-8").read()
@@ -17,7 +17,7 @@ CAPTURA = os.environ.get("CAPTURA")
 D = dia(1, saltar_domingo=False)
 # Reloj que la prueba puede adelantar (el aviso mide el tiempo con Date.now)
 RELOJ = "window.__salto=0;(function(){var n=Date.now;Date.now=function(){return n()+window.__salto}})();"
-NOABRE = "window.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)e.preventDefault()},false);"
+NOABRE = "window.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)e.preventDefault()},true);"
 MIN = 60000
 
 
@@ -29,10 +29,15 @@ def datos():
     return d, u
 
 
-def abrir(b, publicada, **kw):
+def abrir(b, publicada, clasica=False, **kw):
     """Abre la app con version.json respondiendo lo que diga `publicada` (dict con 'modo'); cuenta las veces que se pidió."""
     d, u = datos()
-    p = abrir_app(b, d, u, antes=RELOJ + NOABRE, sin_sw=True, **kw)
+    if clasica:
+        d["subs/U1"] = PLANES["prueba"]
+        p = b.abrir("/app/?entrada=0&sencilla=0", d, u, antes=VIGIA + RELOJ + NOABRE,
+                    espera=2200, sin_sw=True, **kw)
+    else:
+        p = abrir_app(b, d, u, antes=RELOJ + NOABRE, sin_sw=True, **kw)
 
     def responde(r):
         publicada["n"] += 1
@@ -112,44 +117,51 @@ with Banco() as b:
     p.context.close()
 
     # ---------- 2 · Ya hay una versión nueva cuando la sesión abre ----------
-    pub = {"modo": "nueva", "n": 0}
-    p = abrir(b, pub, ancho=360)
-    p.evaluate("()=>{window.__misma=1}")
-    p.wait_for_timeout(7200)
-    f = franja(p)
-    b.ok("2 al abrir, sola, sale la franja con «Actualizar» y ✕", f and f["on"] and f["n"] == 1 and p.locator("#vBanV").is_visible() and p.locator("#vBanX").is_visible(), f)
-    b.ok("2 no recarga sola", p.evaluate("()=>window.__misma") == 1)
-    caja = p.evaluate("()=>{var r=document.getElementById('vBan').getBoundingClientRect(),t=document.querySelector('.tabs').getBoundingClientRect(),v=document.getElementById('vBanV').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,tabs:t.top,bv:v.right,sw:document.documentElement.scrollWidth}}")
-    b.ok("2 en un celular de 360 px cabe a lo ancho, queda encima de las pestañas y no agranda la página", caja["l"] >= 0 and caja["r"] <= caja["w"] and caja["b"] <= caja["tabs"] + 1 and caja["bv"] <= caja["r"] and caja["sw"] <= caja["w"], caja)
-    b.ok("2 el texto se lee entero (no se corta)", p.evaluate("()=>{var t=document.querySelector('#vBan .nbt');return t.scrollWidth<=t.clientWidth+1&&t.scrollHeight<=t.clientHeight+1}"))
-    if CAPTURA:
-        p.screenshot(path=os.path.join(CAPTURA, "aviso-celular.png"))
-    p.click("#vBanX"); p.wait_for_timeout(450)
-    n = pub["n"]
-    mira(p); adelanta(p, 6); mira(p)
-    b.ok("2 con ✕ se va, y no vuelve a salir ni a pedir el archivo en los siguientes minutos", franja(p) is None and pub["n"] == n, (franja(p), pub["n"] - n))
-    adelanta(p, 10); mira(p)
-    b.ok("2 a los 15 minutos vuelve a salir", (franja(p) or {}).get("on") is True)
-    p.click("#vBanX"); p.wait_for_timeout(450)
-    # una escritura que las reglas niegan (lo que le pasa a una sesión vieja): la saca de una vez
-    p.evaluate("d=>{SEL=d;renderAg()}", D); p.wait_for_timeout(200)
-    p.evaluate("()=>{window.__DENY.push('biz/U1/jobs')}")
-    p.click('#dayList [data-cf="W1"]'); p.wait_for_timeout(1100)
-    f = franja(p)
-    b.ok("2 la app niega un guardado: dice «No tienes permiso…» y la franja vuelve aunque la habían cerrado", "No tienes permiso" in p.evaluate("()=>document.getElementById('toast').textContent") and f and f["on"] and f["n"] == 1, (p.evaluate("()=>document.getElementById('toast').textContent"), f))
-    b.ok("2 ese guardado no entró", p.evaluate("()=>window.__DB['biz/U1/jobs/W1'].st") == "Por confirmar")
-    b.ok("2 sin errores de JS ni HTML mal armado", not p.errs and not html_mal(p), (p.errs[:2], html_mal(p)[:1]))
-    # nunca recarga con algo a medio guardar (decisión del 15 dic)
-    p.evaluate("()=>{window.citalyOcupado=function(){return true}}"); p.click("#vBanV"); p.wait_for_timeout(500)
-    b.ok("2 con un cobro en camino, «Actualizar» NO recarga y dice que se está guardando algo", p.evaluate("()=>window.__misma") == 1 and "Se está guardando algo" in (franja(p) or {}).get("t", "") and p.evaluate("()=>!document.getElementById('vBanV').disabled"), franja(p))
-    p.evaluate("()=>{window.citalyOcupado=null;window.db.waitForPendingWrites=function(){return new Promise(function(){})}}"); p.click("#vBanV"); p.wait_for_timeout(9000)
-    b.ok("2 con escrituras de Firestore sin confirmar 8 s, tampoco recarga", p.evaluate("()=>window.__misma") == 1 and "Se está guardando algo" in (franja(p) or {}).get("t", ""), franja(p))
-    p.evaluate("()=>{window.db.waitForPendingWrites=function(){return Promise.resolve()}}")
-    with p.expect_navigation(timeout=8000):
-        p.click("#vBanV")
-    p.wait_for_timeout(1500)
-    b.ok("2 «Actualizar» recarga la app", p.evaluate("()=>window.__misma===undefined&&!!document.getElementById('toast')"))
-    p.context.close()
+    for clasica in (False, True):
+        vista = "2 clásica · " if clasica else "2 sencilla · "
+        pub = {"modo": "nueva", "n": 0}
+        p = abrir(b, pub, ancho=360, clasica=clasica)
+        p.evaluate("()=>{window.__misma=1}")
+        p.wait_for_timeout(7200)
+        f = franja(p)
+        b.ok(vista + "al abrir, sola, sale la franja con «Actualizar» y ✕", f and f["on"] and f["n"] == 1 and p.locator("#vBanV").is_visible() and p.locator("#vBanX").is_visible(), f)
+        b.ok(vista + "no recarga sola", p.evaluate("()=>window.__misma") == 1)
+        caja = p.evaluate("()=>{var r=document.getElementById('vBan').getBoundingClientRect(),t=document.querySelector('.tabs').getBoundingClientRect(),v=document.getElementById('vBanV').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,tabs:t.top,bv:v.right,sw:document.documentElement.scrollWidth}}")
+        b.ok(vista + "en un celular de 360 px cabe a lo ancho, queda encima de las pestañas y no agranda la página", caja["l"] >= 0 and caja["r"] <= caja["w"] and caja["b"] <= caja["tabs"] + 1 and caja["bv"] <= caja["r"] and caja["sw"] <= caja["w"], caja)
+        b.ok(vista + "el texto se lee entero (no se corta)", p.evaluate("()=>{var t=document.querySelector('#vBan .nbt');return t.scrollWidth<=t.clientWidth+1&&t.scrollHeight<=t.clientHeight+1}"))
+        if CAPTURA:
+            p.screenshot(path=os.path.join(CAPTURA, "aviso-clasica.png" if clasica else "aviso-celular.png"))
+        p.click("#vBanX"); p.wait_for_timeout(450)
+        n = pub["n"]
+        mira(p); adelanta(p, 6); mira(p)
+        b.ok(vista + "con ✕ se va, y no vuelve a salir ni a pedir el archivo en los siguientes minutos", franja(p) is None and pub["n"] == n, (franja(p), pub["n"] - n))
+        adelanta(p, 10); mira(p)
+        b.ok(vista + "a los 15 minutos vuelve a salir", (franja(p) or {}).get("on") is True)
+        p.click("#vBanX"); p.wait_for_timeout(450)
+        # una escritura que las reglas niegan (lo que le pasa a una sesión vieja): la saca de una vez
+        p.evaluate("d=>{SEL=d;renderAg()}", D); p.wait_for_timeout(200)
+        p.evaluate("()=>{window.__DENY.push('biz/U1/jobs')}")
+        boton = '#dayList [data-cf="W1"]' if clasica else '#snAg [data-a="conf"][data-i="W1"]'
+        b.ok(vista + "confirmación accesible en la agenda elegida", p.is_visible(boton)
+             and p.is_visible("#snCab") != clasica and p.is_visible("#main .top") == clasica
+             and p.evaluate("()=>window.__DB['biz/U1/jobs/W1'].st") == "Por confirmar")
+        p.click(boton, timeout=5000)
+        p.wait_for_timeout(1100)
+        f = franja(p)
+        b.ok(vista + "la app niega un guardado: dice «No tienes permiso…» y la franja vuelve aunque la habían cerrado", "No tienes permiso" in p.evaluate("()=>document.getElementById('toast').textContent") and f and f["on"] and f["n"] == 1, (p.evaluate("()=>document.getElementById('toast').textContent"), f))
+        b.ok(vista + "ese guardado no entró", p.evaluate("()=>window.__DB['biz/U1/jobs/W1'].st") == "Por confirmar")
+        b.ok(vista + "sin errores de JS ni HTML mal armado", not p.errs and not html_mal(p), (p.errs[:2], html_mal(p)[:1]))
+        # nunca recarga con algo a medio guardar (decisión del 15 dic)
+        p.evaluate("()=>{window.citalyOcupado=function(){return true}}"); p.click("#vBanV"); p.wait_for_timeout(500)
+        b.ok(vista + "con un cobro en camino, «Actualizar» NO recarga y dice que se está guardando algo", p.evaluate("()=>window.__misma") == 1 and "Se está guardando algo" in (franja(p) or {}).get("t", "") and p.evaluate("()=>!document.getElementById('vBanV').disabled"), franja(p))
+        p.evaluate("()=>{window.citalyOcupado=null;window.db.waitForPendingWrites=function(){return new Promise(function(){})}}"); p.click("#vBanV"); p.wait_for_timeout(9000)
+        b.ok(vista + "con escrituras de Firestore sin confirmar 8 s, tampoco recarga", p.evaluate("()=>window.__misma") == 1 and "Se está guardando algo" in (franja(p) or {}).get("t", ""), franja(p))
+        p.evaluate("()=>{window.db.waitForPendingWrites=function(){return Promise.resolve()}}")
+        with p.expect_navigation(timeout=8000):
+            p.click("#vBanV")
+        p.wait_for_timeout(1500)
+        b.ok(vista + "«Actualizar» recarga la app", p.evaluate("()=>window.__misma===undefined&&!!document.getElementById('toast')"))
+        p.context.close()
 
     # ---------- 3 · En la compu ----------
     pub = {"modo": "nueva", "n": 0}

@@ -11,7 +11,7 @@ from ayuda import *
 from comun.base import Banco, RAIZ
 
 D1 = dia(1)
-CLAVES = ["id", "cli", "tel", "items", "lines", "date", "time", "dur", "sub", "disc", "fee", "total", "veh", "ubic", "addr", "zone", "zask", "how", "note", "st", "web", "src", "at", "who", "wk", "tk"]
+CLAVES = ["id", "cli", "tel", "items", "lines", "date", "time", "dur", "sub", "disc", "fee", "total", "veh", "ubic", "addr", "zone", "zask", "how", "note", "st", "web", "src", "at", "who", "wk", "tk", "webLanes"]
 # Le cambia la cita que la página escribe (como haría alguien que arma la petición a mano): {clave: valor}; valor null = quitarla
 METER = """(o)=>{var ob=db.batch;db.batch=function(){var bt=ob(),s=bt.set;bt.set=function(r,d,x){if(/\\/jobs\\//.test(r.path)){d=Object.assign({},d);Object.keys(o).forEach(function(k){if(o[k]===null)delete d[k];else d[k]=o[k]})}return s.call(bt,r,d,x)};return bt}}"""
 

@@ -8,7 +8,7 @@
 - el teléfono se muestra con espacio (6320 4942)."""
 import os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, negocio, abrir_app, dia, html_mal
+from ayuda import Banco, negocio, abrir_app, dia, html_mal, PLANES, VIGIA
 
 D = dia(1, saltar_domingo=False)  # MAÑANA de verdad: con dia(1) un sábado daba lunes y los textos de «mañana» fallaban (5 dic 2026)
 
@@ -48,27 +48,61 @@ def txt(p, sel):
 
 
 
-NOABRE = "window.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)e.preventDefault()},false);"
+NOABRE = "window.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)e.preventDefault()},true);"
 
-with Banco() as b:
+
+def agenda(b, sencilla):
     d, u = datos()
-    p = abrir_app(b, d, u, antes=NOABRE)
+    if sencilla:
+        p = abrir_app(b, d, u, antes=NOABRE, espera=3900)
+    else:
+        d["subs/U1"] = PLANES["prueba"]
+        p = b.abrir("/app/?entrada=0&sencilla=0", d, u, antes=VIGIA + NOABRE, espera=2200)
+    p.set_default_timeout(8000)
     ir(p)
+    if p.is_visible(".nban.on .nbx"):
+        p.click(".nban.on .nbx")
+    return p
+
+
+def ficha(p, i):
+    p.click('#snAg .sn-fi[data-i="%s"] b' % i)
+    p.locator("#sh.on #snH").wait_for()
+
+
+def tarjetas(b, sencilla):
+    p = agenda(b, sencilla)
+    vista = "Sencilla" if sencilla else "Clásica"
+    confirmar = '#snAg [data-a="conf"][data-i="W1"]' if sencilla else '#dayList [data-cf="W1"]'
+    rechazar = '#snH [data-a="rechazar"][data-i="W2"]' if sencilla else '#dayList [data-rj="W2"]'
+    b.ok(vista + ": botón visible en la agenda correspondiente",
+         p.is_visible(confirmar) and p.is_visible("#snCab") == sencilla and p.is_visible("#dayList .ja") != sencilla)
     # 1) Confirmar desde la tarjeta
-    m = txt(p, '#dayList [data-cf="W1"]')
+    m = txt(p, confirmar)
     b.ok("Tarjeta: «Confirmar» abre WhatsApp al número del cliente", "phone=50663204942" in m, m[:80])
     b.ok("Mensaje de confirmación: lleva el total", "Total: ₡20" in m, m)
     b.ok("Mensaje de confirmación: sin recordatorios encendidos no promete recordatorio", "recordatorio" not in m, m)
-    p.click('#dayList [data-cf="W1"]')
+    p.click(confirmar)
     p.wait_for_timeout(900)
     b.ok("Tarjeta: «Confirmar» deja la cita en Confirmada sola", job(p, "W1")["st"] == "Confirmada", job(p, "W1")["st"])
     b.ok("Confirmar no toca las horas apartadas", slots(p, "W1") == [D + "_0900", D + "_0930"], slots(p, "W1"))
     b.ok("Confirmar conserva la marca de WhatsApp del Worker y no escribe otras", [k for k in job(p, "W1") if k.startswith("wa")] == ["waC"] and job(p, "W1")["waC"] == 5, job(p, "W1"))
     # 2) Rechazar: el primer toque abre una hoja; el «Sí» de la hoja es el enlace a WhatsApp (sin confirm() nativo)
-    b.ok("«Rechazar» sale en la reserva de la página por confirmar", p.locator('#dayList [data-rj="W2"]').count() == 1)
-    b.ok("«Rechazar» NO sale en la cita hecha a mano ni en la ya confirmada", p.locator('#dayList [data-rj="M1"]').count() == 0 and p.locator('#dayList [data-rj="W1"]').count() == 0)
+    if sencilla:
+        for i in ("M1", "W1"):
+            ficha(p, i)
+            b.ok("Sencilla: no permite rechazar " + i, i in p.inner_text("#snH h3") and not p.locator('#snH [data-a="rechazar"]').count())
+            p.evaluate("()=>closeSheet(true)")
+        ficha(p, "W2")
+        mapa = p.locator("#snH .mapc")
+        b.ok("Sencilla: la ubicación abre las coordenadas de W2 sin salirse de la hoja",
+             mapa.is_visible() and "9.9981,-84.1198" in mapa.get_attribute("href") and "Abrir" in mapa.inner_text()
+             and mapa.evaluate("e=>{const m=e.getBoundingClientRect(),h=e.closest('#snH').getBoundingClientRect();return m.left>=h.left-.5&&m.right<=h.right+.5}"))
+    else:
+        b.ok("«Rechazar» NO sale en la cita hecha a mano ni en la ya confirmada", p.locator('#dayList [data-rj="M1"]').count() == 0 and p.locator('#dayList [data-rj="W1"]').count() == 0)
+    b.ok("«Rechazar» sale en la reserva de la página por confirmar", p.locator(rechazar).count() == 1 and p.is_visible(rechazar))
     p.evaluate("()=>{window.__CONF=0;window.confirm=function(){window.__CONF++;return true}}")
-    p.click('#dayList [data-rj="W2"]')
+    p.click(rechazar)
     p.wait_for_timeout(500)
     b.ok("Rechazar: abre una hoja con el mensaje y NO usa el confirm() del navegador", p.locator("#shC #rejGo").is_visible() and p.evaluate("()=>window.__CONF") == 0)
     r = txt(p, "#shC #rejGo")
@@ -80,9 +114,11 @@ with Banco() as b:
     p.click("#shC #rejNo")
     p.wait_for_timeout(900)
     b.ok("Rechazar: «No, dejarla» cierra la hoja y la cita sigue igual", job(p, "W2")["st"] == "Por confirmar" and len(slots(p, "W2")) == 2 and not p.evaluate("()=>document.getElementById('sh').classList.contains('on')"), job(p, "W2")["st"])
-    p.click('#dayList [data-rj="W2"]')
+    if sencilla:
+        ficha(p, "W2")
+    p.click(rechazar)
     p.wait_for_timeout(500)
-    p.evaluate("()=>{var a=document.getElementById('rejGo');a.click();a.click()}")  # doble toque
+    p.dblclick("#shC #rejGo")
     p.wait_for_timeout(1300)
     b.ok("Rechazar: la cita pasa a Cancelada", job(p, "W2")["st"] == "Cancelada", job(p, "W2")["st"])
     b.ok("Rechazar: la hora queda libre", slots(p, "W2") == [], slots(p, "W2"))
@@ -90,6 +126,12 @@ with Banco() as b:
     b.ok("Rechazar: no borra la marca de WhatsApp que anotó el Worker", job(p, "W2").get("waE") == "tel", job(p, "W2"))
     b.ok("Rechazar: con doble toque se guarda una sola vez", len([x for x in b.escrituras(p, "biz/U1/jobs/W2") if x[1] == "biz/U1/jobs/W2"]) == 1, b.escrituras(p, "biz/U1/jobs/W2"))
     b.ok("Sin HTML roto ni errores de JavaScript", not html_mal(p) and not p.errs, [html_mal(p)[:2], p.errs[:2]])
+    p.context.close()
+
+
+with Banco() as b:
+    tarjetas(b, sencilla=True)
+    tarjetas(b, sencilla=False)
 
     # 3) Detalle de la cita: mismos botones, mismo resultado
     d, u = datos()
@@ -142,9 +184,16 @@ with Banco() as b:
     b.ok("Detalle viejo: sin errores de JavaScript", not p.errs, p.errs[:3])
 
     # 5) y 8) motivo en la tarjeta, corregir número y mapita
-    d, u = datos()
-    p = abrir_app(b, d, u, antes=NOABRE)
-    ir(p)
+    p = agenda(b, sencilla=True)
+    p.click('#snAg [data-a="mas"]')
+    p.locator('#dayList .job[data-id="W2"] .wfix').wait_for()
+    b.ok("Sencilla ampliada: motivo y acción para el teléfono de W2",
+         "ese número no tiene WhatsApp" in p.inner_text('#dayList .job[data-id="W2"]'))
+    p.click('#dayList .job[data-id="W2"] .wfix')
+    p.wait_for_timeout(800)
+    b.ok("Sencilla ampliada: al corregir se enfoca el teléfono", p.is_visible("#jT") and p.evaluate("()=>document.activeElement.id==='jT'"))
+    p.context.close()
+    p = agenda(b, sencilla=False)
     t = p.evaluate("()=>document.querySelector('#dayList .job[data-id=\"W2\"]').innerText")
     b.ok("Tarjeta: dice el motivo cuando no salió el WhatsApp", "ese número no tiene WhatsApp" in t, t)
     b.ok("Tarjeta: «Corregir el número» abre la cita con el teléfono listo para editar",

@@ -58,6 +58,8 @@ try:
             ok = os.path.isfile(f)
             im = Image.open(f) if ok else None
             b.ok(s + ": la imagen es JPG de 1200×630 y pesa menos de 300 KB", ok and im.format == "JPEG" and im.size == (1200, 630) and os.path.getsize(f) < 300_000, ok and (im.size, os.path.getsize(f)))
+            if im is not None:
+                im.close()
         raro = open(os.path.join(tmp, "con-foto", "reservar.html"), encoding="utf-8").read()
         b.ok("Nombre con <, comillas y emoji sale escapado en la vista previa", "<Nuevo>" not in raro and "&lt;Nuevo&gt;" in raro and '"Hijos"' not in raro)
 

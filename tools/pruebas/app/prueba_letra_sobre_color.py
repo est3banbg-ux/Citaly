@@ -54,7 +54,7 @@ def tarjeta(b, color, modo, ancho=390, citas=False):
         for i, (f, h, st) in enumerate((("2026-12-28", "11:30", "Confirmada"), ("2026-12-28", "15:00", "Confirmada"), ("2026-12-27", "10:00", "Lista"))):
             d["biz/U1/jobs/c%d" % i] = {"id": "c%d" % i, "cli": "Cliente %d" % i, "tel": "8888000%d" % i, "items": ["Lavado básico"], "lines": [{"n": "Lavado básico", "p": 8000}], "date": f, "time": h,
                                        "dur": 60, "sub": 8000, "disc": 0, "fee": 0, "total": 8000, "st": st, "ubic": "9.93,-84.08", **({"pays": []} if st == "Lista" else {})}
-    p = b.abrir("/app/", d, u, espera=1500, ancho=ancho, alto=900, reducir=True, antes=RELOJ + VIGIA + "try{localStorage.setItem('citaly_mode','%s')}catch(e){}" % modo)
+    p = b.abrir("/app/?sencilla=0", d, u, espera=1500, ancho=ancho, alto=900, reducir=True, antes=RELOJ + VIGIA + "try{localStorage.setItem('citaly_mode','%s')}catch(e){}" % modo)
     p.wait_for_function("()=>document.querySelector('#hero .hero')", timeout=8000); p.add_style_tag(content=LIBRE)
     p.evaluate("()=>document.querySelector('#hero .hero').scrollIntoView({block:'center'})"); p.wait_for_timeout(200)
     return p
@@ -68,10 +68,11 @@ def peores(r):
     return sorted(r.items(), key=lambda z: z[1])[:4]
 
 
+# La tarjeta .hero y el encabezado de acceso pertenecen a las vistas clásicas.
 with Banco(nombre="letra sobre color") as b:
     for modo, m in (("light", "claro"), ("dark", "oscuro")):
         for acc, n in (("", "el morado de siempre"), ("#ffe066", "amarillo escogido"), ("#e07a20", "naranja escogido")):
-            p = b.abrir("/app/", {}, None, espera=1300, ancho=390, alto=850, reducir=True, antes="try{localStorage.setItem('citaly_mode','%s');%s}catch(e){}" % (
+            p = b.abrir("/app/?entrada=0", {}, None, espera=1300, ancho=390, alto=850, reducir=True, antes="try{localStorage.setItem('citaly_mode','%s');%s}catch(e){}" % (
                 modo, "localStorage.setItem('citaly_ap','{\"acc\":\"%s\"}')" % acc if acc else ""))
             fuera = lee(p, "#aHint"); r = lee(p, "#auth .hero")
             b.ok("Iniciar sesión · %s · %s: el nombre y la frase se leen" % (m, n), bien(r, ("citaly", "Tu agenda, tus clientes")) and not p.errs, (peores(r), p.errs))

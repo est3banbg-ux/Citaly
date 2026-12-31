@@ -15,7 +15,15 @@ with Banco() as b:
     datos, usuario = negocio()
     for ancho in (360, 390, 1280):
         p = abrir_app(b, datos, usuario, "nitro", ancho=ancho)
-        p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click();document.getElementById('fab').click()}"); p.wait_for_timeout(700)
+        p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}")
+        if ancho < 1024:
+            p.locator("#snCab .sn-fe").wait_for(state="visible")
+            b.ok("[%d px] la fecha y los botones de la cabecera sencilla caben" % ancho,
+                 p.evaluate("""()=>{const f=document.querySelector('#snCab .sn-fe b');
+                   return f.textContent.trim().length>0 && f.scrollWidth<=f.clientWidth+1 &&
+                     [...document.querySelectorAll('#snCab button')].every(x=>x.getBoundingClientRect().right<=innerWidth+1)}"""))
+        p.locator('#snPx [data-a="agendar"]' if ancho < 1024 else '#fab').click(timeout=4000)
+        p.wait_for_timeout(700)
         # la hora más larga que puede salir: «10:30 am · ocupado»
         p.evaluate("()=>{var h=document.getElementById('jH'),o=[].find.call(h.options,o=>o.value==='10:30')||h.options[h.options.length-1];o.text=o.text.replace(/ · ocupado$/,'')+' · ocupado';h.value=o.value}")
         w, libre, t = p.evaluate(CABE_HORA)
@@ -23,6 +31,7 @@ with Banco() as b:
         b.ok("[%d px] Nueva cita: el campo de Día sigue completo" % ancho, p.evaluate("()=>document.getElementById('jD').getBoundingClientRect().width>=150"))
         b.ok("[%d px] sin errores de JS" % ancho, not p.errs, p.errs)
 
+    # El título #bn solo se presenta en la cabecera clásica. La sencilla muestra la fecha.
     NOMBRE = """()=>{var h=document.getElementById('bn'),r=h.getBoundingClientRect(),c=getComputedStyle(h),lh=parseFloat(c.lineHeight)||parseFloat(c.fontSize)*1.2,
       bs=[].map.call(document.querySelectorAll('.top .ib'),b=>b.getBoundingClientRect()).filter(x=>x.width>0),
       choca=bs.some(x=>!(x.right<=r.left||x.left>=r.right||x.bottom<=r.top||x.top>=r.bottom));
@@ -32,7 +41,7 @@ with Banco() as b:
                          ("Supercalifragilisticoespialidosodetailingcartagoalajuela", "una sola palabra larguísima"), ("Car keyss Detailing Heredia", "mediano")):
         d2, u2 = negocio(name=nombre)
         for ancho in (360, 390, 1280):
-            q = abrir_app(b, d2, u2, "nitro", ancho=ancho)
+            q = abrir_app(b, d2, u2, "nitro", ruta="/app/?sencilla=0", ancho=ancho)
             q.wait_for_timeout(300)
             e = q.evaluate(NOMBRE)
             b.ok("[%d px] nombre %s: un solo renglón, sin montarse en los botones ni ensanchar la pantalla" % (ancho, caso),
@@ -46,7 +55,7 @@ with Banco() as b:
                 b.ok("[%d px] nombre mediano: se achica y cabe entero (sin «…»)" % ancho, e["fs"] < 34 and not e["corta"], e)
     # si cambia el ancho (girar el celular), se vuelve a medir
     d2, u2 = negocio(name="Car keyss Detailing Heredia")
-    q = abrir_app(b, d2, u2, "nitro", ancho=360)
+    q = abrir_app(b, d2, u2, "nitro", ruta="/app/?sencilla=0", ancho=360)
     a = q.evaluate(NOMBRE)["fs"]; q.set_viewport_size({"width": 800, "height": 850}); q.wait_for_timeout(300)
     z = q.evaluate(NOMBRE)
     b.ok("Al ensancharse la pantalla el nombre vuelve a crecer", z["fs"] > a and z["renglones"] == 1, (a, z))

@@ -1,6 +1,6 @@
 """Asistente con IA (app/ia.js), el chat que hace cosas: abrir, pedir una cita, cancelar, hora ocupada, privacidad, WhatsApp,
 textos peligrosos y fallas. El Worker es de mentira (ia_ayuda.WORKER) y revisa cada pedido con las reglas del Worker real.
-1. ia.js NO se baja al abrir la app; el chat se abre desde la Agenda (acceso de abajo, tarjeta, ✨ de arriba), desde Ajustes
+1. ia.js NO se baja al abrir la app; el chat se abre desde ambas agendas (cabecera, tarjeta, acceso clásico), desde Ajustes
    (fila → ajuste → «Abrir el asistente») y desde la barra lateral de la compu.
 2. Pedir una cita: buscar_cliente + horas_libres → proponer_cita → ficha → Confirmar: lo que se escribe en Firestore es lo mismo
    que crear esa cita a mano en «Nueva cita» (mismos campos, mismos slots) y el teléfono lo pone la app.
@@ -13,7 +13,8 @@ textos peligrosos y fallas. El Worker es de mentira (ia_ayuda.WORKER) y revisa c
 import json, os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(__file__))
 from ia_ayuda import (valida_worker, Banco, demo, abrir, chat, manda, toca, cola, resultado, pedidos, mal, conversacion, escrituras_citas, espera,
-                      R, T, U, HOY, MAN, PRIVADO, TELS, cita, fecha, html_mal, esperar)
+                      R, T, U, HOY, MAN, PRIVADO, TELS, cita, fecha, html_mal, esperar, WORKER, CUERPOS)
+from ayuda import PLANES, VIGIA
 
 SIN = lambda w: {k: v for k, v in w.items() if k not in ("id", "at", "upd")}
 
@@ -21,34 +22,58 @@ with Banco() as b:
     # ---------- 1) abrir: ia.js no se baja al abrir la app ----------
     d, u = demo()
     d["biz/U1/jobs/m1"] = cita("m1", "Laura Mora", "88112207", MAN, "08:00", "Encerado", "Por confirmar", dur=60, web=True, src="web")
-    p = abrir(b, d, u, "prueba")
     bajado = "()=>performance.getEntriesByType('resource').some(function(e){return /\\/app\\/ia\\.js/.test(e.name)})"
-    b.ok("[1] al abrir la app NO se descarga ia.js (y window.IA no existe)", not p.evaluate(bajado) and not p.evaluate("()=>!!window.IA"))
-    b.ok("[1] el acceso «Pedile algo a tu asistente» está en la Agenda", p.evaluate("()=>{var e=document.getElementById('iaPill');return !e.hidden&&getComputedStyle(e).display!=='none'&&/Pedile algo a tu asistente/.test(e.textContent)}"))
-    t = p.evaluate("()=>document.getElementById('iaCard').innerText")
-    b.ok("[1] tarjeta «Tu asistente» con un aviso calculado en el teléfono (cita de mañana sin confirmar)", "Tu asistente" in t and "Mañana tenés una cita sin confirmar." in t and "Ahora no" in t, t)
-    b.ok("[1] la tarjeta no gastó IA (ningún pedido al Worker)", p.evaluate("()=>window.__IAREQ.length") == 0)
-    p.evaluate("()=>document.getElementById('iaPill').click()")
-    esperar(p, "()=>!!document.getElementById('iaL')", 3000)
-    b.ok("[1] tocar el acceso abre el chat (y recién ahí se baja ia.js)", p.evaluate(bajado) and "¿Qué hacemos hoy?" in conversacion(p))
-    b.ok("[1] el chat no le pidió nada al Worker solo por abrirse", p.evaluate("()=>window.__IAREQ.length") == 0)
-    p.evaluate("()=>closeSheet()"); p.wait_for_timeout(400)
-    p.evaluate("()=>document.querySelector('#iaCard [data-iac=\"go\"]').click()")
-    esperar(p, "()=>window.__IAREQ.length>0", 3000); espera(p)
-    rq = pedidos(p)
-    b.ok("[1] el botón de la tarjeta abre el chat con el pedido ya escrito y lo envía", len(rq) == 1 and "confirmar las citas de mañana" in json.dumps(rq[0]["messages"], ensure_ascii=False), rq[:1])
-    p.evaluate("()=>closeSheet()"); p.wait_for_timeout(400)
-    p.evaluate("()=>document.getElementById('aiTop').click()"); p.wait_for_timeout(300)
+    cabecera = '#snCab [data-a="ia"]'
+    for vista, ruta in (("sencilla", "/app/"), ("clásica", "/app/?sencilla=0")):
+        p = b.abrir(ruta, dict(d, **{"subs/U1": PLANES["prueba"]}), u, espera=2200, antes=VIGIA + WORKER)
+        p.expose_function("__iaGuarda", lambda raw: CUERPOS.append(raw))
+        p.set_default_timeout(6000)
+        if p.is_visible(".nban.on .nbx"):
+            p.click(".nban.on .nbx")  # la app oculta el acceso inferior mientras esté el aviso
+        prefijo = "[1 · %s] " % vista
+        b.ok(prefijo + "al abrir la app NO se descarga ia.js (y window.IA no existe)", not p.evaluate(bajado) and not p.evaluate("()=>!!window.IA"))
+        if vista == "sencilla":
+            b.ok(prefijo + "solo el acceso del encabezado queda visible y tiene nombre accesible",
+                 p.is_visible(cabecera) and p.get_attribute(cabecera, "aria-label") == "Pedirle algo al asistente"
+                 and not any(p.is_visible(s) for s in ("#aiTop", "#iaPill", "#iaCard")))
+            acceso = cabecera
+            p.click('#snAg [data-a="mas"]')
+        else:
+            b.ok(prefijo + "el acceso «Pedile algo a tu asistente» está en la Agenda",
+                 p.is_visible("#iaPill") and "Pedile algo a tu asistente" in p.inner_text("#iaPill") and not p.is_visible(cabecera))
+            acceso = "#iaPill"
+        t = p.inner_text("#iaCard")
+        b.ok(prefijo + "tarjeta «Tu asistente» con un aviso calculado en el teléfono (cita de mañana sin confirmar)",
+             p.is_visible("#iaCard") and "Tu asistente" in t and "Mañana tenés una cita sin confirmar." in t and "Ahora no" in t, t)
+        b.ok(prefijo + "la tarjeta no gastó IA (ningún pedido al Worker)", not pedidos(p) and not p.evaluate(bajado))
+        p.click(acceso, timeout=5000)
+        p.wait_for_selector("#iaL", timeout=3000)
+        b.ok(prefijo + "tocar el acceso abre el chat (y recién ahí se baja ia.js)", p.evaluate(bajado) and "¿Qué hacemos hoy?" in conversacion(p))
+        b.ok(prefijo + "el chat no le pidió nada al Worker solo por abrirse", not pedidos(p))
+        p.evaluate("()=>closeSheet()"); p.wait_for_timeout(400)
+        p.click('#iaCard [data-iac="go"]', timeout=5000)
+        esperar(p, "()=>window.__IAREQ.length>0", 3000); espera(p)
+        rq = pedidos(p)
+        b.ok(prefijo + "el botón de la tarjeta abre el chat con el pedido ya escrito y lo envía",
+             p.is_visible("#iaL") and len(rq) == 1 and "confirmar las citas de mañana" in json.dumps(rq[0]["messages"], ensure_ascii=False), rq[:1])
+        p.evaluate("()=>closeSheet()"); p.wait_for_timeout(400)
+        if vista == "sencilla":
+            b.ok(prefijo + "sin errores", not p.errs and not html_mal(p) and not mal(p), (p.errs, html_mal(p)[:2], mal(p)))
+            p.context.close()
+    p.click("#aiTop"); p.wait_for_timeout(300)
     b.ok("[1] el ✨ de arriba abre el chat", p.evaluate("()=>document.getElementById('sh').classList.contains('iaSh')"))
-    p.evaluate("()=>{closeSheet(true);go('ajustes');document.querySelector('.set[data-s=\"ia\"]').click()}"); p.wait_for_timeout(400)
+    p.evaluate("()=>closeSheet(true)")
+    p.click('nav.tabs .mb-mi[aria-label^="Ajustes"]:visible, nav.tabs [data-v="ajustes"]:visible')
+    p.click('.ajG[data-g="web"]'); p.wait_for_timeout(550)
+    p.click('#ajPg-web .set[data-s="ia"]'); p.wait_for_timeout(400)
     t = p.evaluate("()=>document.getElementById('shC').innerText")
     b.ok("[1] en Ajustes, la fila «Asistente con IA» abre su ajuste", "¿Cómo lo querés?" in t and "Abrir el asistente" in t, t[:200])
-    p.evaluate("()=>document.getElementById('iaAb').click()"); p.wait_for_timeout(300)
+    p.click("#iaAb"); p.wait_for_timeout(300)
     b.ok("[1] …y «Abrir el asistente» abre el chat", p.evaluate("()=>!!document.getElementById('iaL')"))
     b.ok("[1] sin errores", not p.errs and not html_mal(p) and not mal(p), (p.errs, html_mal(p)[:2], mal(p)))
     p.context.close()
     p = abrir(b, d, u, "prueba", ancho=1280)
-    p.evaluate("()=>document.querySelector('nav.tabs .sbtn.ai').click()")
+    p.click('nav.tabs .sbtn.ai')
     esperar(p, "()=>!!document.getElementById('iaL')", 3000)
     b.ok("[1] compu: el botón «Asistente IA» de la barra lateral abre el chat", p.evaluate("()=>!!document.getElementById('iaL')") and not p.errs, p.errs)
     p.context.close()

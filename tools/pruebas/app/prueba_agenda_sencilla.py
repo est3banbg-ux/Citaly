@@ -1,5 +1,5 @@
-"""Agenda sencilla (opción apagada de fábrica, dic 2026): app/sencilla.js solo se baja con el enlace de prueba ?sencilla=1.
-La pantalla de Agenda dibujada como la muestra «Citaly más sencilla». Revisa: sin el enlace no cambia nada; con él, salen
+"""Agenda sencilla de C2 en teléfonos compatibles, con la opción de volver a la agenda clásica.
+Revisa las dos vistas. En la sencilla salen
 la cabecera con el día, cuánto falta para la próxima cita, el día en una línea, un renglón por cita, los espacios libres
 con su mensaje, las atendidas juntas, la tarjeta fija con sus dos botones (y su ✕), la hoja de cada cita, la del día y la
 de cobro en un toque; y que confirmar, cobrar, terminar, cambiar de estado, editar y borrar sigan pasando por la app."""
@@ -62,11 +62,25 @@ def plata(s): return int(re.sub(r"[^0-9]", "", s) or 0)
 
 with Banco() as b:
     datos, u = datos_de()
-    # ---- sin el enlace: nada cambia ----
-    for q in ("", "?sencilla=10", "?xsencilla=1"):
+    # Sin una opción exacta prevalece la agenda sencilla. Un valor inválido o repetido la apaga.
+    for q, sencilla in (("", True), ("?xsencilla=1", True), ("?xsencilla=0", True),
+                        ("?sencilla=%31", True), ("?sencilla=10", False), ("?sencilla", False),
+                        ("?sencilla=", False), ("?sencilla=0", False), ("?sencilla=1&sencilla=0", False),
+                        ("?sencilla=1&sencilla=1", False)):
         p = b.abrir("/app/" + q, datos, u, espera=2400, ancho=390, alto=760, antes=RELOJ)
         e = p.evaluate("()=>({m:!!window.CITALY_SENCILLA,css:!!document.getElementById('sn-css'),ag:!!document.getElementById('snAg'),cl:document.documentElement.className,s:[].slice.call(document.scripts).filter(function(s){return /sencilla\\.js/.test(s.src)}).length,top:document.querySelector('#main .top').getClientRects().length>0,dl:document.querySelectorAll('#dayList .job').length})")
-        b.ok("Sin el enlace exacto (%s): no se baja el archivo y la Agenda es la de siempre" % (q or "sin nada"), not e["m"] and not e["css"] and not e["ag"] and e["s"] == 0 and "sn-" not in e["cl"] and e["top"] and e["dl"] == 6 and not p.errs, e)
+        if sencilla:
+            v = p.evaluate(VE)
+            b.ok("Agenda sencilla en /app/" + q, e["m"] and e["css"] and e["ag"]
+                 and e["s"] == 1 and not e["top"] and v["cab"] and v["viejo"] == 0
+                 and len(v["blo"]) == 6 and v["gr"] == "Andrés Quesada llega en"
+                 and not p.errs, (e, v["gr"], p.errs))
+        else:
+            b.ok("Agenda clásica sin cargar sencilla.js en /app/" + q,
+                 not e["m"] and not e["css"] and not e["ag"] and e["s"] == 0
+                 and "sn-" not in e["cl"] and e["top"] and e["dl"] == 6
+                 and p.is_visible("#dayList .job") and not p.errs, (e, p.errs))
+        p.context.close()
     p = b.abrir("/app/?sencilla=1", datos, u, espera=2400, ancho=1280, alto=800, antes=RELOJ, movil=False)
     e = p.evaluate(VE)
     b.ok("En la compu (1280 px) la Agenda queda como siempre aunque venga el enlace", e["top"] and not e["cab"] and not e["pxv"] and e["viejo"] >= 2 and not p.errs, e)
@@ -79,7 +93,8 @@ with Banco() as b:
 
     for ancho in (390, 360):
         n = "%d px · " % ancho
-        p = b.abrir("/app/?sencilla=1", datos, u, espera=2400, ancho=ancho, alto=760, antes=RELOJ)
+        ruta = "/app/" if ancho == 390 else "/app/?sencilla=1"
+        p = b.abrir(ruta, datos, u, espera=2400, ancho=ancho, alto=760, antes=RELOJ)
         p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}")
         e = p.evaluate(VE)
         b.ok(n + "se enciende: cabecera nueva, la de siempre escondida y los bloques viejos fuera de la vista", "sn-on" in e["cl"] and "sn-ag" in e["cl"] and e["cab"] and not e["top"] and e["viejo"] == 0, e)
@@ -210,3 +225,19 @@ with Banco() as b:
     p = b.abrir("/app/?sencilla=1", datos, u, espera=2400, ancho=390, alto=760, antes=RELOJ, reducir=True)
     p.click('#snPx [data-a="cobrar"]'); p.wait_for_timeout(400); p.click('#snH [data-v="SINPE"]'); p.wait_for_timeout(1100)
     b.ok("Con «reducir movimiento»: cobrar igual guarda y cierra la hoja", p.evaluate("()=>jNow('j2').pays.length") == 1 and not abierta(p) and not p.errs, p.errs)
+
+    # Mismo horario, distinto profesional. El botón de cada cita conserva su destino.
+    juntas, u = datos_de()
+    juntas["biz/U1/jobs/j3"]["time"] = "11:00"
+    p = b.abrir("/app/", juntas, u, espera=2400, ancho=360, alto=760, antes=RELOJ)
+    p.evaluate("()=>{var x=document.querySelector('.nban .nbx');if(x)x.click()}")
+    p.wait_for_timeout(400)
+    sel = '#snAg .sn-dia button[data-i="%s"]'
+    a, z = [p.locator(sel % i).bounding_box() for i in ("j2", "j3")]
+    b.ok("Dos citas a las 11 se alinean en filas distintas", a and z and abs(a["x"]-z["x"]) < 1
+         and (a["y"]+a["height"] <= z["y"] or z["y"]+z["height"] <= a["y"]), (a, z))
+    for i, esperado in (("j2", "Andrés Quesada"), ("j3", "Marco Jiménez")):
+        p.locator(sel % i).click(timeout=4000)
+        p.wait_for_timeout(450)
+        b.ok("La barra abre la cita de " + esperado, abierta(p) and p.inner_text("#snH h3") == esperado and not p.errs, p.errs)
+        cierra(p)

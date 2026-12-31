@@ -26,6 +26,14 @@
   function m(R,k,v){(R.mal[k]=R.mal[k]||[]).push(v)}
   var CANV=document.createElement("canvas").getContext("2d");
 
+  /* En ciertos controles nativos, clientWidth ya descuenta el relleno.
+     Medir la caja de contenido CSS, sin descontar los mismos píxeles dos veces. */
+  function anchoTexto(e,c){
+    var ancho=parseFloat(c.width);
+    if(c.boxSizing==="border-box")ancho-=parseFloat(c.borderLeftWidth)+parseFloat(c.borderRightWidth)+parseFloat(c.paddingLeft)+parseFloat(c.paddingRight);
+    return Math.min(e.clientWidth,ancho)
+  }
+
   function comun(R,raiz){
     var todos=[].slice.call(raiz.querySelectorAll("*")),V=todos.filter(vis);
     V.forEach(function(e){var c=cs(e);
@@ -37,8 +45,8 @@
         if(!hijoElip&&e.scrollWidth>e.clientWidth+2&&e.clientWidth>0)m(R,"cortado",nom(e)+" ("+e.scrollWidth+" > "+e.clientWidth+")")}
       /* campo de texto con lo escrito cortado (solo textos cortos: uno largo puede correrse dentro del campo) */
       if(e.matches("input[type=text],input[type=number],input[type=tel],input[type=email],input:not([type])")){var t=e.value||e.placeholder||"";
-        if(t&&t.length<=24){CANV.font=c.fontWeight+" "+c.fontSize+" "+c.fontFamily;var w=CANV.measureText(t).width,lib=e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-(e.type==="number"?0:0);
-          if(w>lib+1)m(R,"entrada",nom(e)+" «"+t+"» ("+Math.round(w)+" > "+Math.round(lib)+")")}}
+        if(t&&t.length<=24){CANV.font=c.fontWeight+" "+c.fontSize+" "+c.fontFamily;var w=CANV.measureText(t).width,lib=anchoTexto(e,c);
+          if(!isFinite(lib)||w>lib+1||e.scrollWidth>e.clientWidth+1)m(R,"entrada",nom(e)+" «"+t+"» ("+(w>lib+1?Math.round(w)+" > "+Math.round(lib):"desborde interno "+e.scrollWidth+" > "+e.clientWidth)+")")}}
       /* hora (input time): «08:00 AM» entero. El reloj de Chrome (~22 px) solo se cuenta con mouse: en el celular se esconde en Horario */
       if(e.matches("input[type=time]")&&e.value){CANV.font=c.fontWeight+" "+c.fontSize+" "+c.fontFamily;
         var w3=CANV.measureText("08:00 AM").width+4,ind=(matchMedia("(pointer:coarse)").matches&&e.closest(".hrow"))?0:24,lib3=e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-ind;

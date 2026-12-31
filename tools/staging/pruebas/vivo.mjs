@@ -104,7 +104,9 @@ const reservas = async () => {
   // Dueño ficticio en el emulador de Auth (correo de ejemplo reservado, nunca real)
   const alta = await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=staging`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "duena.ficticia@example.com", password: "clave-ficticia-123", returnSecureToken: true }) })).json();
   const BID = alta.localId; ok("sesion", "alta del dueño ficticio en el emulador de Auth", !!BID);
-  const manana = new Date(Date.now() + 86400000), dia = manana.toISOString().slice(0, 10);
+  // Mañana en Costa Rica, también entre medianoche UTC y las 6 UTC.
+  const dia = new Date(Date.now() + 86400000 - 6 * 3600000).toISOString().slice(0, 10);
+  const fin = (hora) => Date.parse(dia + "T" + hora + ":00-06:00") + 60 * 60000;
   await siembra(`subs/${BID}`, { status: "active", until: new Date(Date.now() + 30 * 86400000), plan: "turbo" });
   await siembra(`est/${BID}`, { status: "active", until: new Date(Date.now() + 30 * 86400000) });
   await siembra(`biz/${BID}`, { name: "Negocio Ficticio Staging", slug: "negocio-ficticio-staging", lanes: 1 });
@@ -114,19 +116,26 @@ const reservas = async () => {
   const pub = await F.getDoc(F.doc(db, "pub/negocio-ficticio-staging")); ok("reservas", "lee la página pública del negocio", pub.exists() && pub.data().biz === BID);
   const est = await F.getDoc(F.doc(db, `est/${BID}`)); ok("reservas", "lee si el negocio está al día", est.exists());
   // La cita, igual que r/index.html (mk(true)): jobs + slots + holds + mine en un solo lote
-  const cita = (id, tel, tk, hora, bid = BID) => { const at = Date.now(), b = F.writeBatch(db);
+  const cita = (id, tel, tk, hora, bid = BID, exceso = 0) => { const at = Date.now(), b = F.writeBatch(db);
     b.set(F.doc(db, `biz/${bid}/jobs/${id}`), { id, cli: "Cliente A", tel, items: ["Lavado ficticio"], lines: [{ n: "Lavado ficticio", p: 5000 }], date: dia, time: hora, dur: 60, sub: 5000, disc: 0, fee: 0, total: 5000, veh: "", ubic: "", addr: "", zone: "", zask: false, how: "", note: "", st: "Por confirmar", web: true, src: "web", at, tk });
     for (const k of [hora.replace(":", ""), String(+hora.slice(0, 2)) + "30"].map((x) => `${dia}_${x.padStart(4, "0")}`)) b.set(F.doc(db, `biz/${bid}/slots/${k}`), { date: dia, t: k.split("_")[1], job: id, at });
-    b.set(F.doc(db, `biz/${bid}/holds/${tel}`), { job: id, until: F.Timestamp.fromDate(new Date(Date.now() + 2 * 86400000)), at });
+    b.set(F.doc(db, `biz/${bid}/holds/${tel}`), { job: id, until: F.Timestamp.fromMillis(fin(hora) + exceso), at });
     b.set(F.doc(db, `biz/${bid}/mine/${tk}`), { job: id, cli: "Cliente A", tel, date: dia, time: hora, dur: 60, items: ["Lavado ficticio"], total: 5000, zone: "", st: "activa", at });
-    return b.commit().then(() => true, () => false); };
+    return b.commit().then(() => true, (e) => {
+      if (e.code !== "permission-denied") throw e;
+      return false;
+    }); };
   const TK = "tokficticio0123456789ab";
+  // La misma cita debe rechazarse con un minuto extra y admitirse al corregir solo la vigencia.
+  ok("reservas", "se rechaza un apartado un minuto más largo que la cita", !(await cita("1765700000001", "60000001", TK, "10:00", BID, 60000)));
   ok("reservas", "cliente sin sesión reserva (cita, bloques, retención y «Mi cita»)", await cita("1765700000001", "60000001", TK, "10:00"));
   const mine = await F.getDoc(F.doc(db, `biz/${BID}/mine/${TK}`)); ok("reservas", "«Mi cita» se abre con su enlace", mine.exists() && mine.data().st === "activa");
   ok("reservas", "otra persona no puede tomar la misma hora", !(await cita("1765700000002", "60000002", "tokficticio0123456789cd", "10:00")));
   ok("reservas", "el mismo teléfono no aparta otra cita seguida", !(await cita("1765700000003", "60000001", "tokficticio0123456789ef", "14:00")));
   ok("reservas", "otra hora libre con otro teléfono sí", await cita("1765700000004", "60000004", "tokficticio0123456789gh", "15:00"));
   const libres = await F.getDocs(F.query(F.collection(db, `biz/${BID}/slots`), F.where("date", "==", dia))); ok("reservas", "las horas ocupadas se ven sin datos personales", libres.size === 4 && libres.docs.every((d) => Object.keys(d.data()).sort().join() === "at,date,job,t"));
+  ok("reservas", "los cuatro bloques son exactamente de las dos citas aceptadas", libres.docs.map((d) => d.id + "=" + d.data().job).sort().join("|") ===
+    ["1000=1765700000001", "1030=1765700000001", "1500=1765700000004", "1530=1765700000004"].map((s) => dia + "_" + s).join("|"));
   let negado = false; try { await F.getDocs(F.collection(db, `biz/${BID}/jobs`)); } catch { negado = true; } ok("reservas", "sin sesión no se leen las citas", negado);
   await siembra(`subs/${BID}`, { status: "suspended", until: new Date(Date.now() + 30 * 86400000) });
   ok("reservas", "negocio suspendido: no acepta reservas", !(await cita("1765700000005", "60000005", "tokficticio0123456789ij", "16:00")));
@@ -135,6 +144,11 @@ const reservas = async () => {
   const appD = initializeApp({ projectId: PROY, apiKey: "staging-sin-clave" }, "duena"); const auD = A.getAuth(appD); A.connectAuthEmulator(auD, AUTH, { disableWarnings: true });
   const dbD = F.getFirestore(appD); F.connectFirestoreEmulator(dbD, "127.0.0.1", 8080);
   await A.signInWithEmailAndPassword(auD, "duena.ficticia@example.com", "clave-ficticia-123"); ok("sesion", "la dueña ficticia inicia sesión en el emulador", auD.currentUser?.uid === BID);
+  for (const [tel, job, horaFin] of [["60000001", "1765700000001", "11:00"], ["60000004", "1765700000004", "16:00"]]) {
+    const h = await F.getDoc(F.doc(dbD, "biz/" + BID + "/holds/" + tel));
+    ok("reservas", "apartado propio hasta las " + horaFin + " de Costa Rica", h.exists() && h.data().job === job &&
+      h.data().until.toMillis() === Date.parse(dia + "T" + horaFin + ":00-06:00"));
+  }
   const jobs = await F.getDocs(F.collection(dbD, `biz/${BID}/jobs`)); ok("sesion", "la dueña ve sus citas", jobs.size === 2, "citas " + jobs.size);
   ok("sesion", "la dueña confirma una cita", await F.updateDoc(F.doc(dbD, `biz/${BID}/jobs/1765700000001`), { st: "Confirmada" }).then(() => true, () => false));
   const appM = initializeApp({ projectId: PROY, apiKey: "staging-sin-clave" }, "malpw2"); const auM = A.getAuth(appM); A.connectAuthEmulator(auM, AUTH, { disableWarnings: true });

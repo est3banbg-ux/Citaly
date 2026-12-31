@@ -23,8 +23,12 @@ with Banco() as b:
     p = abrir_cita(b, estado(p), tk=tkA)
     mover(p, dia(5), "10:00")
     b.ok("Control: A quedó movida al domingo", estado(p)["biz/U1/mine/" + tkA]["date"] == dia(5) and not negado(p), negado(p))
-    # 3) Jueves 7:00: reserva B (el apartado de A venció el miércoles 10:00)
-    p = b.abrir("/r/?n=prueba", estado(p), antes=reloj(H(dia(2), 7))); activar_reglas(p)
+    actual = estado(p)
+    hold = actual["biz/U1/holds/88887777"]
+    b.ok("El apartado sigue la cita trasladada", hold["until"]["__ts"] == ms_cr(H(dia(5), 11)), hold)
+    # 3) Reproducir el estado histórico que aún puede tener una reserva de la página anterior.
+    hold["until"] = {"__ts": ms_cr(H(dia(1), 10))}
+    p = b.abrir("/r/?n=prueba", actual, antes=reloj(H(dia(2), 7))); activar_reglas(p)
     reservar(p, [1], dia(3), "09:00")
     b.ok("Control: B se reservó con el mismo número", p.locator("#ok").is_visible() and len(jobs(p)) == 2, negado(p))
     # 4) Jueves 8:00: quiere cancelar A (faltan 3 días)

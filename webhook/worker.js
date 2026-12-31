@@ -1551,9 +1551,287 @@ async function pruebaExtra(req, env) {
   return jr(req, { ok: true, until: nu, dias: EXTRA_DIAS });
 }
 
+// Mi cita. Las referencias privadas viajan en el cuerpo de batchGet, nunca en la URL.
+function mcRequire(ok) { if (!ok) throw new Error("Mi cita"); }
+function mcShape(o, keys) {
+  mcRequire(o && typeof o === "object" && !Array.isArray(o) &&
+    Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k)));
+}
+const mcDay = 86400000;
+function mcTime(t) {
+  mcRequire(typeof t === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t));
+  return Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+}
+function mcDate(s) {
+  mcRequire(typeof s === "string" && /^20\d\d-\d\d-\d\d$/.test(s));
+  const ms = Date.parse(s + "T00:00:00Z");
+  mcRequire(Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10) === s);
+  return ms;
+}
+async function mcBody(req) {
+  const max = 8192;
+  mcRequire(/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers.get("content-type") || "") &&
+    Number(req.headers.get("content-length") || 0) <= max && req.body);
+  const reader = req.body.getReader(), bytes = new Uint8Array(max);
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (n + value.length > max) { await reader.cancel(); mcRequire(false); }
+    bytes.set(value, n); n += value.length;
+  }
+  const raw = new TextDecoder("utf-8", {fatal:true}).decode(bytes.subarray(0,n));
+  const x = JSON.parse(raw), move = x?.accion === "mover";
+  mcRequire(move || x?.accion === "cancelar");
+  mcShape(x, ["biz","job","tk","accion","origen", ...(move ? ["destino"] : [])]);
+  mcShape(x.origen, ["date","time"]);
+  // También rechazar claves repetidas que JSON.parse habría reemplazado.
+  mcRequire((raw.match(/"(?:[^"\\]|\\.)*"\s*:/g) || []).length === (move ? 11 : 7));
+  for (const id of [x.biz,x.job]) mcRequire(typeof id === "string" && /^[A-Za-z0-9_-]{1,60}$/.test(id));
+  mcRequire(typeof x.tk === "string" && /^[a-zA-Z0-9_-]{20,64}$/.test(x.tk));
+  mcDate(x.origen.date); mcTime(x.origen.time);
+  if (move) {
+    const d=x.destino;
+    mcShape(d, ["date","time","ids"]); mcDate(d.date); mcTime(d.time);
+    mcRequire(d.date !== x.origen.date || d.time !== x.origen.time);
+    mcRequire(Array.isArray(d.ids) && d.ids.length >= 1 && d.ids.length <= 200 &&
+      d.ids.every(id => typeof id === "string" && /^20\d\d-\d\d-\d\d_\d{4}(?:_[1-9])?$/.test(id)));
+  }
+  return x;
+}
+function mcSchedule(p,j,d,now,own) {
+  const day=mcDate(d.date), dow=new Date(day).getUTCDay(), m=mcTime(d.time), h=p.hours?.[dow];
+  const end=m+Math.max(30,j.dur), close=p.cierre?.[d.date], zone=(p.zones||[]).find(z=>z.n===j.zone);
+  mcRequire(p.open !== false && h?.on && (!zone?.days?.length || zone.days.includes(dow)));
+  mcRequire(day >= Math.floor(now/mcDay)*mcDay && day <= (Math.floor(now/mcDay)+(+p.ahead||21))*mcDay);
+  mcRequire(day+m*60000-now > 7200000 && day+m*60000-now >= (+p.lead||0)*3600000);
+  const a=mcTime(h.a), z=h.b==="24:00"?1440:mcTime(h.b);
+  mcRequire(m>=a && m<z && (close==null || end<=close*60) && (!p.last || m<=mcTime(p.last)));
+  // La página permite inicios fijos para servicios largos, incluso si terminan al día siguiente.
+  if (p.fixed?.length) mcRequire(p.fixed.includes(d.time));
+  else {
+    let base=a;
+    if (p.brk?.a && p.brk?.b) {
+      const l=mcTime(p.brk.a), r=mcTime(p.brk.b);
+      if (l<r) { mcRequire(end<=l || m>=r); if(m>=r) base=Math.max(a,r); }
+    }
+    mcRequire(end<=z && (m-base)%([30,60,90,120].includes(+p.slot)?+p.slot:30)===0);
+  }
+  const lanes=Number(p.lanes??1);
+  mcRequire(Number.isInteger(lanes) && lanes>=1 && lanes<=10 && d.ids.length===Math.ceil(j.dur/30));
+  const active=p.quien ? (p.pros||[]).filter(q=>!q.off && q.n && q.k>=0 && q.k<lanes) : [];
+  const pros=active.length>=2 ? active : [];
+  mcRequire(new Set(pros.map(q=>+q.k)).size===pros.length);
+  const blocks=d.ids.map((id,i)=>{
+    const [date,t,k]=id.split("_"), lane=Number(k||0), min=m+i*30;
+    mcRequire(min<6000 && date===d.date && t===String(Math.floor(min/60)).padStart(2,"0")+String(min%60).padStart(2,"0") && lane<lanes);
+    return {id,date,t,lane,ms:day+min*60000};
+  });
+  // Sin selector o con menos de dos personas, la página solo asigna cupos.
+  let reassigned;
+  if(pros.length) {
+    const pro=pros.find(q=>+q.k===blocks[0].lane);
+    mcRequire(pro && blocks.every(b=>b.lane===+pro.k) && (!pro.days?.length || pro.days.includes(dow)));
+    // Igual que wkOf en la agenda, una asignación posterior puede ser
+    // más reciente que la reserva. No sustituir a quien solo está ocupado.
+    const assignedAt=+j.wkAt||j.at;
+    const assigned=pros.find(q=>+q.k===j.wk && (assignedAt>=(+q.at||0) || j.who===q.n));
+    const previous=new Set(own.map(o=>Number(o.id.split("_")[2]||0)));
+    const known=assigned || pros.find(q=>previous.size===1 && previous.has(+q.k) &&
+      j.at>=p.quienAt && j.at>=(+q.at||0));
+    if(known) mcRequire(known===pro);
+    if(!assigned) reassigned=pro;
+    if(pro.sv?.length) for(const name of j.items){
+      const svc=(p.services||[]).filter(s=>s.n===name || name.startsWith(s.n+" · ")).sort((a,b)=>b.n.length-a.n.length)[0];
+      mcRequire(svc && (pro.sv.map(String).includes(svc.n)||(svc.id!=null && pro.sv.map(String).includes(String(svc.id)))));
+    }
+  }
+  return {blocks,pros,dow,lanes,reassigned};
+}
+function mcIntervals(prefix,blocks) {
+  // Cada bloque ocupa 30 minutos. Para solaparse basta con que su inicio
+  // esté entre 29 min antes del primero y 29 min después del último.
+  const lo=blocks[0].ms-29*60000, hi=blocks[blocks.length-1].ms+29*60000;
+  const first=Math.floor(blocks[0].ms/mcDay)*mcDay-10*mcDay;
+  const filters=[];
+  const hhmm=m=>String(Math.floor(m/60)).padStart(2,"0")+String(m%60).padStart(2,"0");
+  for(let day=first;day<=hi;day+=mcDay) {
+    const path=prefix+new Date(day).toISOString().slice(0,10)+"_";
+    const bound=(op,id)=>({fieldFilter:{field:{fieldPath:"__name__"},op,value:{referenceValue:path+id}}});
+    // Los identificadores históricos conservan el día de inicio. Separar las
+    // horas de dos y tres cifras para mantener el orden lexicográfico.
+    for(const [min,max] of [[0,5999],[6000,15839]]){
+      const from=Math.max(min,(lo-day)/60000), to=Math.min(max,(hi-day)/60000);
+      if(from<=to)filters.push({compositeFilter:{op:"AND",filters:[
+        bound("GREATER_THAN_OR_EQUAL",hhmm(from)),bound("LESS_THAN",hhmm(to)+"~")
+      ]}});
+    }
+  }
+  return {compositeFilter:{op:"OR",filters}};
+}
+// Contar también citas sin asignar y de personas en pausa. Una cita desplazada
+// 15 minutos puede cruzar dos bloques sin consumir dos cupos simultáneos.
+function mcCapacity(schedule,near,job) {
+  const {blocks,pros,dow,lanes}=schedule;
+  const busy=near.filter(o=>o.data.job!==job).map(o=>{
+    const [date,t,k]=o.id.split("_");
+    mcRequire(date===o.data.date && +t.slice(-2)<60 && +t.slice(0,-2)<264);
+    return {lane:Number(k||0),job:o.data.job??o.id,ms:mcDate(date)+(+t.slice(0,-2)*60 + +t.slice(-2))*60000};
+  });
+  for(const b of blocks){
+    const overlaps=busy.filter(o=>Math.abs(o.ms-b.ms)<1800000);
+    mcRequire(!overlaps.some(o=>o.lane===b.lane));
+    if(pros.length){
+      const free=pros.filter(q=>(!q.days?.length || q.days.includes(dow)) && !overlaps.some(o=>o.lane===+q.k));
+      const extra=overlaps.filter(o=>!pros.some(q=>+q.k===o.lane));
+      mcRequire(free.length>new Set(extra.map(o=>o.job)).size);
+    } else {
+      const counts=new Map();
+      for(const o of overlaps){
+        if(!counts.has(o.job))counts.set(o.job,new Map());
+        const times=counts.get(o.job);
+        times.set(o.ms,(times.get(o.ms)||0)+1);
+      }
+      let used=0;
+      for(const times of counts.values())used+=Math.max(...times.values());
+      mcRequire(used<lanes);
+    }
+  }
+}
+// El dueño sincroniza mineExtra con límites de presentación. No copiar
+// el nombre cambiado ni otros campos privados al resumen del enlace.
+function mcSummary(j,m) {
+  mcRequire(Number.isSafeInteger(j.at) && j.at>0 &&
+    ["date","time","tel","at"].every(k=>j[k]===m[k]) &&
+    Number.isFinite(j.total) && Array.isArray(j.items) && j.items.length &&
+    j.items.every(v=>typeof v==="string") && Array.isArray(m.items));
+  const zone=j.zone??"", shown=m.zone??"";
+  mcRequire(typeof zone==="string" && typeof shown==="string");
+  const matches=(items,total,dur,z)=>m.total===total && m.dur===dur && shown===z &&
+    items.length===m.items.length && items.every((item,i)=>item===m.items[i]);
+  mcRequire(matches(j.items,j.total,j.dur,zone) ||
+    matches(j.items.slice(0,30).map(v=>v.slice(0,80)),Math.max(0,Math.round(j.total)),
+      Math.min(1440,j.dur),zone.slice(0,60)));
+}
+async function mcTransaction(env,x) {
+  const auth=await token(env), root=fs(env), prefix=root.slice(root.indexOf("projects/"))+"/";
+  const base="biz/"+x.biz, jobs=base+"/jobs/"+x.job, mine=base+"/mine/"+x.tk, slots=base+"/slots/";
+  const post=async (op,body)=>{
+    const r=await fetch(root+op,{method:"POST",redirect:"error",headers:{authorization:"Bearer "+auth,"content-type":"application/json"},body:JSON.stringify(body)});
+    // Solo una transacción abortada explícitamente es reintentable. Un corte de red no lo es.
+    if(op===":commit" && r.status===409){
+      const result=await r.json();
+      if(result?.error?.status==="ABORTED") throw mcAborted;
+    }
+    mcRequire(r.ok); return r.json();
+  };
+  const {transaction}=await post(":beginTransaction",{options:{readWrite:{}}});
+  mcRequire(transaction);
+  try {
+    const read=async paths=>{
+      const rows=await post(":batchGet",{transaction,documents:paths.map(k=>prefix+k)});
+      return paths.map(k=>{
+        const row=rows.find(r=>(r.found?.name||r.missing)===prefix+k);
+        mcRequire(row && !row.error);
+        return row.found;
+      });
+    };
+    const query=async (where,max)=>{
+      // Una fila centinela hace fallar toda la operación, nunca se usa un subconjunto.
+      const rows=await post("/"+base+":runQuery",{transaction,structuredQuery:{from:[{collectionId:"slots"}],
+        limit:max+1,select:{fields:["date","t","job"].map(fieldPath=>({fieldPath}))},
+        where}});
+      const result=[];
+      for(const row of rows) {
+        mcRequire(!row.error && (row.document||row.readTime));
+        if(!row.document)continue;
+        const doc=row.document, id=doc.name.slice((prefix+slots).length);
+        mcRequire(result.length<max && doc.name===prefix+slots+id && /^20\d\d-\d\d-\d\d_(?:[12]\d{2}|\d{2})[0-5]\d(?:_[1-9]\d?)?$/.test(id));
+        result.push({doc,id,data:dec(doc.fields)});
+      }
+      return result;
+    };
+    const [jd,md,bd]=await read([jobs,mine,base]);
+    mcRequire(jd&&md&&bd);
+    const j=dec(jd.fields), m=dec(md.fields), b=dec(bd.fields);
+    mcRequire(j.id===x.job && j.tk===x.tk && j.web===true && m.job===x.job && m.st==="activa" &&
+      ["Por confirmar","Confirmada"].includes(j.st) && j.date===x.origen.date && j.time===x.origen.time &&
+      Number.isInteger(j.dur) && j.dur>=1 && j.dur<=14400 && typeof j.tel==="string" && /^\d{7,15}$/.test(j.tel));
+    mcSummary(j,m);
+    const hold=base+"/holds/"+j.tel, dest=x.destino;
+    if(dest) mcRequire(typeof b.slug==="string" && /^[a-z0-9-]{1,60}$/.test(b.slug));
+    const [hd,pd]=await read([hold,...(dest?["pub/"+b.slug]:[])]);
+    const p=pd&&dec(pd.fields);
+    if(dest)mcRequire(p && p.biz===x.biz);
+    const offset=-6*3600000; // Mismo reloj de Costa Rica que finApartado en Mi cita.
+    const now=Date.now(), start=mcDate(j.date)+mcTime(j.time)*60000-offset;
+    mcRequire(start-now>12*3600000);
+    const own=await query({fieldFilter:{field:{fieldPath:"job"},op:"EQUAL",value:V(x.job)}},500);
+    mcRequire(own.every(o=>o.data.job===x.job));
+    const schedule=dest && mcSchedule(p,j,dest,now+offset,own);
+    const next=schedule?.blocks||[];
+    const old=new Set(own.map(o=>o.id)), keep=new Set(next.map(o=>o.id));
+    if(dest){
+      for(const o of own) if(keep.has(o.id)) {
+        mcRequire(o.data.date===dest.date && o.data.t===o.id.split("_")[1]);
+      }
+      const near=await query(mcIntervals(prefix+slots,next),8192);
+      mcCapacity(schedule,near,x.job);
+    }
+    const writes=[];
+    const guard=doc=>{mcRequire(doc.updateTime);return {updateTime:doc.updateTime}};
+    const remove=doc=>writes.push({delete:doc.name,currentDocument:guard(doc)});
+    function change(doc,fields,stamp=false){
+      writes.push({update:{name:doc.name,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:guard(doc),
+        ...(stamp?{updateTransforms:[{fieldPath:"chgAt",setToServerValue:"REQUEST_TIME"}]}:{})});
+    }
+    const dateTime=dest?{date:V(dest.date),time:V(dest.time)}:{};
+    const pro=schedule?.reassigned;
+    const assignment=pro?{wk:V(+pro.k),who:V(pro.n),wkAt:V(now)}:{};
+    change(jd,{...dateTime,...assignment,st:V(dest?"Por confirmar":"Cancelada"),key:V(x.tk),chg:V(dest?"movida":"cancelada")},true);
+    change(md,{...dateTime,...(dest?{}:{st:V("cancelada")}),upd:V(now)});
+    for(const o of own) if(!keep.has(o.id))remove(o.doc);
+    for(const n of next) if(!old.has(n.id))writes.push({update:{name:prefix+slots+n.id,fields:{
+      date:V(n.date),t:V(n.t),job:V(x.job),at:V(now)}},currentDocument:{exists:false}});
+    if(!hd || dec(hd.fields).job===x.job){
+      if(dest){
+        const fields={until:T(next[0].ms-offset+j.dur*60000),at:V(now)};
+        if(hd)change(hd,fields);
+        else writes.push({update:{name:prefix+hold,fields:{job:V(x.job),...fields}},currentDocument:{exists:false}});
+      } else if(hd)remove(hd);
+    }
+    const checkTime=Date.now();
+    mcRequire(start-checkTime>12*3600000 && (!dest || next[0].ms-offset-checkTime>7200000));
+    const result=await post(":commit",{transaction,writes});
+    mcRequire(result.commitTime && result.writeResults?.length===writes.length);
+  } catch(e) {
+    try { await post(":rollback",{transaction}); } catch {}
+    throw e;
+  }
+}
+const mcAborted=Symbol("transacción interrumpida");
+async function miCita(req,env) {
+  const origin=req.headers.get("origin");
+  const allowed=origin==="https://citalyapp.com" || origin==="https://www.citalyapp.com";
+  const headers={"cache-control":"no-store",vary:"Origin",...(allowed?cors(req):{})};
+  const reply=status=>Response.json({ok:status===200},{status,headers});
+  if(!allowed || new URL(req.url).search)return reply(403);
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+  if(req.method!=="POST")return reply(405);
+  let x;
+  try { x=await mcBody(req); } catch { return reply(400); }
+  try { await mcTransaction(env,x); return reply(200); } catch(e) {
+    if(e!==mcAborted)return reply(409);
+    // Releer y validar todo una sola vez, dejando que finalice la otra operación.
+    await new Promise(resolve=>setTimeout(resolve,80+Math.floor(Math.random()*260)));
+    try { await mcTransaction(env,x); return reply(200); } catch { return reply(409); }
+  }
+}
+
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
+    if (path === "/mi-cita") return miCita(req, env);
     if (path === "/prueba/extra") return req.method === "OPTIONS" ? new Response(null, { status: 204, headers: cors(req) }) : req.method === "POST" ? pruebaExtra(req, env) : new Response("ok");
     const im = path.match(/^\/ics\/([\w-]{1,60})\/([\w-]{10,60})\.ics$/);
     if (im) return ics(env, im[1], im[2]);

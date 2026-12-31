@@ -14,8 +14,9 @@
 """
 import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from ayuda import Banco, html_mal, esperar
+from ayuda import html_mal, esperar
 from comun.base import RAIZ
+from prueba_cobros_paso1_aviso import ambas_agendas, marcar_lista, abrir_ficha
 from cobros_ayuda import VIGIA_COBROS, negocio_cobros, cita, HOY, dia
 from ia_ayuda import abrir as abrir_ia, cola, R, U, T, chat, manda, resultado
 
@@ -36,7 +37,8 @@ def db(p, jid):
 
 def tocar_nc(p, nombre, k=0):
     """Toca «Ya no la voy a cobrar» de la k-ésima cita del cliente `nombre` en la lista abierta («Te deben» o el cierre)."""
-    return p.evaluate("([n,k])=>{var c=[...document.querySelectorAll('#shC .dbI')].find(x=>x.querySelector('.dbN b').textContent===n);if(!c)return false;var b=c.querySelectorAll('[data-dn]')[k];if(!b)return false;b.click();return true}", [nombre, k])
+    cliente = p.locator("#sh.on .dbI").filter(has=p.get_by_text(nombre, exact=True))
+    cliente.locator("[data-dn]").nth(k).click()
 
 
 def estrella(p, fecha, servicio):
@@ -50,7 +52,7 @@ def mes_inc(p, fecha):
     return p.evaluate("f=>{var d=pd(f);return monthSums(d.getFullYear(),d.getMonth()).inc}", fecha)
 
 
-with Banco() as b:
+def revisar(b):
     # ---------- reglas (sin cambiar firestore.rules) ----------
     rules = open(os.path.join(RAIZ, "firestore.rules"), encoding="utf-8").read()
     web = re.search(r"function citaWebOk\(jid, d\) \{\s*return d\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)", rules)
@@ -58,8 +60,16 @@ with Banco() as b:
     jobs = re.search(r"match /jobs/\{jid\} \{([\s\S]*?)\n      \}", rules)
     claves_web = re.findall(r"'(\w+)'", web.group(1)) if web else []
     b.ok("Reglas: la página de reservas NO puede crear nc/ncAt (citaWebOk es lista blanca y no las trae)", web and claves_web and "nc" not in claves_web and "ncAt" not in claves_web, claves_web)
-    b.ok("Reglas: el cliente con su link tampoco puede cambiarlas (selfEdit solo date, time, st, key, chg, chgAt)", self_ and "nc" not in self_.group(1), self_ and self_.group(1))
-    b.ok("Reglas: el dueño y su equipo (isOwner) actualizan la cita sin lista de claves", jobs and "allow update: if isOwner(bid) || selfEdit();" in jobs.group(1), jobs and jobs.group(1)[:200])
+    claves_cliente = re.findall(r"'(\w+)'", self_.group(1)) if self_ else []
+    b.ok("Reglas: el cliente con su link tampoco puede cambiarlas (selfEdit solo date, time, st, key, chg, chgAt)",
+         set(claves_cliente) == {"date", "time", "st", "key", "chg", "chgAt"}, claves_cliente)
+    # El dueño sigue siendo una alternativa independiente. El acceso con enlace exige
+    # además que se valide el cambio y se liberen los bloques correspondientes.
+    permisos = re.findall(r"allow\s+update:\s*if\s*([^;]+);", jobs.group(1)) if jobs else []
+    esperado = ("isOwner(bid)||(selfEdit()&&cambioOk(jid,resource.data,request.resource.data)"
+                "&&soltados(jid,resource.data,request.resource.data))")
+    b.ok("Reglas: el dueño y su equipo (isOwner) actualizan la cita sin lista de claves",
+         [re.sub(r"\s+", "", permiso) for permiso in permisos] == [esperado], permisos)
     imit = open(os.path.join(RAIZ, "tools/pruebas/reservas/ayuda.py"), encoding="utf-8").read()
     jc = re.search(r"var J_CLAVES=\[([^\]]*)\]", imit)
     b.ok("Imitación del banco (REGLAS_JS): tampoco deja nc/ncAt en una cita de la página", jc and '"nc"' not in jc.group(1) and '"ncAt"' not in jc.group(1), jc and jc.group(1))
@@ -74,6 +84,11 @@ with Banco() as b:
     d.update(cita("P1", "Paula Vargas", "84567890", HOY, [("Corte", 5000)], pays=[{"m": "SINPE", "a": 5000, "at": AHORA}], time="09:00"))
     p = abrir_ia(b, d, u, "turbo", antes=VIGIA_COBROS)
     p.evaluate("()=>{go('agenda');renderAg()}")
+    if p.sencilla:
+        mas = p.locator('#snAg [data-a="mas"]')
+        mas.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+        mas.click()
+    p.locator("#hDebe").wait_for()
     t0 = p.evaluate("()=>(document.getElementById('hDebe')||{}).textContent||''")
     b.ok("Antes: «Te deben ₡23 500 · 3 clientes»", num(t0.split("·")[0]) == 23500 and "3 clientes" in t0, t0)
     inc0 = {f: mes_inc(p, f) for f in (dia(-6), dia(-3), HOY)}
@@ -82,7 +97,8 @@ with Banco() as b:
     b.ok("Antes: cierre de hoy cobrado ₡8 000 (Paula + abono de Kevin) y por cobrar ₡12 500", c0 == {"tot": 8000, "due": 12500}, c0)
 
     # ---------- «Te deben»: el botón en cada cita, Cancelar no escribe nada ----------
-    p.evaluate("()=>debeSheet()"); p.wait_for_timeout(300)
+    p.locator("#hDebe").evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+    p.click("#hDebe"); p.wait_for_timeout(300)
     b.ok("«Te deben»: «Ya no la voy a cobrar» en CADA cita (también las 2 de Kevin)", p.evaluate("()=>document.querySelectorAll('#shC [data-dn]').length") == 4
          and p.evaluate("()=>[...document.querySelectorAll('#shC [data-dn]')].every(x=>x.textContent==='Ya no la voy a cobrar')"))
     conf0 = p.evaluate("()=>window.__CONF")
@@ -91,12 +107,12 @@ with Banco() as b:
     b.ok("La confirmación es una hoja de la app (sin confirm()) y dice claro que no cuenta como plata cobrada",
          p.evaluate("()=>window.__CONF") == conf0 and "¿Ya no la vas a cobrar?" in h and "no cuentan como plata cobrada" in h and "Fabián Castro" in h and re.search(r"Ya no la vas a cobrar\s*₡6\D000", h), h)
     n0 = len(b.escrituras(p, "biz/U1/jobs/"))
-    p.evaluate("()=>document.getElementById('ncNo').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #ncNo"); p.wait_for_timeout(300)
     b.ok("«Cancelar»: vuelve a «Te deben» y no escribe nada", hoja(p).startswith("⏳ Te deben") and "Fabián" in hoja(p) and len(b.escrituras(p, "biz/U1/jobs/")) == n0 and "nc" not in db(p, "F1"), hoja(p)[:80])
 
     # ---------- marcar: Fabián (sin abonos) y la cita vieja de Kevin (con abono de ₡2 000) ----------
     tocar_nc(p, "Fabián Castro"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.getElementById('ncOk').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #ncOk"); p.wait_for_timeout(500)
     f1 = db(p, "F1")
     b.ok("Confirmar: la cita queda con nc: 1 y ncAt", f1.get("nc") == 1 and isinstance(f1.get("ncAt"), (int, float)) and f1.get("ncAt") > 0 and f1.get("st") == "Lista" and f1.get("pays") == [], f1)
     h = hoja(p)
@@ -104,7 +120,7 @@ with Banco() as b:
     tocar_nc(p, "Kevin Rojas", 0); p.wait_for_timeout(300)
     h = hoja(p)
     b.ok("Cita con abono: la hoja dice lo que ya pagó (₡2 000) y que eso sí sigue contando", re.search(r"Ya te pagó\s*₡2\D000", h) and re.search(r"Ya no la vas a cobrar\s*₡5\D000", h) and "sí sigue contando" in h, h)
-    p.evaluate("()=>document.getElementById('ncOk').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #ncOk"); p.wait_for_timeout(500)
     k = p.evaluate("()=>[...document.querySelectorAll('#shC .dbI')].map(c=>({n:c.querySelector('.dbN b').textContent,m:c.querySelector('.dbM').textContent,j:c.querySelectorAll('.dbJ').length}))")
     kv = [x for x in k if x["n"] == "Kevin Rojas"]
     b.ok("Kevin queda solo con la de hoy (₡4 500, sin filas por cita)", db(p, "K1").get("nc") == 1 and kv and num(kv[0]["m"]) == 4500 and kv[0]["j"] == 0, k)
@@ -125,45 +141,71 @@ with Banco() as b:
     top1 = num(estrella(p, dia(-6), "Corte"))
     b.ok("Números → «Servicios estrella»: el corte de Fabián (₡6 000, sin pagar) ya no suma", top0 > 0 and top1 == top0 - 6000, (top0, top1))
     p.evaluate("([f])=>{SEL=f;renderAg()}", [dia(-3)]); p.wait_for_timeout(200)
-    bt = p.evaluate("()=>(document.querySelector('#dayList [data-py=\"K1\"]')||{}).textContent||''")
+    if p.sencilla:
+        p.click('#snAg [data-a="alterna"][aria-expanded="false"]')
+        fila = p.locator('#snAg .sn-fi[data-i="K1"]')
+        fila.wait_for()
+        b.ok("Sencilla: la fila resumida de la cita sin cobrar ya no muestra deuda",
+             "Kevin Rojas" in fila.inner_text() and "Debe" not in fila.inner_text(), fila.inner_text())
+        grupo = p.locator('#snAg [data-a="alterna"]').inner_text()
+        b.ok("Sencilla: el grupo de atendidas suma solo el abono de ₡2 000",
+             "1 atendida" in grupo and num(grupo.split("·")[-1]) == 2000, grupo)
+        print("K1. Grupo y fila resumida", grupo, " ".join(fila.inner_text().split()))
+        importe = fila.locator("em:visible")
+        marca = fila.locator("span small:visible").filter(has_text=re.compile(r"^Sin cobrar\s+₡5\s000$"))
+        b.ok("Sencilla: K1 muestra el abono de ₡2 000 y «Sin cobrar ₡5 000» en la misma fila",
+             importe.count() == 1 and " ".join(importe.inner_text().split()) == "₡2 000"
+             and marca.count() == 1 and "₡7 000" not in " ".join(fila.inner_text().split()), fila.inner_text())
+    detalle = p.locator('#dayList [data-py="K1"]')
+    detalle.wait_for()
+    bt = detalle.inner_text()
     b.ok("Tarjeta de la cita: «Sin cobrar ₡5 000» en vez de «⏳ Debe»", bt.startswith("Sin cobrar") and num(bt) == 5000 and "Debe" not in bt, bt)
     b.ok("Cierre de ese día: «por cobrar» ₡0 (la cita ya no se cobra)", p.evaluate("([f])=>cierreTxt(f).due", [dia(-3)]) == 0)
     # Números → Ganancia → Cobros
     p.evaluate("()=>{go('numeros');NUM.show('gan')}"); p.wait_for_timeout(400)
-    p.evaluate("()=>{var c=document.querySelector('[data-k=\"cobros\"] .nch');if(c&&c.getAttribute('aria-expanded')!=='true')c.click()}"); p.wait_for_timeout(200)
-    tile = p.evaluate("()=>{var t=document.querySelector('.ntl.ntap');return t?t.innerText:''}")
+    cobros = p.locator('[data-k="cobros"] .nch')
+    if cobros.get_attribute("aria-expanded") != "true":
+        cobros.click()
+    p.locator(".ntl.ntap").wait_for()
+    tile = p.locator(".ntl.ntap").inner_text()
     b.ok("Números → «Por cobrar»: ₡12 500 (sin lo que ya no se cobra)", num(tile.split("\n")[1] if "\n" in tile else tile) == 12500, tile)
     p.evaluate("()=>go('agenda')"); p.wait_for_timeout(200)
 
     # ---------- «Pagos de la cita»: marcar con saldo y «Volver a cobrarla» ----------
-    p.evaluate("()=>{SEL=ymd(new Date());renderAg();document.querySelector('#dayList [data-py=\"K2\"]').click()}"); p.wait_for_timeout(300)
+    p.evaluate("()=>{SEL=ymd(new Date());renderAg()}")
+    if p.sencilla:
+        abrir_ficha(p, "K2")
+        p.click('#sh.on #snH [data-a="cobrar"][data-i="K2"]')
+    else:
+        p.click('#dayList [data-py="K2"]')
+    p.locator("#sh.on #pyNc").wait_for()
     b.ok("«Pagos de la cita» con saldo: trae «Ya no la voy a cobrar»", p.evaluate("()=>!!document.getElementById('pyNc')&&!!document.getElementById('pyG')"))
-    p.evaluate("()=>document.getElementById('pyNc').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #pyNc"); p.wait_for_timeout(300)
     b.ok("…abre la misma confirmación", "¿Ya no la vas a cobrar?" in hoja(p) and re.search(r"Ya no la vas a cobrar\s*₡4\D500", hoja(p)), hoja(p))
-    p.evaluate("()=>document.getElementById('ncOk').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #ncOk"); p.wait_for_timeout(500)
     h = hoja(p)
     b.ok("Al confirmar vuelve a «Pagos de la cita»: «Ya no la vas a cobrar ₡4 500», sin formulario de pago y con «Volver a cobrarla»",
          "Pagos de la cita" in h and re.search(r"Ya no la vas a cobrar\s*₡4\D500", h) and p.evaluate("()=>!document.getElementById('pyG')&&!!document.getElementById('pyNcU')") and db(p, "K2").get("nc") == 1, h)
     c1 = p.evaluate("()=>{var c=cierreTxt(ymd(new Date()));return {tot:c.tot,due:c.due}}")
     b.ok("Cierre de hoy: el abono de ₡3 000 sigue como cobrado (₡8 000) y por cobrar baja a ₡8 000", c1 == {"tot": 8000, "due": 8000}, c1)
-    p.evaluate("()=>document.getElementById('pyNcU').click()"); p.wait_for_timeout(500)
+    p.click("#sh.on #pyNcU"); p.wait_for_timeout(500)
     b.ok("«Volver a cobrarla»: nc: 0, vuelve el formulario de pago y la cita vuelve a «Te deben» (₡4 500)",
          db(p, "K2").get("nc") == 0 and p.evaluate("()=>!!document.getElementById('pyG')&&!!document.getElementById('pyNc')") and p.evaluate("()=>debts().some(x=>x.jobs.some(j=>j._id==='K2'&&dueOf(j)===4500))"))
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
 
     # ---------- la marca sobrevive a editar la cita ----------
     p.evaluate("()=>openJob(JOBS.find(x=>x._id==='F1'))"); p.wait_for_timeout(400)
-    p.evaluate("()=>{document.getElementById('jN').value='Le regalé el corte';document.getElementById('jSave').click()}"); p.wait_for_timeout(800)
+    p.fill("#sh.on #jN", "Le regalé el corte")
+    p.click("#sh.on #jSave"); p.wait_for_timeout(800)
     f1 = db(p, "F1")
     b.ok("Editar la cita (writeJob) no borra la marca: sigue nc: 1 y fuera de «Te deben»", f1.get("note") == "Le regalé el corte" and f1.get("nc") == 1 and not p.evaluate("()=>debts().some(x=>x.jobs.some(j=>j._id==='F1'))"), f1)
 
     # ---------- al terminar («¿Cómo te pagó?», sin pagos anotados) ----------
     tot_hoy = p.evaluate("()=>cierreTxt(ymd(new Date())).tot")
     inc_hoy = mes_inc(p, HOY)
-    p.evaluate("()=>{SEL=ymd(new Date());go('agenda');renderAg();var s=document.querySelector('#dayList [data-st=\"J1\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}")
-    esperar(p, "()=>document.getElementById('sh').classList.contains('on')&&!!document.getElementById('pyNc')&&document.getElementById('shC').innerText.indexOf('José')>=0", 4000)
-    p.evaluate("()=>document.getElementById('pyNc').click()"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.getElementById('ncOk').click()"); p.wait_for_timeout(500)
+    marcar_lista(p, "J1", "José Mora")
+    p.click("#sh.on #pyNc"); p.wait_for_timeout(300)
+    p.click("#sh.on #ncOk"); p.wait_for_timeout(500)
     j1 = db(p, "J1")
     b.ok("Marcada al terminar: queda Lista con pays: [] y nc: 1 (lo que no se cobró no cuenta como cobrado)", j1.get("st") == "Lista" and j1.get("pays") == [] and j1.get("nc") == 1, j1)
     b.ok("…el cobrado de hoy no cambia y los ingresos del mes no suben", p.evaluate("()=>cierreTxt(ymd(new Date())).tot") == tot_hoy and mes_inc(p, HOY) == inc_hoy and not p.evaluate("()=>debts().some(x=>x.jobs.some(j=>j._id==='J1'))"), (tot_hoy, inc_hoy, mes_inc(p, HOY)))
@@ -179,7 +221,7 @@ with Banco() as b:
     p.evaluate("()=>cierreSheet(ymd(new Date()))"); p.wait_for_timeout(300)
     b.ok("Cierre de caja → «Te deben»: también trae «Ya no la voy a cobrar»", p.evaluate("()=>document.querySelectorAll('#shC [data-dn]').length") >= 2)
     tocar_nc(p, "Ana Pérez"); p.wait_for_timeout(300)
-    p.evaluate("()=>document.getElementById('ncNo').click()"); p.wait_for_timeout(300)
+    p.click("#sh.on #ncNo"); p.wait_for_timeout(300)
     b.ok("…«Cancelar» vuelve al cierre", "Cierre de caja" in hoja(p), hoja(p)[:60])
     p.evaluate("()=>closeSheet(true)"); p.wait_for_timeout(300)
 
@@ -204,3 +246,7 @@ with Banco() as b:
          - {"addr", "how", "note", "ubic", "veh", "web", "zone"}), sorted(claves))
     b.ok("Sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
     p.context.close()
+
+
+if __name__ == "__main__":
+    ambas_agendas(revisar)

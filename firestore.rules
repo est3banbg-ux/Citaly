@@ -46,15 +46,16 @@ service cloud.firestore {
     // cli, tel, note, total, items, date, time, st y web se revisan en el create de jobs (como antes).
     function citaWebOk(jid, d) {
       return d.keys().hasOnly(['id', 'cli', 'tel', 'items', 'lines', 'date', 'time', 'dur', 'sub', 'disc', 'fee', 'total',
-            'veh', 'ubic', 'addr', 'zone', 'zask', 'how', 'note', 'st', 'web', 'src', 'at', 'who', 'wk', 'tk'])
+            'veh', 'ubic', 'addr', 'zone', 'zask', 'how', 'note', 'st', 'web', 'src', 'at', 'who', 'wk', 'tk', 'webLanes'])
         && (!('id' in d) || d.id == jid)
         && (!('lines' in d) || (d.lines is list && d.lines.size() <= 10))
-        && opcNum(d, 'dur', 0, 14400)
+        && (!('dur' in d) || (d.dur is int && d.dur > 0 && d.dur <= 14400))
         && opcNum(d, 'sub', -9999999, 9999999)
         && opcNum(d, 'disc', -9999999, 9999999)
         && opcNum(d, 'fee', -9999999, 9999999)
         && opcNum(d, 'at', 0, 100000000000000)
-        && opcNum(d, 'wk', -1, 9)
+        && (!('wk' in d) || (d.wk is int && d.wk >= -1 && d.wk <= 9))
+        && (!('webLanes' in d) || (d.webLanes is string && d.webLanes.matches('^[0-9]{1,480}$') && d.get('wk', -1) < 0))
         && opcStr(d, 'veh', 200) && opcStr(d, 'ubic', 60) && opcStr(d, 'addr', 300) && opcStr(d, 'zone', 100)
         && opcStr(d, 'how', 60) && opcStr(d, 'src', 20) && opcStr(d, 'who', 60)
         && (!('zask' in d) || d.zask is bool)
@@ -85,11 +86,13 @@ service cloud.firestore {
       let d = request.resource.data;
       return o.web == true && ('tk' in o) && d.key == o.tk
         && d.diff(o).affectedKeys().hasOnly(['date', 'time', 'st', 'key', 'chg', 'chgAt'])
-        && d.chgAt == request.time
+        && d.chgAt == request.time && d.get('webLanes', '') == ''
         && (o.st == 'Por confirmar' || o.st == 'Confirmada')
         && citaTs(o.date, o.time) > request.time + duration.value(12, 'h')
         && ((d.chg == 'cancelada' && d.st == 'Cancelada' && d.date == o.date && d.time == o.time)
           || (d.chg == 'movida' && d.st == 'Por confirmar' && str(d.date, 10) && str(d.time, 5)
+              && (d.date != o.date || d.time != o.time)
+              && d.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
               && citaTs(d.date, d.time) > request.time + duration.value(2, 'h')));
     }
 
@@ -246,9 +249,115 @@ service cloud.firestore {
         return jid is string && existsAfter(jp) && getAfter(jp).data.chgAt == request.time && getAfter(jp).data.key == getAfter(jp).data.tk;
       }
 
+      // Los recursos de una reserva web se validan con la cita de la misma operación.
+      function citaDe(jid) { return /databases/$(database)/documents/biz/$(bid)/jobs/$(jid); }
+      function miCita(tk) { return /databases/$(database)/documents/biz/$(bid)/mine/$(tk); }
+      function minutos(t) { let h = t.split(':'); return int(h[0]) * 60 + int(h[1]); }
+      // Lo que ocupa en la agenda; sin duración anotada cuenta una hora, como en la página y en la app
+      function dura(j) { return j.get('dur', 0) > 0 ? j.dur : 60; }
+      function cupos() {
+        let n = get(/databases/$(database)/documents/biz/$(bid)).data.get('lanes', 1);
+        return n is int && n > 1 ? n : 1;
+      }
+
+      // Un único cupo por intervalo. Con profesional es fijo. Sin él lo indica la página
+      // por intervalo cuando necesita un cupo adicional. Por defecto se usa el primero.
+      function carril(j, m) {
+        let i = int(m / 30);
+        return j.get('wk', -1) >= 0 ? j.wk : ('webLanes' in j ? int(j.webLanes[i:i+1]) : 0);
+      }
+      function bloqueOk(sid, d) {
+        let j = getAfter(citaDe(d.job)).data;
+        let p = sid.split('_');
+        let h = int(p[1]);
+        let m = (h - h % 100) * 3 / 5 + h % 100 - minutos(j.time); // HHMM a minutos, desde que empieza la cita
+        return d.date == p[0] && j.date == p[0] && d.t == p[1] && h % 100 < 60 && d.at is number
+          && j.st == 'Por confirmar' && m >= 0 && m % 30 == 0
+          && m < dura(j) && carril(j, m) == (p.size() > 2 ? int(p[2]) : 0)
+          && (!exists(citaDe(d.job)) || (selfJob(d.job) && j.chg == 'movida'));
+      }
+
+      // El apartado se vence al terminar la cita, con el mismo reloj de citaTs.
+      function apartaOk(tel, d) {
+        let j = getAfter(citaDe(d.job)).data;
+        let ini = citaTs(j.date, j.time);
+        return j.tel == tel && d.at is number && ini > request.time - duration.value(6, 'h')
+          && d.until == ini + duration.value(dura(j), 'm')
+          && (exists(citaDe(d.job))
+            ? selfJob(d.job) && j.chg == 'movida'
+            : pedidoOk(j) && (!('tk' in j) || claveNueva(d.job, j.tk)));
+      }
+      // ¿El apartado se escribe en este pedido? Si ya decía esta cita, no pasó por apartaOk.
+      function apartadoNuevo(tel, jid) {
+        let h = /databases/$(database)/documents/biz/$(bid)/holds/$(tel);
+        return !exists(h) || get(h).data.job != jid;
+      }
+      // Tamaño de lo que pidió: entre todos los nombres, 3.000 letras; y cada renglón es {n, p}, con el nombre que va en items
+      function pedidoOk(j) {
+        return j.items.size() > 0 && j.items.join('').size() <= 3000
+          && (!('webLanes' in j) || ((j.webLanes.size()-1)*30 < dura(j) && j.webLanes.size()*30 >= dura(j))) && (!('lines' in j)
+          || (j.lines.size() == j.items.size() && renglonOk(j, 0) && renglonOk(j, 1) && renglonOk(j, 2) && renglonOk(j, 3) && renglonOk(j, 4)
+            && renglonOk(j, 5) && renglonOk(j, 6) && renglonOk(j, 7) && renglonOk(j, 8) && renglonOk(j, 9)));
+      }
+      function renglonOk(j, i) {
+        return i >= j.lines.size() || (j.lines[i].keys().hasOnly(['n', 'p']) && j.lines[i].n is string && j.lines[i].n == j.items[i] && j.lines[i].p is number);
+      }
+      // El código de «Mi cita» es de una sola cita del negocio: su resumen no existía y nace en este mismo pedido
+      function claveNueva(jid, tk) { return !exists(miCita(tk)) && getAfter(miCita(tk)).data.job == jid; }
+      // Resumen «Mi cita»: nace con su cita nueva y dice exactamente lo mismo que ella (así hereda sus topes de tamaño)
+      function resumenOk(tk, d) {
+        let j = getAfter(citaDe(d.job)).data;
+        return !exists(citaDe(d.job)) && j.tk == tk && d.cli == j.cli && d.tel == j.tel && d.date == j.date && d.time == j.time
+          && d.dur == j.dur && d.items == j.items && d.total == j.total && d.zone == j.zone && d.at == j.at;
+      }
+
+      // El cambio directo solo se acepta cuando se puede revisar TODA la ocupación anterior.
+      // Una agenda con más cupos o una cita larga se resuelve en el servidor de Mi cita.
+      function cambioOk(jid, o, d) {
+        let r = getAfter(miCita(o.tk)).data;
+        let h = /databases/$(database)/documents/biz/$(bid)/holds/$(o.tel);
+        return cupos() == 1 && o.get('wk', 0) <= 0 && dura(o) <= 180
+          && r.job == jid && r.tel == o.tel && r.at == o.at && r.dur == dura(o)
+          && r.date == d.date && r.time == d.time
+          && (d.chg == 'cancelada'
+            ? r.st == 'cancelada' && (!existsAfter(h) || getAfter(h).data.job != jid)
+            : r.st == 'activa' && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+              && getAfter(h).data.job == jid && getAfter(h).data.until == citaTs(d.date, d.time) + duration.value(dura(o), 'm'));
+      }
+      function resumenSigue(tk, r) {
+        let jid = resource.data.job;
+        let j = getAfter(citaDe(jid)).data;
+        return selfJob(jid) && j.tk == tk && r.upd is number && r.date == j.date && r.time == j.time
+          && r.st == (j.st == 'Cancelada' ? 'cancelada' : 'activa');
+      }
+      // En cada posición anterior, conservar solo el intervalo común del nuevo horario.
+      // Se comprueba en jobs para no depender de que se solicite una escritura de resumen.
+      function soltados(jid, o, d) {
+        let s = minutos(o.time);
+        let t = d.chg == 'movida' && d.date == o.date && (minutos(d.time)-s) % 30 == 0 ? minutos(d.time) : 99999;
+        let w = int((dura(o) + 29) / 30) * 30;
+        let i = t <= s && t + w > s ? t + w - s : 0;
+        let n = (t > s && t - s < w ? t - s : w) - i;
+        let m = s + i;
+        let h = 10000 + m + (m - m % 60) * 2 / 3;
+        return fila(jid, o.date + '_', h, m % 60 < 30 ? 30 : 70, n, '');
+      }
+      function fila(jid, f, h, p, q, z) {
+        return q <= 0 || (suelto(jid, f + string(h)[1:5] + z) && (q <= 30 || (suelto(jid, f + string(h + p)[1:5] + z)
+          && (q <= 60 || (suelto(jid, f + string(h + 100)[1:5] + z) && (q <= 90 || (suelto(jid, f + string(h + 100 + p)[1:5] + z)
+          && (q <= 120 || (suelto(jid, f + string(h + 200)[1:5] + z) && (q <= 150 || (suelto(jid, f + string(h + 200 + p)[1:5] + z)
+          && (q <= 180 || (suelto(jid, f + string(h + 300)[1:5] + z) && (q <= 210 || suelto(jid, f + string(h + 300 + p)[1:5] + z)))))))))))))));
+      }
+      // Ese bloque ya no existe, o no es de esta cita
+      function suelto(jid, x) {
+        return !existsAfter(/databases/$(database)/documents/biz/$(bid)/slots/$(x))
+          || getAfter(/databases/$(database)/documents/biz/$(bid)/slots/$(x)).data.job != jid;
+      }
+
       match /jobs/{jid} {
         allow read, delete: if isOwner(bid);
-        allow update: if isOwner(bid) || selfEdit();
+        allow update: if isOwner(bid) || (selfEdit() && cambioOk(jid, resource.data, request.resource.data)
+          && soltados(jid, resource.data, request.resource.data));
         allow create: if isOwner(bid) || (
           subOk(bid)
           && request.resource.data.web == true
@@ -262,8 +371,9 @@ service cloud.firestore {
           && request.resource.data.total >= 0 && request.resource.data.total < 10000000
           && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && jid.matches('^[0-9]{6,20}$')
-          && request.resource.data.time is string && request.resource.data.time.matches('^[0-9]{2}:[0-9]{2}$')
+          && request.resource.data.time is string && request.resource.data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && getAfter(/databases/$(database)/documents/biz/$(bid)/holds/$(request.resource.data.tel)).data.job == jid
+          && apartadoNuevo(request.resource.data.tel, jid)
           // las marcas de los WhatsApp automáticos solo las escribe el Worker
           && !request.resource.data.keys().hasAny(['waA', 'waAt', 'waAd', 'waC', 'waR', 'waRd', 'waE', 'waRt', 'waRn'])
           // solo lo que escribe la página de reservas, con tipos y tamaños sanos (30 nov)
@@ -275,11 +385,11 @@ service cloud.firestore {
       match /slots/{sid} {
         allow read: if true;
         allow create: if isOwner(bid) || (
-          // la cita (job) ya revisa que el negocio esté activo; aquí basta con que exista
+          // la cita (job) ya revisa que el negocio esté activo; aquí, que el bloque sea de esa cita (bloqueOk)
           laneOk(bid, sid)
           && request.resource.data.keys().hasOnly(['date', 't', 'job', 'at'])
           && str(request.resource.data.job, 30)
-          && getAfter(/databases/$(database)/documents/biz/$(bid)/jobs/$(request.resource.data.job)).data.date == request.resource.data.date
+          && bloqueOk(sid, request.resource.data)
         );
         allow update: if isOwner(bid);
         allow delete: if isOwner(bid) || resource == null || selfJob(resource.data.job);
@@ -288,12 +398,15 @@ service cloud.firestore {
       // Evita que un mismo número aparte muchas citas seguidas
       match /holds/{tel} {
         allow read: if isOwner(bid);
-        allow delete: if isOwner(bid) || resource == null || selfJob(resource.data.job);
+        allow delete: if isOwner(bid) || resource == null ||
+          (selfJob(resource.data.job) && getAfter(citaDe(resource.data.job)).data.chg == 'cancelada');
         allow create, update: if isOwner(bid) || (
-          (resource == null || resource.data.until < request.time)
+          (resource == null || resource.data.until < request.time
+            || (resource.data.job == request.resource.data.job && selfJob(resource.data.job)))
           && request.resource.data.keys().hasOnly(['job', 'until', 'at'])
           && request.resource.data.until is timestamp
           && request.resource.data.until <= request.time + duration.value(100, 'd')
+          && apartaOk(tel, request.resource.data)
         );
       }
 
@@ -304,9 +417,9 @@ service cloud.firestore {
         allow create: if tk.size() >= 20 && tk.size() <= 40 && subOk(bid)
           && request.resource.data.keys().hasOnly(['job', 'cli', 'tel', 'date', 'time', 'dur', 'items', 'total', 'zone', 'st', 'at'])
           && str(request.resource.data.job, 30) && str(request.resource.data.cli, 60) && str(request.resource.data.tel, 15)
-          && request.resource.data.st == 'activa';
-        // El cliente (con su link) y el dueño mueven o cancelan: día, hora y estado.
-        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'time', 'st', 'upd'])
+          && request.resource.data.st == 'activa' && resumenOk(tk, request.resource.data);
+        // El dueño, y el cliente junto con su cita (resumenSigue), mueven o cancelan: día, hora y estado.
+        allow update: if (isOwner(bid) || resumenSigue(tk, request.resource.data)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'time', 'st', 'upd'])
           && (request.resource.data.st == 'activa' || request.resource.data.st == 'cancelada');
         // Solo el dueño: si cambia servicios, total, duración o zona desde la app, el link del cliente lo refleja (8 dic).
         allow update: if isOwner(bid) && mineOwnerOk(request.resource.data, resource.data);

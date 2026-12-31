@@ -2,6 +2,21 @@
 cambia para el cliente hasta publicar, y que lo publicado es lo que sale en la página de reservas de verdad."""
 from ayuda_studio_editor import *
 
+TEMAS = "portada letrero franjas espejos cuadros tarjetas abanico piedras carpetas contraste visita carta mitades eclipse fundido".split()
+
+
+def desde_ajustes(p):
+    p.evaluate("()=>go('ajustes')")
+    p.click("#ajHub [data-g=web]")
+    p.click("#ajPg-web.on #stuRow")
+
+
+def catalogo(p, plan):
+    temas = p.locator(E + ".tm:visible:enabled").evaluate_all("L=>L.map(e=>[e.dataset.t, e.classList.contains('cerr'), e.querySelector(':scope > em')?.innerText || ''])")
+    permitidos = ("portada", "cuadros", "tarjetas") if plan == "turbo" else TEMAS
+    esperado = [[k, k not in permitidos, "" if k in permitidos else "Nitro"] for k in TEMAS]
+    b.ok(f"{plan}: quince diseños, {len(permitidos)} accesibles y los demás con candado de Nitro",
+         sorted(temas) == sorted(esperado) and p.locator(E + ".tm").count() == 15, temas)
 
 
 def libres(p):
@@ -21,19 +36,57 @@ with Banco() as b:
     p.evaluate("()=>{B.mods={};C.studio.abierto=true;render()}"); b.ok("Con Studio abierto a todos no hace falta el módulo", not fila(p)["oculta"])
     p.evaluate("()=>{B.mods={studio:true};window.__t=B.type;B.type='detailing';render()}"); b.ok("En un negocio de carros no sale ni con el módulo", fila(p)["oculta"])
     p.evaluate("()=>{B.type=__t;C.studio.on=false;render()}"); b.ok("Con el interruptor general apagado no sale", fila(p)["oculta"])
-    p.evaluate("()=>{C.studio.on=true;C.studio.abierto=false;B.quien=false;render();openSet('stu')}"); p.wait_for_timeout(200)
-    b.ok("Sin «Elegir con quién»: explica qué falta", "Primero, tu equipo" in texto_hoja(p) and not abierto(p)); clic(p, "#stQ"); b.ok("…y lleva a encenderlo", "Elegir con quién" in texto_hoja(p) and p.query_selector("#qOn"))
+    p.evaluate("()=>{C.studio.on=true;C.studio.abierto=false;B.quien=false;render()}")
+    desde_ajustes(p)
+    p.wait_for_selector("#shC #stQ:visible")
+    t = texto_hoja(p)
+    b.ok("Con tres cupos sin selector explica las dos modalidades y no abre Studio",
+         "Revisá cómo atendés" in t and "un solo cupo" in t and "Elegir con quién" in t
+         and "personas y sus servicios" in t and not abierto(p), t)
+    p.click("#shC #stQ")
+    p.wait_for_selector("#qOn + span:visible")
+    b.ok("Lleva al interruptor de Elegir con quién, todavía apagado",
+         "Elegir con quién" in texto_hoja(p) and p.is_enabled("#qOn") and not p.is_checked("#qOn"))
     b.ok("Sin errores", not p.errs, p.errs); p.context.close()
 
     d, u = barberia(); p = abrir_app(b, d, u, plan="arranque", espera=1500); f = fila(p)
-    b.ok("Arranque: la fila sale con el candado de Turbo", not f["oculta"] and "Turbo" in f["candado"], f); p.evaluate("()=>openSet('stu')"); p.wait_for_timeout(200)
-    b.ok("…y abre los planes, no el editor", "Turbo" in texto_hoja(p) and not abierto(p)); p.context.close()
+    b.ok("Arranque: la fila sale con el candado de Turbo", not f["oculta"] and "Turbo" in f["candado"], f)
+    desde_ajustes(p)
+    p.wait_for_selector("#upGo:visible")
+    b.ok("…y ofrece los planes, sin abrir el editor", "Turbo" in texto_hoja(p) and not abierto(p)); p.context.close()
+
+    d, _ = barberia()
+    d["own/equipo@prueba.test"] = {"biz": "U1", "rol": "equipo", "name": "Barbería Inventada"}
+    p = abrir_app(b, d, {"uid": "U2", "email": "equipo@prueba.test"}, plan="nitro", sin_sw=True)
+    w = len(b.escrituras(p))
+    p.evaluate("()=>openSet('stu')")
+    b.ok("Aunque sea Nitro, solo el dueño puede abrir Studio",
+         p.evaluate("()=>BID==='U1' && ROL==='equipo'") and "Solo el dueño" in p.inner_text("#toast")
+         and not abierto(p) and not abierta(p) and len(b.escrituras(p)) == w and not p.errs, p.errs)
+    p.context.close()
+
+    for plan in ("turbo", "nitro"):
+        d, u = barberia()
+        p = abrir_app(b, d, u, plan=plan, sin_sw=True)
+        desde_ajustes(p)
+        p.wait_for_selector(E + ".tm:visible")
+        espera_vista(p)
+        catalogo(p, plan)
+        w = len(b.escrituras(p))
+        p.click(E + '.tm[data-t="eclipse"]')
+        if plan == "turbo":
+            p.wait_for_selector(E + "#dlg:visible")
+            b.ok("Turbo ofrece Nitro para Eclipse y conserva Portada", "Nitro" in pregunta(p) and tema_visto(p) == "portada", pregunta(p))
+        else:
+            b.ok("Nitro previsualiza Eclipse", llega(p, "eclipse"), tema_visto(p))
+        b.ok(f"{plan}: probar un diseño no escribe ni produce errores", len(b.escrituras(p)) == w and not p.errs, p.errs)
+        p.context.close()
 
     # ---------- editar: la vista previa cambia y nada se guarda ----------
     d, u = barberia(); p = abrir_app(b, d, u, espera=1500, sin_sw=True); abre_editor(p); w0 = len(b.escrituras(p))
     b.ok("Abre con el diseño de su rubro en la vista previa", llega(p, "portada"), tema_visto(p))
     b.ok("La app de atrás no se puede tocar", not libres(p), libres(p))
-    b.ok("Nitro o prueba: nueve diseños sin candado", p.evaluate("()=>{var r=document.getElementById('stuEd').shadowRoot;return [r.querySelectorAll('.tm').length,r.querySelectorAll('.tm.cerr').length].join()}") == "9,0")
+    catalogo(p, "prueba")
     p.click(E + '.tm[data-t="cuadros"]'); p.wait_for_timeout(500); b.ok("Cambiar el diseño se ve en la vista previa", llega(p, "cuadros"), tema_visto(p))
     tab(p, "color"); c0 = visto(p, "getComputedStyle(r.querySelector('.st')).getPropertyValue('--k').trim()"); p.click(E + '.pl[data-k="pitaya"]'); p.wait_for_timeout(400)
     c1 = visto(p, "getComputedStyle(r.querySelector('.st')).getPropertyValue('--k').trim()"); b.ok("Cambiar los colores se ve", c0 != c1, [c0, c1])

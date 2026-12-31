@@ -5,7 +5,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, negocio, abrir_app, html_mal, abierta, texto_hoja
 
-CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf waa px rev faq plan nov welcome quien unit".split()
+CLAVES = "neg svc veh hor look res web dom ref fot vid est ia stp why dep mode gcal help inst ntf waa px rev faq plan nov welcome quien unit pais".split()
 TURBO = {"dom", "ref", "stp", "why", "dep", "quien"}   # FEAT en app/index.html (el asistente con IA viene en todos los planes desde el 30 nov: Arranque 5 al día)
 
 with Banco() as b:
@@ -32,6 +32,11 @@ with Banco() as b:
                 malas.append((k, "no ofrece subir de plan"))
             if plan != "arranque" and k in TURBO and bloqueada:
                 malas.append((k, "bloqueada en " + plan))
+            if k == "pais":
+                controles = p.locator("#shC #pzC:visible:enabled, #shC #pzM:visible:enabled, #shC #pzS:visible:enabled")
+                b.ok("[%s] el dueño puede elegir país y moneda y tiene Guardar" % plan,
+                     "País y moneda" in txt and not bloqueada and controles.count() == 3
+                     and p.input_value("#pzC") == "CR" and p.input_value("#pzM") == "CRC", txt[:120])
         b.ok("[%s] las %d hojas se abren con contenido y sin errores" % (plan, len(CLAVES)), not malas, malas)
         b.ok("[%s] ninguna hoja mete HTML desbalanceado" % plan, not html_mal(p), html_mal(p)[:3])
 
@@ -64,3 +69,18 @@ with Banco() as b:
     p.evaluate("()=>{closeSheet(true);openSet('res')}"); p.wait_for_timeout(250)
     b.ok("Arranque: en reglas, los cupos a la misma hora están bloqueados", p.evaluate("()=>document.getElementById('rC').disabled"))
     b.ok("Arranque: sin errores al tocar funciones bloqueadas", not p.errs, p.errs[:2])
+
+    # La autorización para cambiar de moneda depende del dueño, incluso con Nitro.
+    datos, _ = negocio()
+    datos["own/equipo@prueba.test"] = {"biz": "U1", "rol": "equipo", "name": "Taller Prueba"}
+    q = abrir_app(b, datos, {"uid": "U2", "email": "equipo@prueba.test"}, "nitro")
+    q.evaluate("()=>go('ajustes')")
+    q.click("#ajHub [data-g=neg]")
+    q.wait_for_selector('#ajPg-neg.on [data-s="neg"]:visible')
+    b.ok("El equipo entra en Mi negocio y la fila País y moneda está oculta",
+         q.evaluate("()=>BID==='U1' && ROL==='equipo' && document.getElementById('paisRow').hidden") and not q.is_visible("#paisRow"))
+    n = len(b.escrituras(q))
+    q.evaluate("()=>openSet('pais')")
+    b.ok("El equipo tampoco puede abrir País y moneda por vía directa ni guardar cambios",
+         "Solo el dueño" in q.inner_text("#toast") and not abierta(q) and not q.is_visible("#pzS")
+         and len(b.escrituras(q)) == n and not q.errs, [q.inner_text("#toast"), q.errs])

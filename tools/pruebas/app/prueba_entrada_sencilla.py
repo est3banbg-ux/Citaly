@@ -22,10 +22,32 @@ DEMORA = """(()=>{
 })();"""
 DATOS, DUENO = negocio(name="Barbería de ejemplo", type="barberia")
 with Banco() as b:
-    for opcion in ["volver=/app/?sencilla=1","sencilla=1&sencilla=1","sencilla=0&sencilla=1","estilo=aros"]:
-        p = b.abrir("/app/?" + opcion, DATOS, DUENO, sin_sw=True, espera=650)
-        b.ok("Ruta normal con " + opcion, p.is_visible("#main") and not p.evaluate(
-            "()=>!!window.CITALY_SENCILLA || !!document.getElementById('entF')") and not p.errs, p.errs)
+    # La selección de entrada y la de agenda son independientes. Comprobar lo cargado y lo visible.
+    for opcion, entrada, sencilla in (
+        ("", True, True),
+        ("?volver=/app/?sencilla=1", True, True),
+        ("?volver=/app/?sencilla=0", True, True),
+        ("?sencilla=1&sencilla=1", True, False),
+        ("?sencilla=0&sencilla=1", True, False),
+        ("?estilo=aros", True, True),
+        ("?entrada=0&sencilla=1", False, True),
+        ("?entrada=1&sencilla=0", True, False),
+        ("?entrada=0&sencilla=0", False, False),
+        ("?entrada&estilo=aros", False, True),
+        ("?entrada=1&entrada=1&sencilla=1", False, True),
+        ("?entrada=&sencilla=", False, False),
+    ):
+        ruta = "/app/" + opcion
+        p = b.abrir(ruta, DATOS, DUENO, sin_sw=True, espera=2400)
+        recursos = p.evaluate("""()=>['entrada','sencilla'].map(nombre=>
+            performance.getEntriesByType('resource').filter(r=>
+                new URL(r.name).pathname==='/app/'+nombre+'.js').length)""")
+        b.ok("Recursos de " + ruta, recursos == [int(entrada), int(sencilla)]
+             and p.locator("#entF").count() == int(entrada)
+             and p.evaluate("()=>!!window.CITALY_SENCILLA") == sencilla, recursos)
+        b.ok("Agenda accesible en " + ruta, p.is_visible("#main") and not p.is_visible("#entF")
+             and p.is_visible("#snCab") == sencilla and p.is_visible("#snAg") == sencilla
+             and p.is_visible("#main .top") != sencilla and not p.errs, p.errs)
         p.context.close()
 
     for campo, opcion, valor in [("suC", "&nuevo=1", "CR"), ("aE", "", "prueba@example.invalid")]:
@@ -41,11 +63,12 @@ with Banco() as b:
              and not p.locator("#entF").count() and not p.errs, p.errs)
         p.context.close()
 
-    for estilo, ancho, alto, quieto in [("cintas",390,844,False),("aros",390,844,False),
+    for estilo, ancho, alto, quieto in [("predeterminado",390,844,False),("cintas",390,844,False),("aros",390,844,False),
                                        ("aros",320,568,True),("aros",430,932,True),
                                        ("cintas",360,740,True)]:
         etiqueta = "%s %s×%s " % (estilo, ancho, alto)
-        p = b.abrir(RUTA + "&estilo=" + estilo, DATOS, None, ancho=ancho, alto=alto, sin_sw=True,
+        ruta = "/app/" if estilo == "predeterminado" else RUTA + "&estilo=" + estilo
+        p = b.abrir(ruta, DATOS, None, ancho=ancho, alto=alto, sin_sw=True,
                     antes='localStorage.setItem("citaly_mode","dark");' if not quieto else "",
                     espera=700 if quieto else 3750, reducir=quieto)
         ok = p.evaluate("""()=>{let ids=[...document.querySelectorAll('[id]')].map(e=>e.id);
@@ -56,7 +79,7 @@ with Banco() as b:
               return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})}""")
         b.ok(etiqueta + "controles accesibles, sin ID repetido ni desborde", ok and not p.errs, p.errs)
         b.ok(etiqueta + "diseño solicitado", p.locator("#entF .aros").count() == int(estilo=="aros")
-             and p.locator("#entF linearGradient").count() == (5 if estilo=="cintas" else 0))
+             and p.locator("#entF linearGradient").count() == (0 if estilo=="aros" else 5))
         p.fill("#aE", DUENO["email"])
         p.fill("#aP", "clave-ficticia")
         p.click("#aGo", timeout=4000)

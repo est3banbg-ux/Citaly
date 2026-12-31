@@ -10,7 +10,7 @@ y sale el aviso «¡Pagado completo! 💸» con «🧾 Enviar recibo» unos 6 s 
   hoja (celular y compu). Sin teléfono, «Volver» del recibo regresa a «Te deben».
 - El recibo sigue siempre en «Pagos de la cita» de una cita pagada.
 """
-import json, os, re, sys
+import os, re, sys
 from urllib.parse import unquote
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, abrir_app, html_mal, esperar
@@ -25,14 +25,70 @@ def aviso(p):
       sheet:document.getElementById('sh').classList.contains('on')?document.getElementById('shC').innerText:''}}""")
 
 
+# Las cinco pruebas de cobros comparten estas rutas de la agenda. Importar este
+# archivo no inicia el banco. Cada apertura conserva el vigía y el Firebase falso.
+class BancoCobros(Banco):
+    sencilla = False
+
+    def abrir(self, ruta, *args, **kwargs):
+        if ruta == "/app/" and not self.sencilla:
+            ruta += "?entrada=0&sencilla=0"
+        p = super().abrir(ruta, *args, **kwargs)
+        p.set_default_timeout(6000)
+        p.sencilla = self.sencilla and p.viewport_size["width"] < 1024
+        self.ok("La agenda esperada está visible",
+                p.is_visible("#snAg") == p.sencilla and p.is_visible("#dayList") != p.sencilla)
+        return p
+
+    def ok(self, nombre, cond, detalle=""):
+        return super().ok(("[de fábrica] " if self.sencilla else "[clásica] ") + nombre, cond, detalle)
+
+
+def ambas_agendas(prueba):
+    with BancoCobros() as b:
+        for b.sencilla in (False, True):
+            prueba(b)
+
+
+def abrir_ficha(p, jid):
+    """En sencilla la próxima cita tiene una tarjeta propia. El resto está en la lista."""
+    tarjeta = p.locator(f'#snPx .sn-qu [data-a="abre"][data-i="{jid}"]')
+    if tarjeta.is_visible():
+        tarjeta.click()
+    else:
+        fila = p.locator(f'#snAg .sn-fi[data-i="{jid}"]')
+        if not fila.is_visible():
+            p.locator('#snAg [data-a="alterna"][aria-expanded="false"]').click()
+        fila.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+        fila.click()
+    p.locator(f'#sh.on #snH [data-a="cobrar"][data-i="{jid}"]').wait_for()
+
+
+def pago_detallado(p, jid, recien):
+    """En móvil se abre primero el pago rápido. Elegir explícitamente abono/deuda."""
+    if p.sencilla:
+        mas = p.locator(f'#sh.on #snH [data-a="pagomas"][data-i="{jid}"][data-v="{int(recien)}"]')
+        mas.filter(has_text="Pagó una parte o quedó debiendo").click()
+    p.locator("#sh.on #pyG").wait_for()
+
+
 def marcar_lista(p, jid, nombre):
-    p.evaluate("id=>{SEL=ymd(new Date());go('agenda');renderAg();var s=document.querySelector('#dayList [data-st=\"'+id+'\"]');s.value='Lista';s.dispatchEvent(new Event('change'))}", jid)
-    # la hoja cerrada guarda su HTML viejo (otro #pyG): se espera la hoja ABIERTA de esta cita
-    esperar(p, "()=>document.getElementById('sh').classList.contains('on')&&!!document.getElementById('pyG')&&document.getElementById('shC').innerText.indexOf(%s)>=0" % json.dumps(nombre), 4000)
+    p.evaluate("()=>{SEL=ymd(new Date());go('agenda');renderAg()}")
+    if p.sencilla:
+        abrir_ficha(p, jid)
+        p.click(f'#sh.on #snH [data-a="terminar"][data-i="{jid}"]')
+    else:
+        p.select_option(f'#dayList [data-st="{jid}"]', label="Lista")
+    pago_detallado(p, jid, True)
+    p.locator("#sh.on #shC").filter(has_text=nombre).wait_for()
+    p.locator("#sh.on h2").filter(has_text="¿Cómo te pagó?").wait_for()
+    p.wait_for_function("id=>window.__DB['biz/U1/jobs/'+id].st==='Lista'", arg=jid)
+    return True
 
 
 def pagar(p, monto):
-    p.evaluate("m=>{document.getElementById('pyA').value=String(m);document.getElementById('pyG').click()}", monto)
+    p.fill("#sh.on #pyA", str(monto))
+    p.click("#sh.on #pyG")
     p.wait_for_timeout(600)
 
 
@@ -41,7 +97,7 @@ def encima(p):
     return p.evaluate("()=>{var a=document.querySelector('#toast .ub');if(!a)return false;var r=a.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!e&&(e===a||a.contains(e))}")
 
 
-with Banco() as b:
+def revisar(b):
     # ---------- A. sin reseñas: abono, pago completo, el aviso se va solo y no se escribe nada más ----------
     d, u = negocio_cobros("barberia", noAskFijo=True)
     d.update(cita("A1", "Ana Pérez", "88881111", HOY, [("Corte", 8000), ("Barba", 4000)], st="Confirmada", time="10:00"))
@@ -78,30 +134,35 @@ with Banco() as b:
     d.update(cita("B3", "Adelanto Completo", "85554444", dia(2), [("Corte", 8000)], st="Confirmada", time="09:00"))
     p = abrir_app(b, d, u, "turbo", antes=VIGIA_COBROS)
     marcar_lista(p, "B1", "Luis Mora")
-    pagar(p, 8000)
+    # Enviar apenas aparece el aviso. B2 cubre el envío tardío con reseña abierta.
+    p.fill("#sh.on #pyA", "8000")
+    p.click("#sh.on #pyG")
+    p.locator("#toast.on a.ub").wait_for()
     a = aviso(p)
     b.ok("[reseñas] el recibo del aviso lleva el link de reseñas", a["tag"] == "A" and REV in unquote(a["href"]), unquote(a["href"])[-120:])
     conf0 = p.evaluate("()=>window.__CONF")
-    p.evaluate("()=>document.querySelector('#toast .ub').click()")
+    p.click("#toast.on .ub")
     p.wait_for_timeout(300)
     b.ok("[reseñas] tocar «Enviar recibo»: abre WhatsApp en un toque (sin confirm()) y el aviso se va", p.evaluate("()=>window.__WA.length") == 1 and "Recibo" in unquote(p.evaluate("()=>window.__WA[0]")) and p.evaluate("()=>window.__CONF") == conf0 and not aviso(p)["on"])
     b.ok("[reseñas] …y marca rv (ya no hace falta pedir la reseña)", p.evaluate("()=>window.__DB['biz/U1/jobs/B1'].rv") == 1)
-    b.ok("[reseñas] después no sale «¿Le pides la reseña?»", not esperar(p, "()=>!!document.getElementById('rvGo')", 3000))
+    b.ok("[reseñas] después no sale «¿Le pides la reseña?»",
+         not esperar(p, "()=>!!document.querySelector('#sh.on #rvGo')", 3000))
     # la hoja de la reseña ya salió y entonces se manda el recibo desde el aviso: esa hoja se cierra
     marcar_lista(p, "B2", "Marta Solís")
     pagar(p, 8000)
-    salio = esperar(p, "()=>!!document.getElementById('rvGo')", 4000)
+    salio = esperar(p, "()=>!!document.querySelector('#sh.on #rvGo')", 4000)
     b.ok("[reseñas] sin tocar el aviso, «¿Le pides la reseña?» sale (como siempre) y es de esa cita", salio and p.evaluate("()=>document.getElementById('rvGo').getAttribute('data-j')") == "B2")
     b.ok("[reseñas] el aviso sigue a la vista y se puede tocar encima de esa hoja", aviso(p)["on"] and encima(p), aviso(p))
-    p.evaluate("()=>document.querySelector('#toast .ub').click()")
+    p.click("#toast.on .ub")
     b.ok("[reseñas] mandar el recibo desde el aviso cierra «¿Le pides la reseña?» (el recibo ya lleva el link) y marca rv",
          esperar(p, "()=>!document.getElementById('sh').classList.contains('on')", 2000) and p.evaluate("()=>window.__DB['biz/U1/jobs/B2'].rv") == 1)
     # adelanto completo de una cita que todavía no se atendió: el recibo no pide reseña ni marca rv (si no, después no se pediría)
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='B3'))"); p.wait_for_timeout(300)
+    pago_detallado(p, "B3", False)
     pagar(p, 8000)
     a = aviso(p)
     b.ok("[reseñas] adelanto completo (cita sin atender): aviso con recibo, pero sin la reseña", a["on"] and a["tag"] == "A" and "Recibo" in unquote(a["href"]) and REV not in unquote(a["href"]), unquote(a["href"])[-160:])
-    p.evaluate("()=>document.querySelector('#toast .ub').click()"); p.wait_for_timeout(300)
+    p.click("#toast.on .ub"); p.wait_for_timeout(300)
     b.ok("[reseñas] …y no marca rv (cuando la atienda, sí se le pide la reseña)", "rv" not in p.evaluate("()=>window.__DB['biz/U1/jobs/B3']") and p.evaluate("()=>window.__DB['biz/U1/jobs/B3'].st") == "Confirmada")
     b.ok("B: sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
     p.context.close()
@@ -111,44 +172,47 @@ with Banco() as b:
     d.update(cita("C1", "Sin Teléfono", "", dia(-1), [("Corte", 8000)], pays=[]))
     p = abrir_app(b, d, u, "arranque", antes=VIGIA_COBROS)
     p.evaluate("()=>paySheet(JOBS.find(x=>x._id==='C1'))"); p.wait_for_timeout(300)
+    pago_detallado(p, "C1", False)
     pagar(p, 8000)
     a = aviso(p)
     b.ok("[sin teléfono] la hoja se cierra y el aviso trae «🧾 Enviar recibo» como botón (no enlace)", not a["hoja"] and a["on"] and a["tag"] == "BUTTON", a)
-    p.evaluate("()=>document.querySelector('#toast .ub').click()")
+    p.click("#toast.on .ub")
     b.ok("[sin teléfono] tocarlo abre la hoja del recibo (imagen y copiar el texto)", esperar(p, "()=>!!document.getElementById('rcV')&&!!document.getElementById('rcC')", 3000)
          and p.evaluate("()=>document.getElementById('rcB').textContent") == "Listo")
     b.ok("[sin teléfono] la imagen sale", esperar(p, "()=>!!document.getElementById('rcI')", 8000))
-    p.evaluate("()=>document.getElementById('rcB').click()"); p.wait_for_timeout(400)
+    p.click("#sh.on #rcB"); p.wait_for_timeout(400)
     b.ok("[sin teléfono] «Listo» cierra", not aviso(p)["hoja"])
     b.ok("C: sin errores ni HTML desbalanceado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
     p.context.close()
 
     # ---------- D. desde «Te deben» (back), en celular y en compu ----------
-    for ancho in (400, 1280):
+    for ancho in ((400, 1280) if b.sencilla else (400,)):
         d, u = negocio_cobros("barberia", noAskFijo=True)
         d.update(cita("D1", "Kevin Rojas", "85456789", dia(-2), [("Corte", 7000)], pays=[{"m": "Efectivo", "a": 2000, "at": 1}]))
         d.update(cita("D2", "Sin Teléfono", "", dia(-3), [("Barba", 3500)], pays=[]))
         p = abrir_app(b, d, u, "arranque", ancho=ancho, antes=VIGIA_COBROS)
         p.evaluate("()=>debeSheet()"); p.wait_for_timeout(300)
-        p.evaluate("()=>[...document.querySelectorAll('#shC .dbI')].find(c=>c.innerText.indexOf('Kevin')>=0).querySelector('[data-dj]').click()")
-        esperar(p, "()=>!!document.getElementById('pyG')", 3000)
+        p.locator("#sh.on .dbI").filter(has_text="Kevin").locator("[data-dj]").click()
         pagar(p, 5000)
         ok = esperar(p, "()=>document.getElementById('sh').classList.contains('on')&&document.getElementById('shC').innerText.indexOf('Te deben')>=0", 2000)
         a = aviso(p)
         b.ok("[%d px] desde «Te deben»: al quedar pagada vuelve a «Te deben» (sin Kevin) y el aviso sale igual" % ancho,
              ok and "Kevin" not in a["sheet"] and "Sin Teléfono" in a["sheet"] and a["on"] and a["tag"] == "A" and "phone=50685456789" in a["href"], a)
         b.ok("[%d px] el botón del aviso se puede tocar encima de «Te deben»" % ancho, encima(p))
-        p.evaluate("()=>document.querySelector('#toast .ub').click()"); p.wait_for_timeout(300)
+        p.click("#toast.on .ub"); p.wait_for_timeout(300)
         b.ok("[%d px] tocarlo abre WhatsApp y «Te deben» sigue ahí" % ancho, p.evaluate("()=>window.__WA.length") == 1 and "Te deben" in aviso(p)["sheet"])
         # sin teléfono desde «Te deben»: el recibo vuelve a «Te deben»
-        p.evaluate("()=>[...document.querySelectorAll('#shC .dbI')].find(c=>c.innerText.indexOf('Sin Teléfono')>=0).querySelector('[data-dj]').click()")
-        esperar(p, "()=>!!document.getElementById('pyG')", 3000)
+        p.locator("#sh.on .dbI").filter(has_text="Sin Teléfono").locator("[data-dj]").click()
         pagar(p, 3500)
         esperar(p, "()=>document.getElementById('sh').classList.contains('on')&&document.getElementById('shC').innerText.indexOf('Te deben')>=0", 2000)
-        p.evaluate("()=>document.querySelector('#toast .ub').click()")
+        p.click("#toast.on .ub")
         esperar(p, "()=>!!document.getElementById('rcB')", 3000)
         b.ok("[%d px] sin teléfono: el recibo trae «Volver» y regresa a «Te deben» («Nadie te debe»)" % ancho,
              p.evaluate("()=>document.getElementById('rcB').textContent") == "Volver"
-             and (p.evaluate("()=>document.getElementById('rcB').click()") or True) and esperar(p, "()=>document.getElementById('shC').innerText.indexOf('Nadie te debe')>=0", 2000))
+             and (p.click("#sh.on #rcB") or True) and esperar(p, "()=>document.getElementById('shC').innerText.indexOf('Nadie te debe')>=0", 2000))
         b.ok("[%d px] D: sin errores ni HTML desbalanceado" % ancho, not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:2]])
         p.context.close()
+
+
+if __name__ == "__main__":
+    ambas_agendas(revisar)

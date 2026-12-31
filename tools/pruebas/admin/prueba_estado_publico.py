@@ -4,7 +4,7 @@
 - Un negocio sin subs recibe est {null, null} (su página sale cerrada, como antes).
 - Pausar, reactivar, registrar mensualidad, plan/fecha y borrar escriben est en el MISMO lote que subs.
 - Con las reglas viejas (est sin regla todavía) esas acciones se hacen igual, sin est."""
-import os, sys
+import datetime, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ayuda import Banco, nuevo, datos, errores, T0, ADMIN, RELOJ
 
@@ -77,9 +77,16 @@ with Banco() as b:
     w = p.evaluate(WR)
     b.ok("Registrar mensualidad: subs, est y el pago en el mismo lote; est = active con la fecha nueva", [x[1] for x in w[:2]] == ["subs/b_tend", "est/b_tend"] and est(p, "b_tend")["e"][1] == "active" and calza(p, "b_tend"), [w, est(p, "b_tend")])
     p = ficha("b_full")
-    p.evaluate("()=>{window.__PQ=['3','2027-01-15']}")
+    # El reloj T0 sigue el día de ejecución. Vencer en 45 días, a las 23:59 de Costa Rica.
+    cr = datetime.timezone(datetime.timedelta(hours=-6))
+    vence = (datetime.datetime.fromtimestamp(T0 / 1000, cr) + datetime.timedelta(days=45)).replace(hour=23, minute=59)
+    p.evaluate("fecha=>{window.__PQ=['3',fecha]}", vence.date().isoformat())
     p.evaluate(CLICK, '#ed [data-u="pf"]'); p.wait_for_timeout(1000)
-    b.ok("Plan y fecha: est con la fecha nueva", calza(p, "b_full") and est(p, "b_full")["e"][2] > T0 + 30 * 864e5, est(p, "b_full"))
+    estado = est(p, "b_full")
+    b.ok("Plan y fecha: vencimiento exacto en est y subs, plan Nitro y escrituras consecutivas",
+         calza(p, "b_full") and estado["e"][2] == int(vence.timestamp() * 1000) > T0 + 30 * 864e5
+         and p.evaluate("()=>window.__DB['subs/b_full'].tier") == "nitro"
+         and p.evaluate(WR)[:2] == [["set", "subs/b_full"], ["set", "est/b_full"]], [estado, p.evaluate(WR)])
     p = ficha("b_demo")
     p.evaluate("()=>{window.__PQ=['BORRAR']}")
     p.evaluate("()=>{window.__DB['est/b_demo']={status:'active',until:null}}")

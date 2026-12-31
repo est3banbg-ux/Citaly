@@ -75,7 +75,7 @@ window.__NEGADO=[];
    if(o[0]==="delete")delete A[p];else if(o[0]==="set")A[p]=o[3]&&o[3].merge?Object.assign({},A[p]||{},o[2]):Object.assign({},o[2]);
    else A[p]=Object.assign({},A[p]||{},o[2])});return A}
  /* = citaWebOk(jid, d) de firestore.rules (30 nov): solo las claves que escribe la página, con tipo y tamaño */
- var J_CLAVES=["id","cli","tel","items","lines","date","time","dur","sub","disc","fee","total","veh","ubic","addr","zone","zask","how","note","st","web","src","at","who","wk","tk"];
+ var J_CLAVES=["id","cli","tel","items","lines","date","time","dur","sub","disc","fee","total","veh","ubic","addr","zone","zask","how","note","st","web","src","at","who","wk","tk","webLanes"];
  function opcStr(d,k,n){return !(k in d)||str(d[k],n)}
  function opcNum(d,k,lo,hi){return !(k in d)||(typeof d[k]==="number"&&d[k]>=lo&&d[k]<=hi)}
  function citaWeb(id,d){var mas=Object.keys(d).filter(function(k){return J_CLAVES.indexOf(k)<0});if(mas.length)return "jobs: claves que la página no escribe "+mas;
@@ -128,7 +128,7 @@ window.__NEGADO=[];
      return ""}
    if(col==="holds"){
      if(op[0]==="delete"){if(o==null)return "";return selfJob(A,o.job)?"":"holds: borrar el hold de otra cita ("+o.job+")"}
-     if(!(o==null||ms(o.until)<now))return "holds: ese teléfono ya tiene una cita pendiente";
+     if(!(o==null||ms(o.until)<now||(o.job===d.job&&selfJob(A,d.job))))return "holds: ese teléfono ya tiene una cita pendiente";
      if(!only(d,["job","until","at"]))return "holds: campos";
      if(!isTs(d.until)||ms(d.until)>now+100*864e5)return "holds: until";
      return ""}

@@ -9,7 +9,6 @@ from asistente_ayuda import *
 
 VISTA = "()=>{var a=document.getElementById('awa');return a?a.innerText:''}"
 C1 = '#awa .awC[data-n="0"] '
-RAPIDO = "(function(){var s=window.setTimeout;window.setTimeout=function(f,t){return s.call(window,f,t===30000?250:t)}})();"
 AVISOS = "()=>{if(!window.__T){window.__T=[];var t=toast;toast=function(x){__T.push(String(x));return t.apply(this,arguments)}}return __T}"
 TEL = "50670000001"
 
@@ -97,12 +96,30 @@ def codigo(w, b):
     b.ok("C el código no queda en el teléfono ni en la dirección", cod not in p.evaluate("()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+location.href") and cod not in p.evaluate("()=>JSON.stringify(window.__DB)"))
     b.ok("C sin errores de JS y el HTML bien cerrado", not p.errs and not html_mal(p), [p.errs[:2], html_mal(p)[:1]]); p.context.close()
     # solo, sin tocar nada: la revisión de cada 30 s
-    w.nuevo(b, **con()); p = abrir(b, w, antes=RAPIDO); panel(p); p.evaluate(AVISOS); det(p, "avi"); p.fill("#awTl", TEL); p.click("#awTs"); esperar(p, "()=>!!document.getElementById('awPd')", 3000)
-    cod = (w.ver()["N"]["U1"]["pendiente"] or {}).get("codigo", "?"); p.fill("#awTl", "5067"); w.pide(hacer="escribe", tel=TEL, texto=cod); esperar(p, "()=>!document.getElementById('awPd')", 3000); p.wait_for_timeout(300)
+    w.nuevo(b, **con()); p = abrir(b, w); p.clock.install(); panel(p); p.evaluate(AVISOS); det(p, "avi"); p.fill("#awTl", TEL); p.click("#awTs"); esperar(p, "()=>!!document.getElementById('awPd')", 3000)
+    cod = (w.ver()["N"]["U1"]["pendiente"] or {}).get("codigo", "?"); p.fill("#awTl", "5067"); w.pide(hacer="escribe", tel=TEL, texto=cod)
+    p.clock.fast_forward(30000); esperar(p, "()=>!document.getElementById('awPd')", 3000)
     b.ok("C sin tocar nada, la pantalla se entera y lo dice una vez", sum("Listo ✓" in x for x in p.evaluate("()=>__T")) == 1 and not hay(p, "#awPd"), p.evaluate("()=>__T"))
     b.ok("C y no borra lo que estaba escribiendo ahí", p.input_value("#awTl") == "5067", p.input_value("#awTl"))
-    k = len(w.pedidos("estado")); p.wait_for_timeout(900); b.ok("C sin código pendiente no pregunta de más", len(w.pedidos("estado")) == k, len(w.pedidos("estado")) - k)
-    p.evaluate("()=>closeSheet()"); p.wait_for_timeout(450); b.ok("C al cerrar no queda nada en la página", "0001" not in p.evaluate("()=>{var a=document.getElementById('awa');return a?a.innerHTML:''}")); p.context.close()
+    # Sin código, cada revisión igualmente actualiza cupo y estado. Exigir una sola
+    # lectura de cada ruta por vuelta, sin otra consulta específica del código.
+    k = len(w.pedidos())
+    for n in (29, 30, 37):
+        w.pide(hacer="negocio", pone={"uso": {"n": n, "tope": 37}})
+        p.clock.fast_forward(30000)
+        ok = esperar(p, "()=>document.getElementById('awU').textContent==='Usaste %d de 37 respuestas este mes'" % n)
+        b.ok("C sin código, la revisión actualiza el cupo a %d de 37" % n, ok and hay(p, "#awOch") == (n == 30)
+             and hay(p, "#awTope") == (n == 37), txt(p, "#awU"))
+    r = w.pedidos()[k:]
+    b.ok("C sin código, tres revisiones sin consultas extra ni escrituras",
+         [(x["m"], x["r"], x["st"]) for x in r] == [("GET", "/negocio/pendientes", 200), ("GET", "/negocio/estado", 200)] * 3
+         and all(x["pide"] == {"negocio": "U1"} for x in r), [x["r"] for x in r])
+    b.ok("C al revisar de nuevo no repite «Listo», no vuelve el código y conserva el borrador",
+         sum("Listo ✓" in x for x in p.evaluate("()=>__T")) == 1 and not hay(p, "#awPd") and p.input_value("#awTl") == "5067")
+    p.evaluate("()=>closeSheet()"); p.wait_for_timeout(450); b.ok("C al cerrar no queda nada en la página", "0001" not in p.evaluate("()=>{var a=document.getElementById('awa');return a?a.innerHTML:''}"))
+    p.clock.fast_forward(30000); p.wait_for_timeout(250)
+    b.ok("C sin panel no hay consultas de estado ni de pendientes", len(w.pedidos()) == k + len(r), [x["r"] for x in w.pedidos()[k+len(r):]])
+    p.context.close()
     # abre el panel y ya había un código esperando
     w.nuevo(b, **con(pendiente={"tel": "50670000003", "codigo": "004217", "vence": int(time.time() * 1000) + 300000, "malos": 0})); p = abrir(b, w); panel(p); det(p, "avi")
     b.ok("C al volver a abrir, el código sigue ahí con sus ceros", txt(p, "#awCo") == "004217" and "Falta el código" in p.evaluate("()=>document.querySelector('#awA details[data-k=\"avi\"] summary').innerText"), txt(p, "#awPd")); p.context.close()
