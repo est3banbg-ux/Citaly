@@ -117,7 +117,11 @@ function otroDiaC() { const B = $("body"), S = $("cdi"), cs = getComputedStyle(S
 const titC = () => $("hero").querySelector(".c-tit"), focoRep = () => foco($("rcab").querySelector(".c-tit") || $("frase").firstElementChild);
 function aPasoC(n) { if (K.mandando || n === pasoC) return; const de = pasoC; pasaC(caja(), () => { pasoC = n; $("body").scrollTop = 0; heroC(); pintaHoras(); botonBook(); marcaC(true); veHoraC(); foco(titC()) }, entraC, n > de ? 1 : -1) }
 function aPasosC() { pasoC = 1; heroC(); botonBook(); cine().elige(() => { $("book").classList.add("up"); $("body").scrollTop = 0; heroC(); marcaC(true); foco(titC()) }, entraC).catch(cae) }
-const vuelveC = () => pasaC(caja(), () => { $("book").classList.remove("up"); K.sala = false; marcaC(); botonEsc() }, () => cine().llega(), -1, () => foco(E.querySelector("h1")));
+const vuelveC = () => {
+  // Volver y Cambiar de persona pueden salir directamente de Cine. Cancelar antes de la transición.
+  if (conZona() && typeof cancelarUbicacion === "function") cancelarUbicacion();
+  return pasaC(caja(), () => { $("book").classList.remove("up"); K.sala = false; marcaC(); botonEsc() }, () => cine().llega(), -1, () => foco(E.querySelector("h1")));
+};
 function aRepasoC() {
   cine(); repasoC(); malo(""); fxExtra.tocar("paso", .4);
   pasaC(caja(), () => { paso("you"); $("rev").classList.add("up"); upd(); $("rbody").scrollTop = 0; focoRep() }, () => { subenC(sueltosC($("rcab")), 0, 40, 12); cine().imprime ? cine().imprime() : subenC([...$("frase").children, $("sdatos"), $("c4")], 70, 70, 26); escala("franja", 3, .24, 120, 60, 1.1) });

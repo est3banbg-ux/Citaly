@@ -714,7 +714,7 @@ const paso = k => { S.step = STEPS.indexOf(k) }, faltaEn = k => STEPS.includes(k
 const arriba = i => $(i).classList.contains("up");
 const pintaHero = () => { const o = V[quien], h = $("hero"); if (cine()) return Ci.hero(); if (dosT()) return heroT(o); h.innerHTML = `${px(o, D)}<button id="bk">${D.op.length === 1 ? "Volver" : "Cambiar"}</button><div class="t"><b>${esc(o.n)}</b><small>${esc(o.x)}</small></div>`; encaja(h, o); $("bk").onclick = () => { suena("pasa", .7); vuelveEscoger() } };
 const vuelveT = () => { if (E.clientWidth === $("tel").clientWidth) subenT([...E.querySelectorAll(".pie")]); llegaT() };
-function vuelveEscoger() { if (cine()) return Ci.vuelve(); sala = false; if (dosT()) return corteT(() => { $("book").classList.remove("up"); marcaT(); botonEsc(); foco(E.querySelector("h1")) }, vuelveT); $("book").classList.remove("up"); if (D.tema === "portada") ponHoja(E, quien); botonEsc(); llegaDe(E.querySelector(".marco"), { opacity: 0, transform: `translateX(${-E.clientWidth * .15}px)` }); entran([...E.querySelectorAll(".cabe>*,.o,.caras,.cta")], 40); foco(E.querySelector("h1")) }
+function vuelveEscoger() { if (conZona()) cancelarUbicacion(); if (cine()) return Ci.vuelve(); sala = false; if (dosT()) return corteT(() => { $("book").classList.remove("up"); marcaT(); botonEsc(); foco(E.querySelector("h1")) }, vuelveT); $("book").classList.remove("up"); if (D.tema === "portada") ponHoja(E, quien); botonEsc(); llegaDe(E.querySelector(".marco"), { opacity: 0, transform: `translateX(${-E.clientWidth * .15}px)` }); entran([...E.querySelectorAll(".cabe>*,.o,.caras,.cta")], 40); foco(E.querySelector("h1")) }
 const choque = t => { const c = $("choque"); c.textContent = t || ""; c.hidden = !t };
 let cat = "";
 const doc3 = n => `<button class="sv otro" data-i="${n.i}" data-k="${n.o.k}"><span>${esc(n.s.n)}</span><i>${durTxt(+n.s.d || 60)}</i><u>con ${esc(n.o.n)}</u></button>`;
@@ -729,7 +729,9 @@ function pintaServ() {
   if (cine()) { if (!S.cars.length) $("qs").textContent = "Puede marcar varios"; $("qs").classList.toggle("otra", !!S.cars.length); Ci.colon() }
 }
 const TRAMO = [["En la mañana", 0, 12], ["En la tarde", 12, 18], ["En la noche", 18, 24]];
+let zonaEnHoras;
 function pintaHoras() {
+  zonaEnHoras = S.zone;
   const n = +P.ahead || 21, dias = Array.from({ length: n + 1 }, (_, i) => { const d = masDias(i), s = ymd(d); return { s, d, L: libres(s) } }), hay = dias.find(x => x.L.length);
   if (!S.day || !dias.some(x => x.s === S.day && x.L.length)) { S.day = hay ? hay.s : ""; S.t = null }
   if (cine()) { $("cual").textContent = ""; ponVacio(hay); return Ci.horas(dias) }
@@ -801,7 +803,12 @@ function oyeRepaso() {
   $("frase").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset.ir) { e.preventDefault(); e.target.click() } };
   $("frase").onclick = e => { const b = e.target.closest("button,[data-ir]"); if (!b || mandando) return; suena("pasa", .7); deRepasoA(b.dataset.ir) };
   $("c4").onclick = () => {
-    if (mandando) return; const f = faltaEn("you"); if (f) { malo(`Falta: ${usted(f)}.`); suena("marca", .7, .7); return pagina(pagina("cli").value.trim().length < 2 ? "cli" : "tel").focus() }
+    if (mandando) return;
+    if (conZona() && faltaEn("loc")) {
+      if (zonaVieja()) setZone(-1);
+      deRepasoA("serv"); return
+    }
+    const f = faltaEn("you"); if (f) { malo(`Falta: ${usted(f)}.`); suena("marca", .7, .7); return pagina(pagina("cli").value.trim().length < 2 ? "cli" : "tel").focus() }
     if (!libres(S.day).includes(S.t)) { mandando = true; S.t = null; return error("Esa hora ya no está libre. Escoja otra, por favor.") } mandando = true; malo(""); botonRev(); S.who = V[quien].k; paso("sum"); pagina("nx").disabled = false; submit() };      // guarda la página de siempre; avisa por listo() o por error()
   host.addEventListener("input", e => { if (e.target.closest("[slot=datos]") && e.target.value !== undefined) suena("tecla" + (e.target.value.length % 3 + 1), .5) });
 }
@@ -865,7 +872,14 @@ const inertes = () => { E.inert = arriba("book") || $("barre").classList.contain
 let dentro = false, sala = false;                           // sala = ya pasó a servicios (aunque el barrido todavía vaya en camino)
 function cambio() {
   if (!abierto || dentro || !sala || !V[quien]) return; dentro = true;
-  try { if (arriba("rev")) return botonRev(); if (document.activeElement === pagina("ad")) return botonBook(); if (S.t && lines().length && !libres(S.day).includes(S.t)) { S.t = null; choque("Esa hora se acaba de ocupar. Escoja otra, por favor.") } S.who = V[quien].k; conFoco(() => { pintaServ(); pintaHoras() }); botonBook() } finally { dentro = false }
+  try {
+    if (arriba("rev")) return botonRev();
+    // Si el mapa acaba de resolver la zona, renovar los días sin interrumpir la escritura.
+    if (document.activeElement === pagina("ad")) {
+      if (zonaEnHoras !== S.zone) pintaHoras();
+      return botonBook()
+    }
+    if (S.t && lines().length && !libres(S.day).includes(S.t)) { S.t = null; choque("Esa hora se acaba de ocupar. Escoja otra, por favor.") } S.who = V[quien].k; conFoco(() => { pintaServ(); pintaHoras() }); botonBook() } finally { dentro = false }
 }
 /* llegaron los cupos ocupados */
 function cupos() { TRAIDO = Date.now(); CAMPOS = {}; CARGA = false; if (!abierto) return; if (editando()) return pantalla(); if (sala) cambio(); else if (!$("barre").classList.contains("ve")) repinta(); else if (cine()) pendiente = true }
@@ -908,7 +922,7 @@ function muestra() {
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); revisaSon(); abreSon(); repinta(); if (editando()) pantalla(); else abre().catch(cae); return true;
   } catch (e) { console.error("Studio no abrió: sale la página de siempre", e); oculta(); devuelve(); return false }
 }
-function oculta() { abierto = false; vuelta++; fxExtra.parar(); if (host) host.hidden = true; document.documentElement.classList.remove("constudio");[".wrap", "#bar", "#stk", "#wafab"].forEach(q => { const n = document.querySelector(q); if (n) n.inert = false }) }
+function oculta() { abierto = false; if (conZona()) cancelarUbicacion(); vuelta++; fxExtra.parar(); if (host) host.hidden = true; document.documentElement.classList.remove("constudio");[".wrap", "#bar", "#stk", "#wafab"].forEach(q => { const n = document.querySelector(q); if (n) n.inert = false }) }
 /* «Más del negocio»: sale la portada de siempre, con dirección, precios y WhatsApp. «Agendar» vuelve a abrir Studio donde iba */
 function cierra() { quitaPanel(); oculta(); devuelve(); sala = false; S.step = 0; pagina("bar").hidden = true; pagina("land").hidden = false; reveal(); scrollTo(0, 0) }
 /* algo falló con Studio abierto: se quita del medio y la reserva sigue en la página de siempre */
