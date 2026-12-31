@@ -1843,6 +1843,31 @@ async function polarLeer(env, tk, path) {
   if (!r.ok) throw new Error('lectura de pago');
   return r.json();
 }
+// Sin referencia de Polar, solo el correo del titular puede identificar la suscripción.
+// own/ incluye accesos del equipo y no sirve para adjudicar cobros.
+async function polarTitular(env,tk,o,email) {
+  const refs=new Set([o.subscription?.metadata,o.checkout?.metadata,o.metadata]
+    .flatMap(m=>[m?.reference_id,m?.ref]).filter(x=>x!=null && x!==""));
+  if(refs.size) {
+    const [bid]=refs;
+    if(refs.size!==1 || typeof bid!=="string" || !/^[\w-]{1,128}$/.test(bid))return {};
+    const sd=await polarLeer(env,tk,"subs/"+bid);
+    return sd ? {bid,sd} : {};
+  }
+  if(!/^[^\s@]+@[^\s@]+$/.test(email))return {};
+  const query={from:[{collectionId:"subs"}],where:{fieldFilter:{
+    field:{fieldPath:"email"},op:"EQUAL",value:V(email)}},limit:2};
+  const r=await fetch(fs(env)+":runQuery",{method:"POST",headers:{authorization:"Bearer "+tk,"content-type":"application/json"},
+    body:JSON.stringify({structuredQuery:query})});
+  if(!r.ok)throw new Error("consulta de titular");
+  const filas=await r.json();
+  if(!Array.isArray(filas) || filas.some(f=>f.error))throw new Error("consulta incompleta");
+  const lista=filas.map(f=>f.document).filter(Boolean);
+  if(lista.length!==1)return {};
+  const [sd]=lista, bid=sd.name.split("/").pop();
+  if(!/^[\w-]{1,128}$/.test(bid) || sd.name!==polarNombre(env,"subs/"+bid) || sd.fields?.email?.stringValue!==email)return {};
+  return {bid,sd};
+}
 function polarImporte(o) {
   const moneda=String(o.currency || "usd").toUpperCase();
   if (!/^[A-Z]{3}$/.test(moneda)) throw new Error('moneda inválida');
@@ -1863,28 +1888,46 @@ async function metaCheckout(req, env) {
   const s=await polarLeer(env,tk,"subs/"+u.localId);
   if (!s) return jr(req,{error:"negocio"},403);
   const f={}, ua=clip(req.headers.get('user-agent')||'',512);
-  if (b.off!==true && req.headers.get('sec-gpc')!=='1' && req.headers.get('dnt')!=='1' && ua) {
+  const off=b.off===true || req.headers.get('sec-gpc')==='1' || req.headers.get('dnt')==='1';
+  if (!off && ua) {
     for (const k of ["fbp","fbc"]) if (typeof b[k]==="string" && /^fb\.\d\.\d{10,13}\.[a-zA-Z0-9_.-]{1,420}$/.test(b[k])) f[k]=V(b[k]);
   }
-  // Reemplazo completo para no retener identificadores anteriores si el dueño desactiva la medición.
-  const data=Object.keys(f).length ? {...f,ua:V(ua),at:V(Date.now()),expires:V(Date.now()+META_VENTANA)} : null;
-  const w=await waCommit(env,tk,[data ? {update:polarDoc(env,path,data)} : {delete:polarNombre(env,path)}]);
+  // El rechazo sustituye cualquier identificador previo. Sin cookies tampoco guardamos el agente.
+  if(f.fbp || f.fbc)f.ua=V(ua);
+  const data={...f,off:V(off),at:V(Date.now()),expires:V(Date.now()+META_VENTANA)};
+  const w=await waCommit(env,tk,[{update:polarDoc(env,path,data)}]);
   return jr(req,{ok:w.ok},w.ok ? 200 : 503);
 }
 async function metaId(id) {
   const bytes=await crypto.subtle.digest("SHA-256",enc.encode("Citaly/Subscribe/"+id));
   return "citaly_"+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
 }
+const metaRecibo=p=>({mapValue:{fields:{id:p.metaId,value:p.charged,currency:p.currency,plan:p.tier,at:p.at}}});
 async function metaEnviar(env,tk,path) {
-  // Esta operación no escribe en subs ni en est. La entrega de la orden ya terminó.
+  // La acreditación ya terminó. Solo puede añadir el recibo privado, nunca cambiar el plan.
   const doc=await polarLeer(env,tk,path);
   if (!doc) return;
   const p=dec(doc.fields), now=Date.now();
   if (!p.firstSubscription || p.metaStatus!=="pending" || !p.biz || !(p.charged>0) || !p.metaId) return;
   const key="metaCheckout/"+p.biz, d=await polarLeer(env,tk,key), c=dec(d?.fields), n=(p.metaAttempts||0)+1;
   let status="skipped";
-  const actual=d && c.at<=p.at+60000 && c.expires>now && c.ua && (c.fbp||c.fbc);
-  if (actual && !p.refunded && now-p.at<META_VENTANA && env.META_CAPI_TOKEN) {
+  const vigente=!p.refunded && now-p.at<META_VENTANA && !c.off && (!d || (c.at<=p.at+60000 && c.expires>now));
+  const api=vigente && c.ua && (c.fbp||c.fbc) && env.META_CAPI_TOKEN;
+  if (vigente && !api && n===1) {
+    // Sin datos de coincidencia, la app exige inicio de pago en ese dispositivo, titular, plan y permiso.
+    // Nunca habilitar este canal después de un intento de CAPI, incluso si aquel intento falló.
+    const ruta="subs/"+p.biz, sd=await polarLeer(env,tk,ruta), s=dec(sd?.fields);
+    if(sd && !s.demo && s.status==="active" && s.tier===p.tier) {
+      const recibo=polarCambio(env,ruta,{metaSubscription:metaRecibo(doc.fields)},sd);
+      const fin=polarCambio(env,path,{metaStatus:V("browser")},doc);
+      fin.updateMask.fieldPaths.push("metaNext");
+      const lote=[recibo,fin];
+      if(d)lote.push({delete:polarNombre(env,key),currentDocument:polarGuard(d)});
+      await waCommit(env,tk,lote);
+      return;
+    }
+  }
+  if (api) {
     const user_data={client_user_agent:c.ua};
     if(c.fbp)user_data.fbp=c.fbp;
     if(c.fbc)user_data.fbc=c.fbc;
@@ -1932,11 +1975,14 @@ async function polarReembolso(env,tk,path,order,doc,amount) {
   const p=dec(doc?.fields);
   if(p.currency && p.currency!==amount.moneda)return new Response("moneda distinta",{status:409});
   const charged=p.charged ?? amount.cobrado;
-  const n=order.status==="refunded" ? charged : Math.min(charged,amount.devuelto);
-  if(n<=(p.refunded||0))return new Response("reembolso ya incluido");
+  const total=order.status==="refunded", n=total ? charged : Math.min(charged,amount.devuelto);
+  // Una devolución total puede llegar antes que la factura y sin sus importes.
+  const guardarTotal=total && (!doc || p.refundPending) && !p.refundFull;
+  if(!guardarTotal && n<=(p.refunded||0))return new Response("reembolso ya incluido");
   const f={refunded:polarNum(n),charged:polarNum(charged),currency:V(amount.moneda)};
   // Si la devolución llegó primero, guardar solo su acumulado, sin at, negocio ni importe contable.
   if(!doc)f.refundPending=V(true);
+  if(guardarTotal)f.refundFull=V(true);
   const writes=[polarCambio(env,path,f,doc)];
   if(p.metaStatus==="pending"){
     f.metaStatus=V("skipped");
@@ -1965,23 +2011,15 @@ async function polarProcesar(ev,env,ctx) {
     const anterior=dec(previo.fields);
     if(!anterior.refundPending)return new Response("orden ya registrada");
     if(anterior.currency!==m.moneda)return new Response("moneda distinta",{status:409});
-    m.devuelto=Math.max(anterior.refunded,m.devuelto);
+    m.devuelto=anterior.refundFull ? m.cobrado : Math.max(anterior.refunded,m.devuelto);
   }
   const email=String(o.customer?.email||"").trim().toLowerCase();
-  const name=String(o.product?.name||"").toLowerCase();
-  const tier=Object.keys(TIERS).find(t=>name.includes(t));
+  const name=String(o.product?.name||"").trim().toLowerCase();
+  const tier=/^citaly (arranque|turbo|nitro)(?: anual)?$/.exec(name)?.[1];
   const iv=String(o.subscription?.recurring_interval || o.product?.recurring_interval || "").toLowerCase();
   const anual=iv==="year" || /\banual\b|\bannual\b/.test(name);
   const razon=String(o.billing_reason||""), cambio=razon==="subscription_update";
-  const md={...o.subscription?.metadata,...o.checkout?.metadata,...o.metadata};
-  const ref=String(md.reference_id || md.ref || "");
-  let bid=/^[\w-]{1,128}$/.test(ref) ? ref : "", sd=bid && await polarLeer(env,tk,"subs/"+bid);
-  if(!sd && email) {
-    const otro=await find(env,tk,email);
-    bid=/^[\w-]{1,128}$/.test(otro||"") ? otro : "";
-    sd=bid && await polarLeer(env,tk,"subs/"+bid);
-  }
-  if(!sd)bid="";
+  const {bid,sd}=tier ? await polarTitular(env,tk,o,email) : {};
   const now=Date.now(), at=Math.min(now, Date.parse(ev.timestamp) || now);
   const usd=m.moneda==="USD" ? m.cobrado : 0;
   const pay={name:V(email||"?"),amt:V(m.moneda==="CRC"?m.cobrado:usd*TC),at:V(at),type:V(anual?"anual":"mes"),
@@ -1995,6 +2033,12 @@ async function polarProcesar(ev,env,ctx) {
     return w.ok ? new Response("pago guardado sin cuenta") : new Response("reintentar",{status:503});
   }
   pay.biz=V(bid);
+  if(m.devuelto>0 && m.devuelto>=m.cobrado) {
+    // La devolución total se conocía antes de activar la orden. Conciliar sin ampliar el acceso.
+    pay.metaStatus=V("skipped");
+    const w=await waCommit(env,tk,[crear]);
+    return w.ok ? new Response("orden reembolsada") : new Response("reintentar",{status:503});
+  }
   const s=sd.fields||{};
   const months = +((s.months || {}).integerValue || 0), until = s.until && s.until.timestampValue ? Date.parse(s.until.timestampValue) : 0;
   const left = !!(s.leftPromo || {}).booleanValue, lim = promoLim(s, months);
@@ -2027,7 +2071,7 @@ async function polarProcesar(ev,env,ctx) {
     } else {
       // El píxel solo lee el recibo privado si este dispositivo inició el pago. Nunca se publica en est/.
       pay.metaStatus=V("browser");
-      sf.metaSubscription={mapValue:{fields:{id:V(id),value:pay.charged,currency:pay.currency,plan:pay.tier,at:pay.at}}};
+      sf.metaSubscription=metaRecibo(pay);
     }
   }
   // Crear la orden una sola vez y mover subs y est en el mismo commit. Un fallo transitorio se reintenta

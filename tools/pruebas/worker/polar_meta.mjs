@@ -9,7 +9,8 @@ const UID = "duenoFicticioA", EMAIL = "clientea@example.test", SUB = "subs/" + U
 const UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36";
 const antes = globalThis.fetch; // Firestore y Google falsos
 const graph = [];
-let falla, pausaGraph, entrega = 0;
+let falla, pausaGraph, fallaConsulta, entrega = 0;
+const busquedas = [];
 // El andamio común solo consulta por nombre. Aquí el cron necesita consultar fechas de vencimiento.
 async function vencidos(url, consulta) {
   const { field, op, value } = consulta.where.fieldFilter;
@@ -27,6 +28,18 @@ globalThis.fetch = async (url, opciones) => {
   if (destino.hostname === "firestore.googleapis.com" && destino.pathname.endsWith(":runQuery")) {
     const q = JSON.parse(opciones.body).structuredQuery;
     if (["payments", "metaCheckout"].includes(q.from[0].collectionId)) return vencidos(destino.href, q);
+    if (q.from[0].collectionId === "subs") {
+      busquedas.push(q);
+      if (fallaConsulta) return Response.json({ error: { code: 503 } }, { status: 503 });
+      const { field, op, value } = q.where.fieldFilter;
+      assert.equal(op, "EQUAL");
+      assert.equal(field.fieldPath, "email");
+      assert.equal(q.limit, 2);
+      const base = destino.href.replace(/:runQuery$/, "/");
+      const rutas = [...S.DB.keys()].filter(p => /^subs\/[^/]+$/.test(p) && doc(p).email === value.stringValue).slice(0, q.limit);
+      const res = await Promise.all(rutas.map(async p => ({ document: await (await antes(base + p)).json() })));
+      return Response.json(res.length ? res : [{ readTime: new Date(S.AHORA).toISOString() }]);
+    }
   }
   if (destino.hostname !== "graph.facebook.com") return antes(url, opciones);
   const req = new Request(url, opciones);
@@ -39,6 +52,8 @@ after(() => { globalThis.fetch = antes; });
 beforeEach(() => {
   limpio();
   graph.length = 0;
+  busquedas.length = 0;
+  fallaConsulta = false;
   falla = false;
   pausaGraph = null;
   S.AHORA = Date.parse("2027-01-04T18:00:00Z");
@@ -233,6 +248,64 @@ test("un pago sin cuenta identificable queda para conciliación, sin atribución
   assert.equal(graph.length, 0);
 });
 
+test("sin referencia se exige el correo exacto de un solo titular, independiente de los accesos de equipo", async () => {
+  await checkout();
+  put("own/" + EMAIL, { biz: "equipo", rol: "equipo" });
+  put("subs/equipo", { email: "equipo@example.test", status: "trial", plan: "trial" });
+  const r = await polar("correo", { metadata: {}, customer: { email: "  " + EMAIL.toUpperCase() + " " } });
+  assert.ok(r.ok);
+  assert.equal(busquedas.length, 1);
+  assert.equal(doc(PAGO + "correo").biz, UID);
+  assert.equal(doc(SUB).status, "active");
+  assert.equal(doc("subs/equipo").status, "trial");
+  evento(23.59, "USD");
+});
+
+for (const [caso, referencia] of [["repetido", ""], ["desconocida", "negocioInexistente"], ["inválida", "no/es/un/id"]]) {
+  test("no se reasigna un pago con correo repetido o referencia explícita sin resolver · " + caso, async () => {
+    await checkout();
+    put("own/" + EMAIL, { biz: UID, rol: "equipo" });
+    if (!referencia) put("subs/otra", { email: EMAIL, plan: "trial", status: "trial" });
+    const r = await polar("duda", { metadata: referencia ? { reference_id: referencia } : {} });
+    assert.ok(r.ok);
+    assert.equal(busquedas.length, referencia ? 0 : 1);
+    assert.ok(doc(PAGO + "duda"));
+    assert.ok(!doc(PAGO + "duda").biz);
+    assert.equal(doc(SUB).status, "trial");
+    assert.equal(graph.length, 0);
+  });
+}
+
+test("un acceso personal a otro equipo no convierte su correo en el correo titular de ese negocio", async () => {
+  const correo = "miembro@example.test";
+  put("own/" + correo, { biz: UID, rol: "equipo" });
+  const r = await polar("equipo", { metadata: {}, customer: { email: correo } });
+  assert.ok(r.ok);
+  assert.ok(doc(PAGO + "equipo"));
+  assert.ok(!doc(PAGO + "equipo").biz);
+  assert.equal(doc(SUB).status, "trial");
+});
+
+test("si la consulta de titular falla, la reentrega puede acreditar la orden sin perderla como no vinculada", async () => {
+  await checkout();
+  fallaConsulta = true;
+  assert.equal((await polar("transitoria", { metadata: {} })).status, 503);
+  assert.equal(doc(PAGO + "transitoria"), null);
+  assert.equal(doc(SUB).status, "trial");
+  fallaConsulta = false;
+  assert.ok((await polar("transitoria", { metadata: {} })).ok);
+  assert.equal(doc(SUB).months, 1);
+  evento(23.59, "USD");
+});
+
+test("el nombre de un producto diferente que contiene Turbo no da una suscripción", async () => {
+  await checkout();
+  assert.ok((await polar("extra", { product: { name: "Citaly Turbo Asesoría" } })).ok);
+  assert.equal(doc(SUB).status, "trial");
+  assert.ok(!doc(PAGO + "extra").firstSubscription);
+  assert.equal(graph.length, 0);
+});
+
 test("las devoluciones acumuladas incluyen el impuesto y no duplican ni aumentan el pago", async () => {
   await checkout();
   await polar("devuelta");
@@ -250,6 +323,7 @@ test("las devoluciones acumuladas incluyen el impuesto y no duplican ni aumentan
 for (const [estado, importeBase, impuesto] of [["refunded", 2200, 159], ["partially_refunded", 1000, 71]]) {
   test("el reembolso anterior al pago se conserva y evita el evento de venta · " + estado, async () => {
     await checkout();
+    const inicial = doc(SUB), publico = doc("est/" + UID);
     const abono = () => polar("tardia", {
       status: estado, refunded_amount: importeBase, refunded_tax_amount: impuesto
     }, { tipo: "order.refunded" });
@@ -267,14 +341,31 @@ for (const [estado, importeBase, impuesto] of [["refunded", 2200, 159], ["partia
     if (estado === "partially_refunded") assert.equal(pago.firstSubscription, true, "el saldo parcial cuenta igual en ambos órdenes");
     assert.equal(importe("tardia", "charged"), 23.59);
     assert.equal(importe("tardia", "refunded"), (importeBase + impuesto) / 100);
-    assert.equal(doc(SUB).status, "active");
-    assert.equal(doc(SUB).months, 1);
+    if (estado === "refunded") {
+      assert.deepEqual(doc(SUB), inicial);
+      assert.deepEqual(doc("est/" + UID), publico);
+      assert.equal(pago.firstSubscription, false);
+    } else {
+      assert.equal(doc(SUB).status, "active");
+      assert.equal(doc(SUB).months, 1);
+    }
     S.AHORA += 3600e3;
     await cron();
     assert.equal(graph.length, 0);
     assert.ok(!doc(SUB).metaSubscription);
   });
 }
+
+test("una devolución total sin desglose anterior al pago no extiende la suscripción", async () => {
+  const antes = doc(SUB);
+  assert.ok((await polar("sin_total", { status: "refunded", total_amount: undefined, net_amount: undefined, tax_amount: undefined },
+    { tipo: "order.refunded" })).ok);
+  await checkout();
+  assert.ok((await polar("sin_total")).ok);
+  assert.deepEqual(doc(SUB), antes);
+  assert.equal(importe("sin_total", "refunded"), 23.59);
+  assert.equal(graph.length, 0);
+});
 
 test("sin token de servidor se reserva el evento para el píxel del dueño", async () => {
   const local = { ...ENV, META_CAPI_TOKEN: "" };
@@ -287,6 +378,28 @@ test("sin token de servidor se reserva el evento para el píxel del dueño", asy
   await polar("local", { status: "refunded", refunded_amount: 2200, refunded_tax_amount: 159 }, { tipo: "order.refunded", env: local });
   assert.ok(!doc(SUB).metaSubscription, "un reembolso evita que el navegador envíe un recibo todavía no procesado");
 });
+
+for (const modo of ["sin cookies", "sin contexto", "cookies no utilizables"]) {
+  test("con CAPI pero " + modo + " queda un recibo privado, sin duplicado de servidor", async () => {
+    if (modo !== "sin contexto") {
+      const valor = modo === "sin cookies" ? undefined : "invalido";
+      assert.ok((await checkout(ENV, { fbp: valor, fbc: valor })).ok);
+    }
+    assert.ok((await polar("respaldo")).ok);
+    const pago = doc(PAGO + "respaldo"), recibo = doc(SUB).metaSubscription;
+    assert.equal(pago.metaStatus, "browser");
+    assert.ok(recibo?.id && recibo.id === pago.metaId);
+    assert.equal(recibo.plan, "turbo");
+    assert.equal(recibo.currency, "USD");
+    assert.equal(S.DB.get(SUB).metaSubscription.mapValue.fields.value.doubleValue, 23.59);
+    assert.ok(!doc("est/" + UID).metaSubscription);
+    S.AHORA += 3600e3;
+    await checkout();
+    await polar("respaldo");
+    await cron();
+    assert.equal(graph.length, 0);
+  });
+}
 
 test("un error 500 de Graph no interrumpe la acreditación de Polar", async () => {
   await checkout();
@@ -366,7 +479,7 @@ for (const caso of ["rechazo", "reembolso", "caducidad"]) {
   });
 }
 
-for (const [nombre, datos, headers] of [["rechazo explícito", { off: true }, {}], ["Sec-GPC", {}, { "Sec-GPC": "1" }]]) {
+for (const [nombre, datos, headers] of [["rechazo explícito", { off: true }, {}], ["Sec-GPC", {}, { "Sec-GPC": "1" }], ["DNT", {}, { DNT: "1" }]]) {
   test(nombre + " invalida un permiso anterior sin impedir el pago", async () => {
     await checkout();
     await checkout(ENV, datos, headers);
